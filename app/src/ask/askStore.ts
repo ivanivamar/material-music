@@ -1,18 +1,25 @@
 /**
- * Ask Sonnar UI state: which view the panel shows (start, thinking, chat, the DJ on air, DJ settings).
- * The panel itself is the desktop popup (nowPlaying panel = 'ask') or the phone sheet (nowPlaying ask).
+ * Ask Sonnar state: which view the panel shows (start, thinking, chat, the DJ on air, DJ settings) and the
+ * conversation. The panel itself is the desktop popup (nowPlaying panel = 'ask') or the phone sheet.
  */
 import { useSyncExternalStore } from 'react'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { PHONE_QUERY } from '../state/viewport'
+import { onAccountReset } from '../state/session'
+import { djStore } from '../state/dj'
+import { answer, steerDj, type AskMsg } from './answer'
 
 export type AskMode = 'start' | 'thinking' | 'chat' | 'dj' | 'djsettings'
 
 export interface AskState {
   mode: AskMode
+  /** the chat (questions and answers) */
+  chat: AskMsg[]
+  /** what you said to the DJ and its answers, in this run */
+  djTalk: AskMsg[]
 }
 
-let state: AskState = { mode: 'start' }
+let state: AskState = { mode: 'start', chat: [], djTalk: [] }
 const listeners = new Set<() => void>()
 function set(patch: Partial<AskState>) {
   state = { ...state, ...patch }
@@ -20,6 +27,8 @@ function set(patch: Partial<AskState>) {
 }
 
 const phone = () => window.matchMedia(PHONE_QUERY).matches
+let seq = 0
+const msg = (m: Omit<AskMsg, 'id'>): AskMsg => ({ ...m, id: ++seq })
 
 export const askStore = {
   get: () => state,
@@ -30,9 +39,9 @@ export const askStore = {
   setMode(mode: AskMode) {
     set({ mode })
   },
-  /** Open Ask Sonnar (the popup on desktop, the sheet on the phone). */
+  /** Open Ask Sonnar (the popup on desktop, the sheet on the phone); on the DJ while it plays. */
   open(mode?: AskMode) {
-    if (mode) set({ mode })
+    set({ mode: mode ?? (djStore.get().run ? 'dj' : state.mode === 'dj' || state.mode === 'djsettings' ? 'start' : state.mode) })
     if (phone()) nowPlayingStore.setAsk(true)
     else if (nowPlayingStore.get().panel !== 'ask') nowPlayingStore.togglePanel('ask')
   },
@@ -42,9 +51,45 @@ export const askStore = {
   },
   /** Start DJ / Talk to the DJ: Ask Sonnar on its DJ part */
   openDj() {
-    askStore.open()
+    askStore.open(djStore.get().run ? 'dj' : 'start')
+  },
+  newChat() {
+    set({ chat: [], mode: djStore.get().run ? 'dj' : 'start' })
+  },
+  /** Ask a question: a short thinking state, then the answer (a queue, a fact, a change to what plays next). */
+  ask(text: string) {
+    const q = text.trim()
+    if (!q) return
+    set({ chat: [...state.chat, msg({ from: 'you', text: q })], mode: 'thinking' })
+    window.setTimeout(() => {
+      const a = answer(q)
+      set({ chat: [...state.chat, msg(a)], mode: 'chat' })
+    }, 700)
+  },
+  /** Talk to the DJ (typed, or a steer chip). */
+  tellDj(text: string) {
+    const q = text.trim()
+    if (!q) return
+    const reply = steerDj(q)
+    set({ djTalk: [...state.djTalk, msg({ from: 'you', text: q }), msg({ from: 'dj', text: reply })] })
+  },
+  async startDj(opts: Parameters<typeof djStore.start>[0] = {}) {
+    set({ djTalk: [] })
+    const ok = await djStore.start(opts)
+    if (ok && djStore.get().run) set({ mode: 'dj' })
+    return ok
+  },
+  stopDj() {
+    djStore.stop()
+    set({ mode: 'start' })
   },
 }
+
+// the DJ stopping elsewhere (playing something else) takes the panel back to the start
+djStore.subscribe(() => {
+  if (!djStore.get().run && (state.mode === 'dj' || state.mode === 'djsettings')) set({ mode: 'start' })
+})
+onAccountReset(() => set({ mode: 'start', chat: [], djTalk: [] }))
 
 export function useAsk(): AskState {
   return useSyncExternalStore(askStore.subscribe, askStore.get, askStore.get)

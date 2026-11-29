@@ -178,7 +178,7 @@ export default function App() {
 
   let screen
   if (session.status === 'signed-out') screen = <SignIn />
-  else if (!lib.cacheChecked) screen = <div className="scr" />
+  else if (!lib.cacheChecked) screen = <div className="sn-fr" />
   else if (lib.data && !charting) screen = (
     <AppShell route={route}>
       {/* a page that throws shows PageError in its place; the player and navigation stay up */}

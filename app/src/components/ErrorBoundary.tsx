@@ -53,7 +53,7 @@ export function PageError({ error, reset }: { error: Error; reset: () => void })
   return (
     <div role="alert">
       <EmptyState
-        icon="alert"
+        icon="error"
         title="This page ran into a problem"
         body={
           <>
@@ -64,7 +64,7 @@ export function PageError({ error, reset }: { error: Error; reset: () => void })
         }
         actions={
           <>
-            <Button variant="brand" onClick={reset}>
+            <Button variant="primary" onClick={reset}>
               Try again
             </Button>
             <Button variant="outlined" onClick={reload}>
@@ -80,19 +80,19 @@ export function PageError({ error, reset }: { error: Error; reset: () => void })
 /** The whole app failed to render: plain full-screen message (uses nothing that could fail again). */
 export function AppError({ error }: { error: Error }) {
   return (
-    <div className="scr" role="alert">
-      <div className="scr-center">
-        <div className="scr-copy">
-          <h1 className="scr-title">Something went wrong</h1>
-          <p className="scr-body">Sonnar hit an error it couldn’t recover from. Reloading usually fixes it; your library and queue are saved.</p>
-        </div>
-        <div className="scr-btns">
-          <Button variant="brand" size="lg" onClick={reload}>
-            Reload
-          </Button>
-        </div>
-        <div className="scr-meta scr-error">{error.message || 'Unknown error'}</div>
-      </div>
+    <div className="sn-fr" role="alert">
+      <main className="sn-fr-main">
+        <section className="sn-fr-card sn-fr-empty">
+          <h1>Something went wrong</h1>
+          <p className="sn-fr-sub">Sonnar hit an error it couldn’t recover from. Reloading usually fixes it; your library and queue are saved.</p>
+          <p className="sn-fr-fine">{error.message || 'Unknown error'}</p>
+          <div className="sn-fr-acts is-center">
+            <Button variant="primary" onClick={reload}>
+              Reload
+            </Button>
+          </div>
+        </section>
+      </main>
     </div>
   )
 }

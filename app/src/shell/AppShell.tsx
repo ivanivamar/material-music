@@ -42,7 +42,7 @@ import { useConcerts } from '../state/concerts'
 import { buildShows, nearbyShows } from '../state/concertViews'
 import { syncStore } from '../sync/playerSync'
 import { AccountMenu } from '../pages/AccountMenu'
-import { AskPanel } from '../ask/AskPanel'
+import { AskPanel, AskSheet } from '../ask/AskPanel'
 import { useAmbienceUrl } from '../state/ambience'
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
@@ -468,7 +468,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
               </div>
             </div>
           )}
-          {np.ask && <AskPanel phone />}
+          {np.ask && <AskSheet />}
           <ActionHost />
           <ArtistPickerHost />
         </div>

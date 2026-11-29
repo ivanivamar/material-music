@@ -1,73 +1,131 @@
 /**
- * Sign-in and its "Session expired" variant.
+ * Log in (DS LoginPage): a tilted wall of covers with their glow, the Sonnar logo, "Your music, from your own
+ * Drive", Continue with Google (a neutral account icon, no Google logo) and three promises.
+ * States: idle, signing in (Waiting for your Google account…), a sign-in that didn't finish (Try again),
+ * signed out (what that removed), and the session that ran out (Sign in again).
  */
-import { useEffect } from 'react'
-import { PelagicMark } from '../components/Logo'
-import { Atmosphere } from '../components/Atmosphere'
+import { useEffect, useState } from 'react'
+import { SonnarMark } from '../components/Logo'
 import { Icon } from '../design/icons'
 import { preloadGoogle, sessionStore, useSession } from '../state/session'
 import { useIsPhone } from '../state/viewport'
-import { Button } from '../components/ui'
+import { APP_VERSION } from '../lib/pwa'
+
+const BASE = import.meta.env.BASE_URL
+/** generated tiles for the wall (no real covers before sign-in) */
+const WALL = [200, 290, 30, 160, 350, 110, 250, 60, 320]
+
+function AuthArt() {
+  return (
+    <div className="sn-auth-art" aria-hidden>
+      <div className="sn-glow sn-auth-glow">
+        <div className="sn-art">
+          <div className="art sn-mix" style={{ '--mix-hue': 260 } as React.CSSProperties} />
+        </div>
+      </div>
+      <div className="sn-auth-wall">
+        {WALL.map((h, i) => (
+          <div key={i} className={`sn-auth-tile t${i}`}>
+            <div className="sn-art">
+              <div className="art sn-mix" style={{ '--mix-hue': h } as React.CSSProperties}>
+                <span className="sn-mix-mark" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/** set by sign-out so the next login page says what happened */
+const SIGNED_OUT_KEY = 'pelagic.signedOut'
+export const noteSignedOut = () => {
+  try {
+    sessionStorage.setItem(SIGNED_OUT_KEY, '1')
+  } catch {
+    /* ignore */
+  }
+}
 
 export function SignIn({ expired = false }: { expired?: boolean }) {
   const s = useSession()
   const phone = useIsPhone()
+  const [tried, setTried] = useState(false)
+  const [signedOut] = useState(() => {
+    try {
+      const v = sessionStorage.getItem(SIGNED_OUT_KEY) === '1'
+      sessionStorage.removeItem(SIGNED_OUT_KEY)
+      return v
+    } catch {
+      return false
+    }
+  })
   useEffect(preloadGoogle, [])
+  const failed = tried && !s.pending && (!!s.error || s.status === 'signed-out')
+  const signIn = () => {
+    setTried(true)
+    void sessionStore.signIn()
+  }
 
   return (
-    <main className={`scr scr-deep ${phone ? 'is-phone' : ''}`}>
-      <Atmosphere fixed seed={5} />
-      <div className="scr-panel">
-        {expired && (
-          <div className="scr-top">
-            <span className="scr-tag">SESSION EXPIRED</span>
-            <div className="scr-top-r">
-              {s.account?.email && <span className="scr-meta">{s.account.email}</span>}
+    <main className={`sn-auth ${phone ? 'is-phone' : ''}`}>
+      <AuthArt />
+      <div className="sn-auth-panel">
+        <div className="sn-auth-brand">
+          <SonnarMark size={32} />
+          <span>Sonnar</span>
+        </div>
+        <h1>{expired ? 'Your sign-in ran out' : 'Your music, from your own Drive'}</h1>
+        <p className="sn-auth-sub">
+          {expired
+            ? 'Sign in with Google again to pick up where you left off. Downloaded music still plays.'
+            : 'Sonnar plays the albums you keep in Google Drive: your files, your tags, Hi-Res where you have it. Nothing to rent, nothing that disappears.'}
+        </p>
+        {failed && (
+          <div className="sn-auth-alert" role="alert">
+            <Icon name="error" />
+            <div>
+              <b>You weren’t signed in</b>
+              <span>{s.error ?? 'The sign-in window closed before it finished. Try again, and allow access to Drive when it asks.'}</span>
             </div>
           </div>
         )}
-
-        <div className={`scr-center ${expired ? 'is-expired' : 'signin'}`}>
-          {expired ? (
-            <>
-              <div className="expired-tile" aria-hidden>
-                <Icon name="lockClock" size={36} />
-              </div>
-              <div className="scr-copy">
-                <h1 className="scr-title">Your session expired</h1>
-                <p className="scr-body">Sign in with Google again to pick up where you left off. Downloaded music still plays.</p>
-              </div>
-            </>
-          ) : (
-            <div className="signin-lockup">
-              <PelagicMark size={156} />
-              <div className="signin-titles">
-                <h1 className="signin-word">Sonnar</h1>
-                <p className="signin-tagline">Your own library, from far below the surface.</p>
-              </div>
+        {!failed && signedOut && !expired && (
+          <div className="sn-auth-alert is-info" role="status">
+            <Icon name="logout" />
+            <div>
+              <b>You’re signed out</b>
+              <span>This device forgot your library and downloads. Your music is still in your Drive.</span>
             </div>
-          )}
-
-          <div className="signin-actions">
-            <Button variant="brand" size="xl" className="gbtn" onClick={() => sessionStore.signIn()} disabled={s.pending}>
-              <span className="gbtn-g" aria-hidden>
-                G
-              </span>
-              {s.pending ? 'Signing in…' : expired ? 'Sign in again' : 'Continue with Google'}
-            </Button>
-            {expired ? (
-              <>
-                <Button variant="ghost" size="sm" className="scr-link" onClick={() => sessionStore.signIn({ switchAccount: true })} disabled={s.pending}>
-                  Use another account
-                </Button>
-              </>
-            ) : (
-              <div className="signin-sub">One listener. Nothing to set up on a server.</div>
-            )}
-            <p className={`signin-error ${s.error ? 'is-shown' : ''}`} role="alert">
-              {s.error ?? ''}
-            </p>
           </div>
+        )}
+        <button type="button" className={`sn-auth-btn ${s.pending ? 'is-busy' : ''}`} disabled={s.pending} onClick={signIn}>
+          {s.pending ? <span className="sn-dev-spin" /> : <Icon name="account_circle" />}
+          {s.pending ? 'Waiting for your Google account…' : failed ? 'Try again' : expired ? 'Sign in again' : 'Continue with Google'}
+        </button>
+        {expired && (
+          <button type="button" className="sn-btn sn-btn--text" onClick={() => void sessionStore.signIn({ switchAccount: true })} disabled={s.pending}>
+            Use another account
+          </button>
+        )}
+        <ul className="sn-auth-facts">
+          <li>
+            <Icon name="folder_open" />
+            Sonnar only reads its own folder in your Drive.
+          </li>
+          <li>
+            <Icon name="edit_off" />
+            It never changes your files. It only adds what you upload.
+          </li>
+          <li>
+            <Icon name="lock" />
+            Your library stays private to you.
+          </li>
+        </ul>
+        <div className="sn-auth-foot">
+          <a href={`${BASE}privacy.html`}>Privacy</a>
+          <span>Sonnar {APP_VERSION}</span>
         </div>
       </div>
     </main>

@@ -19,6 +19,7 @@ import { useDownloads } from '../state/downloads'
 import { fmtBytes } from '../state/views'
 import { go, href, statsHref } from '../shell/routes'
 import { nowPlayingStore } from '../state/nowPlaying'
+import { noteSignedOut } from '../screens/SignIn'
 
 /** Round avatar: the Google photo, else the initial. */
 export function Avatar({ size = 32 }: { size?: number }) {
@@ -96,7 +97,7 @@ export function AccountMenu({ phone }: { phone?: boolean }) {
       {pwa.updateReady && <Item icon="system_update" label="Reload to update" run={() => appUpdate.apply()} />}
       {apk.available && <Item icon="system_update" label={`Install version ${apk.available.versionName}`} run={() => nativeUpdates.install()} />}
       <Item icon="switch_account" label="Switch account" run={() => void sessionStore.signIn({ switchAccount: true })} />
-      <Item icon="logout" label="Sign out" run={() => sessionStore.signOut()} />
+      <Item icon="logout" label="Sign out" run={() => (noteSignedOut(), sessionStore.signOut())} />
       <div className="sn-acct-foot">{foot}</div>
     </div>
   )

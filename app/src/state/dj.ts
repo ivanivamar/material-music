@@ -754,6 +754,19 @@ export const djStore = {
   },
 
   /**
+   * Steering from Ask Sonnar: leave these songs out of the rest of the run ("Less <artist>", "Calmer").
+   * The prepared next set is rebuilt without them. Returns how many were left out.
+   */
+  avoid(ids: string[]): number {
+    const run = state.run
+    if (!run || !ids.length) return 0
+    const add = ids.filter((id) => !run.used.includes(id))
+    setRun({ ...run, used: [...run.used, ...add] })
+    djStore.setTypes(run.mode.types)
+    return add.length
+  },
+
+  /**
    * Play next / Add to queue while the DJ plays: right after the current song (during the intro:
    * before song 1), or at the end of this session, before the next intro. Returns an Undo.
    */
