@@ -16,24 +16,22 @@
  * seen, left to dismiss. `#/new?rel=<id>` (Home, notifications) opens a release; `?artists` the list.
  */
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
-import { Alert, Button, EmptyState, IconButton, LinearProgress } from '../../components/ui'
+import { Alert, Button, Chip, IconButton, LinearProgress, OfflineBanner, StickyTitle } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import { PreviewRing } from '../../components/list/PreviewRing'
-import { ListSection } from '../../components/list/SongList'
-import { SectionHead } from '../library/common'
 import { useOnline } from '../../state/downloads'
 import { useHistory } from '../../state/history'
 import { useLibrary, type Catalogue } from '../../state/library'
 import { nowPlayingStore } from '../../state/nowPlaying'
-import { releasesStore, sweepTargets, useReleases, type ReleasesState } from '../../state/releases'
+import { releasesStore, sweepTargets, useReleases } from '../../state/releases'
 import { buildFeed, fmtStamp, isOwned, type FeedItem } from '../../state/releaseViews'
 import { stopPreview, usePreview } from '../../state/preview'
 import { useIsPhone } from '../../state/viewport'
 import { go, href, replace } from '../../shell/routes'
 import { registerBack } from '../../native/backButton'
 import { FollowedArtists, ReleaseDetail, ReleasePanel, type PanelState } from './ReleasePanel'
-import { MatchingVeil, OwnedTag, PreviewButton, ReleaseCover, SwipeRow, canPreview, ownedCount, playRelease, useReleaseActions, type ReleaseActions } from './parts'
-import { agoLabel, dayLabel, firstClip, ownedAlbumHref, relFacts } from './relText'
+import { MatchingVeil, PreviewButton, ReleaseCover, SwipeRow, canPreview, ownedCount, playRelease, useReleaseActions, type ReleaseActions } from './parts'
+import { agoLabel, firstClip, ownedAlbumHref, relFacts, typeWord } from './relText'
 
 type TypeFilter = 'all' | 'album' | 'short'
 const TYPES: [TypeFilter, string][] = [
@@ -173,97 +171,136 @@ function Page({ c }: { c: Catalogue }) {
 
   const firstSweep = !rs.doc.sweep.at
   const soonShown = allSoon ? view.soon : view.soon.slice(0, phone ? 12 : SOON_SHOWN)
+  const sw = rs.sweeping
+  const at = rs.doc.sweep.at
+  const line = sw ? `Checking · ${sw.done} of ${sw.total} artists` : at ? `${phone ? '' : `From ${artistsN} artists you follow · `}checked ${fmtStamp(at).toLowerCase()}` : `${artistsN} artists · not checked yet`
+  const check = () => !sw && void releasesStore.sweep({ manual: true })
+  const artistsBtn = (sm?: boolean) =>
+    phone ? (
+      <IconButton icon="tune" label="Followed artists" size={sm ? 'sm' : undefined} onClick={() => setPanel({ kind: 'artists' })} />
+    ) : (
+      <Button variant={panel?.kind === 'artists' ? 'primary' : 'outlined'} size="sm" icon="tune" onClick={() => setPanel(panel?.kind === 'artists' ? null : { kind: 'artists' })}>
+        Followed artists
+      </Button>
+    )
 
   return (
-    <div className={`rl ${phone ? 'is-phone' : ''}`}>
-      <Header rs={rs} artistsN={artistsN} phone={phone} online={online} onArtists={() => setPanel({ kind: 'artists' })} />
+    <div className={`sn-rl ${phone ? 'is-phone' : ''}`}>
+      <StickyTitle title="New releases" sub={line}>
+        <IconButton icon="refresh" label="Check now" size="sm" className={sw ? 'is-spinning' : undefined} disabled={!online && !sw} onClick={check} />
+        {artistsBtn(true)}
+      </StickyTitle>
+      <header className="sn-rl-head">
+        <div className="sn-rl-head-text">
+          <span className="sn-rl-kicker">{line}</span>
+          <h1>New releases</h1>
+        </div>
+        <IconButton icon="refresh" label={sw ? 'Checking MusicBrainz' : 'Check now'} className={sw ? 'is-spinning' : undefined} disabled={!online && !sw} onClick={check} />
+        {artistsBtn()}
+      </header>
+      {sw && <LinearProgress value={sw.total ? sw.done / sw.total : 0} />}
 
-      {!online && (
-        <Alert tone="info" icon="offline" actions={rs.doc.sweep.at && <span className="nr-mono">LAST CHECKED {fmtStamp(rs.doc.sweep.at)}</span>}>
-          No signal. Showing the last check. Previews need a connection.
-        </Alert>
-      )}
+      {!online && <OfflineBanner meta={rs.doc.sweep.at ? `Last checked ${fmtStamp(rs.doc.sweep.at).toLowerCase()}` : undefined} />}
       {rs.error && (
         <Alert
           tone="danger"
-          icon="alert"
+          icon="error"
           role="alert"
           actions={
-            <Button variant="ghost" size="sm" onClick={() => void releasesStore.sweep({ manual: true })}>
+            <Button variant="text" size="sm" onClick={() => void releasesStore.sweep({ manual: true })}>
               Retry
             </Button>
           }
         >
-          Couldn’t complete the check. {rs.error.status === 503 || rs.error.status === 429 ? 'MusicBrainz rate limited. Retrying shortly.' : 'MusicBrainz request failed.'}
+          Couldn’t finish the check. {rs.error.status === 503 || rs.error.status === 429 ? 'MusicBrainz is busy; it retries shortly.' : 'MusicBrainz didn’t answer.'}
         </Alert>
       )}
 
       {(view.any || type !== 'all' || !firstSweep) && (
-        <div className="sl-tools rl-tools">
-          {TYPES.map(([k, label]) => (
-            <button key={k} type="button" className={`sl-chip ${type === k ? 'is-on' : ''}`} aria-pressed={type === k} onClick={() => setType(k)}>
-              {label}
-            </button>
-          ))}
-          <span className="lh-flex" />
+        <div className="sn-rl-tools">
+          <div className="sn-chips">
+            {TYPES.map(([k, label]) => (
+              <Chip key={k} selected={type === k} onClick={() => setType(k)}>
+                {label}
+              </Chip>
+            ))}
+          </div>
+          <span className="sn-rl-flex" />
           {!phone && (
-            <span className="lh-sorted">
+            <span className="sn-rl-counts">
               {view.counts.fresh} new · {view.counts.seen} seen
             </span>
           )}
-          <button type="button" className={`sl-chip ${showSeen ? 'is-on' : ''}`} aria-pressed={showSeen} onClick={() => releasesStore.setPrefs({ status: showSeen ? 'new' : 'all' })}>
-            <Icon name="eye" />
+          <Chip selected={showSeen} onClick={() => releasesStore.setPrefs({ status: showSeen ? 'new' : 'all' })}>
+            <Icon name={showSeen ? 'visibility' : 'visibility_off'} />
             Show seen
-          </button>
+          </Chip>
         </div>
       )}
 
       {view.soon.length > 0 && (
-        <section className="lp-sec rl-soon">
-          {phone ? <ListSection phone label="Coming soon" right={String(view.soon.length)} /> : <SectionHead label="COMING SOON" right={`${view.soon.length} · REMIND ME = A NOTIFICATION AT 09:00`} />}
-          <div className={phone ? 'rl-soon-row' : 'rl-soon-grid'}>
+        <section className="sn-rl-sec">
+          <div className="sn-rl-sec-head">
+            <h2>Coming soon</h2>
+            <span>{phone ? view.soon.length : `${view.soon.length} · tap the bell for a notification on the day`}</span>
+          </div>
+          <div className="sn-soon-row">
             {soonShown.map((it) => (
-              <SoonCard key={it.rel.id} item={it} act={act} onOpen={open} />
+              <SoonCard key={it.rel.id} item={it} act={act} onOpen={open} selected={!phone && shown?.kind === 'rel' && shown.id === it.rel.id && !!panel} />
             ))}
           </div>
-          {!phone && view.soon.length > SOON_SHOWN && (
-            <button type="button" className="more-btn" onClick={() => setAllSoon((v) => !v)}>
-              {allSoon ? 'SHOW FEWER' : `SHOW ALL ${view.soon.length}`}
+          {view.soon.length > soonShown.length && (
+            <button type="button" className="sn-link-btn" onClick={() => setAllSoon(true)}>
+              Show all {view.soon.length}
             </button>
           )}
         </section>
       )}
 
       {view.groups.map((g) => (
-        <section key={g.key} className="lp-sec rl-group">
-          {phone ? <ListSection phone label={g.label} right={String(g.items.length)} /> : <SectionHead label={g.label.toUpperCase()} right={`${g.items.length}`} />}
-          <div className="rl-rows">
+        <section key={g.key} className="sn-rl-sec">
+          <div className="sn-rl-sec-head">
+            <h2>{g.label}</h2>
+            <span>{g.items.length}</span>
+          </div>
+          <div className="sn-rl-rows">
             {g.items.map((it) =>
               phone ? (
                 <SwipeRow key={it.rel.id} seenWord={it.status === 'seen' ? 'Unseen' : 'Seen'} onTap={() => open(it)} onSeen={() => act.toggleSeen(it)} onDismiss={() => act.dismiss(it)}>
-                  <PhoneRow item={it} online={online} />
+                  <Row item={it} act={act} online={online} onOpen={open} onDetails={details} phone />
                 </SwipeRow>
               ) : (
-                <Row key={it.rel.id} item={it} act={act} online={online} onOpen={open} onDetails={details} />
+                <Row key={it.rel.id} item={it} act={act} online={online} onOpen={open} onDetails={details} selected={shown?.kind === 'rel' && shown.id === it.rel.id && !!panel} />
               ),
             )}
           </div>
         </section>
       ))}
-      {phone && view.groups.length > 0 && <div className="nr-swipe-hint">SWIPE RIGHT FOR SEEN · LEFT TO DISMISS</div>}
+      {phone && view.groups.length > 0 && <p className="sn-rl-hint">Swipe right for seen, left to dismiss</p>}
 
       {!rs.sweeping && view.groups.length === 0 && view.soon.length === 0 && (
-        <EmptyState
-          icon={firstSweep ? 'radar' : 'album'}
-          title={firstSweep ? 'Nothing checked yet' : type !== 'all' || !showSeen ? 'Nothing here with these filters' : 'All caught up'}
-          body={
-            firstSweep
-              ? 'Your artists are checked on MusicBrainz once a day. The first check starts when you’re online.'
+        <div className="sn-rl-empty">
+          <div className="sn-drop-tile">
+            <Icon name={firstSweep ? 'radar' : 'done_all'} />
+          </div>
+          <h2>{firstSweep ? 'Nothing checked yet' : type !== 'all' || !showSeen ? 'Nothing here with these filters' : 'All caught up'}</h2>
+          <p>
+            {firstSweep
+              ? 'Your artists are checked on MusicBrainz once a day. The first check starts as soon as you’re online.'
               : type !== 'all' || !showSeen
                 ? 'Try All, or turn on Show seen.'
-                : 'Recent releases from your artists are in your library or dismissed. The next check runs at 06:00.'
-          }
-        />
+                : 'Recent releases from your artists are in your library or dismissed. The next check runs at 06:00.'}
+          </p>
+          {firstSweep ? (
+            <Button variant="primary" icon="refresh" onClick={check}>
+              Check now
+            </Button>
+          ) : (
+            <Button variant="outlined" icon="tune" onClick={() => setPanel({ kind: 'artists' })}>
+              Followed artists
+            </Button>
+          )}
+        </div>
       )}
 
       <ReleasePanel open={!!panel} phone={phone} onClose={close} contentKey={shown?.kind === 'rel' ? shown.id : (shown?.kind ?? '')}>
@@ -274,60 +311,32 @@ function Page({ c }: { c: Catalogue }) {
   )
 }
 
-/* ── Header ──────────────────────────────────────────── */
-
-function Header({ rs, artistsN, phone, online, onArtists }: { rs: ReleasesState; artistsN: number; phone: boolean; online: boolean; onArtists: () => void }) {
-  const sw = rs.sweeping
-  const at = rs.doc.sweep.at
-  const line = sw ? `Checking · ${sw.done} / ${sw.total} artists` : at ? `${phone ? '' : `From ${artistsN} artists you follow · `}checked ${fmtStamp(at).toLowerCase()}` : `${artistsN} artists · not checked yet`
-  const pct = sw && sw.total ? sw.done / sw.total : 0
-  return (
-    <>
-      <header className="rl-head">
-        <div className="rl-head-text">
-          <span className="lh-kicker">{line}</span>
-          <h1 className="rl-title">New releases</h1>
-        </div>
-        <IconButton
-          icon="refresh"
-          className={sw ? 'nr-sweeping' : undefined}
-          label={sw ? 'Checking MusicBrainz' : 'Check now'}
-          disabled={!online && !sw}
-          onClick={() => !sw && void releasesStore.sweep({ manual: true })}
-        />
-        {phone ? (
-          <IconButton icon="gear" label="Followed artists" onClick={onArtists} />
-        ) : (
-          <Button variant="secondary" size="sm" icon="gear" onClick={onArtists}>
-            Followed artists
-          </Button>
-        )}
-      </header>
-      {sw && <LinearProgress className="nr-progress" value={pct} />}
-    </>
-  )
-}
-
 /* ── Coming soon card ────────────────────────────────── */
 
-function SoonCard({ item, act, onOpen }: { item: FeedItem; act: ReleaseActions; onOpen: (it: FeedItem) => void }) {
-  const remind = (e: MouseEvent) => {
-    e.stopPropagation()
-    act.remind(item)
-  }
+function SoonCard({ item, act, onOpen, selected }: { item: FeedItem; act: ReleaseActions; onOpen: (it: FeedItem) => void; selected?: boolean }) {
   return (
-    <div className="rl-sc" role="button" tabIndex={0} onClick={() => onOpen(item)} onKeyDown={(e) => e.key === 'Enter' && onOpen(item)}>
-      <span className="rl-sc-art">
+    <div className={`sn-soon ${selected ? 'is-selected' : ''}`} role="button" tabIndex={0} onClick={() => onOpen(item)} onKeyDown={(e) => e.key === 'Enter' && onOpen(item)}>
+      <span className="sn-art">
         <ReleaseCover item={item} size="xs" />
       </span>
-      <span className="rl-sc-text">
-        <span className={`ax-mono ${item.reminded ? 'is-on' : ''}`}>
-          {item.daysTo <= 1 ? 'Tomorrow' : `In ${item.daysTo} days`} · {dayLabel(item).toLowerCase()}
+      <div className="sn-soon-text">
+        <span className={`sn-soon-when ${item.reminded ? 'is-on' : ''}`}>
+          {item.daysTo <= 1 ? 'Tomorrow' : `In ${item.daysTo} days`} · {new Date(item.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
         </span>
-        <span className="rl-sc-t">{item.rel.t}</span>
-        <span className="rl-sc-a">{item.owners[0]?.name ?? item.rel.a}</span>
-      </span>
-      <IconButton icon={item.reminded ? 'bellF' : 'bell'} label={item.reminded ? 'Reminder set' : 'Remind me'} pressed={item.reminded} className={item.reminded ? 'is-on' : undefined} onClick={remind} />
+        <span className="sn-soon-t">{item.rel.t}</span>
+        <span className="sn-soon-a">
+          {item.owners[0]?.name ?? item.rel.a} · {typeWord(item)}
+        </span>
+      </div>
+      <IconButton
+        icon={item.reminded ? 'notifications_active' : 'notifications'}
+        label={item.reminded ? 'Reminder set' : 'Remind me'}
+        pressed={item.reminded}
+        onClick={(e: MouseEvent) => {
+          e.stopPropagation()
+          act.remind(item)
+        }}
+      />
     </div>
   )
 }
@@ -335,15 +344,17 @@ function SoonCard({ item, act, onOpen }: { item: FeedItem; act: ReleaseActions; 
 /* ── Rows ────────────────────────────────────────────── */
 
 function StatusTag({ item }: { item: FeedItem }) {
-  if (isOwned(item.status))
+  if (item.status === 'lib')
     return (
-      <span className={`rl-tag ${item.status === 'lib' ? 'is-on' : ''}`}>
-        <OwnedTag item={item} /> {ownedCount(item)}
+      <span className="sn-rl-tag is-lib">
+        <Icon name="check" />
+        In library
       </span>
     )
-  if (item.status === 'acq') return <span className="rl-tag">MATCHING</span>
-  if (item.status === 'seen') return <span className="rl-tag is-dim">SEEN</span>
-  return <span />
+  if (isOwned(item.status)) return <span className="sn-rl-tag is-part">{ownedCount(item)}</span>
+  if (item.status === 'acq') return <span className="sn-rl-tag is-part">Matching</span>
+  if (item.status === 'seen') return <span className="sn-rl-tag is-seen">Seen</span>
+  return null
 }
 
 function PreviewLine({ item }: { item: FeedItem }) {
@@ -351,88 +362,65 @@ function PreviewLine({ item }: { item: FeedItem }) {
   if (!pv.key || !pv.key.startsWith(`${item.rel.id}#`)) return null
   const n = Number(pv.key.split('#')[1]) + 1
   return (
-    <div className="rl-pv">
-      <span className="ax-mono is-on">Preview · song {n}</span>
-      <span className="rl-pv-bar">
-        <span style={{ width: `${Math.round(pv.progress * 100)}%` }} />
-      </span>
-      <span className="ax-mono">{Math.round(pv.progress * 30)} s / 30 s</span>
+    <div className="sn-rl-pv">
+      <span>Preview · song {n}</span>
+      <i>
+        <b style={{ width: `${Math.round(pv.progress * 100)}%` }} />
+      </i>
+      <span>{Math.round(pv.progress * 30)} s / 30 s</span>
     </div>
   )
 }
 
-function Row({ item, act, online, onOpen, onDetails }: { item: FeedItem; act: ReleaseActions; online: boolean; onOpen: (it: FeedItem) => void; onDetails: (it: FeedItem) => void }) {
+function Row({ item, act, online, onOpen, onDetails, phone, selected }: { item: FeedItem; act: ReleaseActions; online: boolean; onOpen: (it: FeedItem) => void; onDetails: (it: FeedItem) => void; phone?: boolean; selected?: boolean }) {
   const owned = isOwned(item.status)
   const seen = item.status === 'seen'
   const stop = (e: MouseEvent) => e.stopPropagation()
+  const facts = `${relFacts(item)} · ${agoLabel(item).toLowerCase()}`
   return (
-    <div className={`rl-row ${seen ? 'is-seen' : ''}`} role="button" tabIndex={0} onClick={() => onOpen(item)} onKeyDown={(e) => e.key === 'Enter' && onOpen(item)}>
-      <span className="rl-art">
+    <div className={`sn-rl-row ${selected ? 'is-selected' : ''} ${seen && !owned ? 'is-seen' : ''} ${phone ? 'is-phone' : ''}`} role="button" tabIndex={0} onClick={() => onOpen(item)} onKeyDown={(e) => e.key === 'Enter' && onOpen(item)}>
+      <span className="sn-art">
         <ReleaseCover item={item} size="sm" />
         {item.status === 'acq' && <MatchingVeil compact />}
       </span>
-      <span className="rl-text">
-        <span className="rl-t">
-          {item.status === 'new' && <span className="ax-dot" aria-label="New" role="img" />}
-          <span className="rl-tt">{item.rel.t}</span>
+      <div className="sn-rl-text">
+        <div className="sn-rl-title">
+          {item.status === 'new' && <span className="sn-rl-dot" role="img" aria-label="New" />}
+          <span>{item.rel.t}</span>
+        </div>
+        <div className="sn-rl-artist">{item.owners.map((x) => x.name).join(', ') || item.rel.a}</div>
+        <div className="sn-rl-facts">
+          {phone ? `${typeWord(item)} · ${agoLabel(item).toLowerCase()}` : facts}
+          {phone && <StatusTag item={item} />}
+        </div>
+        <PreviewLine item={item} />
+      </div>
+      {phone ? (
+        <span onClick={stop} onPointerDown={stop}>
+          {owned ? <IconButton icon="play_arrow" label={`Play ${item.rel.t}`} variant="filled" onClick={() => playRelease(item)} /> : canPreview(item) && online && <PreviewRing id={item.rel.id} load={() => firstClip(item)} label={`Preview ${item.rel.t}`} size={40} />}
         </span>
-        <span className="rl-a">{item.owners.map((a) => a.name).join(', ') || item.rel.a}</span>
-        <span className="ax-mono">
-          {relFacts(item)} · {agoLabel(item).toLowerCase()}
-        </span>
-      </span>
-      <StatusTag item={item} />
-      <span className="rl-acts" onClick={stop}>
-        {owned ? (
-          <Button size="sm" icon="playF" onClick={() => playRelease(item)}>
-            Play
-          </Button>
-        ) : (
-          canPreview(item) && online && <PreviewButton item={item} variant="hero" />
-        )}
-        <span className="rl-more">
-          {!owned && <IconButton icon="done" label={item.status === 'acq' ? 'Stop matching' : 'I’ve got it'} pressed={item.status === 'acq'} onClick={() => act.got(item)} />}
-          {!owned && <IconButton icon="eye" label={seen ? 'Mark unseen' : 'Mark seen'} pressed={seen} onClick={() => act.toggleSeen(item)} />}
-          {owned && <IconButton icon="info" label="Release details" onClick={() => onDetails(item)} />}
-          <IconButton icon="x" label="Dismiss" onClick={() => act.dismiss(item)} />
-        </span>
-      </span>
-      <PreviewLine item={item} />
-    </div>
-  )
-}
-
-function PhoneRow({ item, online }: { item: FeedItem; online: boolean }) {
-  const owned = isOwned(item.status)
-  const tag = item.status === 'lib' ? 'IN LIBRARY' : owned ? ownedCount(item, true) : item.status === 'acq' ? 'MATCHING' : null
-  return (
-    <span className={`rl-prow ${item.status === 'seen' ? 'is-seen' : ''}`}>
-      <span className="rl-art">
-        <ReleaseCover item={item} size="sm" />
-        {item.status === 'acq' && <MatchingVeil compact />}
-      </span>
-      <span className="rl-text">
-        <span className="rl-t">
-          {item.status === 'new' && <span className="ax-dot" aria-label="New" role="img" />}
-          <span className="rl-tt">{item.rel.t}</span>
-        </span>
-        <span className="rl-a">{item.owners[0]?.name ?? item.rel.a}</span>
-        <span className="rl-pmeta">
-          <span className="ax-mono">
-            {relFacts(item).split(' · ')[0]} · {agoLabel(item).toLowerCase()}
+      ) : (
+        <>
+          <div className="sn-rl-side">
+            <StatusTag item={item} />
+            <div className="sn-rl-hover" onClick={stop}>
+              {!owned && <IconButton icon="library_add_check" label={item.status === 'acq' ? 'Stop matching' : 'I’ve got it'} size="sm" pressed={item.status === 'acq'} onClick={() => act.got(item)} />}
+              {!owned && <IconButton icon={seen ? 'visibility_off' : 'visibility'} label={seen ? 'Mark unseen' : 'Mark seen'} size="sm" onClick={() => act.toggleSeen(item)} />}
+              {owned && <IconButton icon="info" label="Release details" size="sm" onClick={() => onDetails(item)} />}
+              <IconButton icon="close" label="Dismiss" size="sm" onClick={() => act.dismiss(item)} />
+            </div>
+          </div>
+          <span onClick={stop}>
+            {owned ? (
+              <Button variant="primary" size="sm" icon="play_arrow" onClick={() => playRelease(item)}>
+                Play
+              </Button>
+            ) : (
+              canPreview(item) && online && <PreviewButton item={item} variant="hero" />
+            )}
           </span>
-          {tag && <span className={`rl-tag ${item.status === 'lib' ? 'is-on' : ''}`}>{tag}</span>}
-        </span>
-      </span>
-      <span className="rl-pbtn" onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
-        {owned ? (
-          <button type="button" className="hx-cplay rs-play" aria-label={`Play ${item.rel.t}`} onClick={() => playRelease(item)}>
-            <Icon name="playF" />
-          </button>
-        ) : (
-          canPreview(item) && online && <PreviewRing id={item.rel.id} load={() => firstClip(item)} label={`Preview ${item.rel.t}`} size={40} />
-        )}
-      </span>
-    </span>
+        </>
+      )}
+    </div>
   )
 }
