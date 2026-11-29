@@ -13,11 +13,7 @@
 @import './tokens.css';
 @import './base.css';
 @import '../components/ui/card.css';
-@import '../components/ui/material.css';
-/* Canonical shared controls load after retained playback primitives. */
-@import '../components/ui/ui.css';
 @import '../components/ui/overlay.css';
-@import '../components/ui/tabs-badge.css';
 @import '../components/atmosphere.css';
 @import '../components/like.css';
 @import '../pages/playlists/playlists.css';

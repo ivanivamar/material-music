@@ -54,11 +54,11 @@ export function ProgressRing({ progress, size = 17 }: { progress: number; size?:
   const on = Math.max(0, Math.min(1, progress)) * c
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ display: 'block', flex: 'none' }}>
-      <circle cx="12" cy="12" r="8.5" fill="none" stroke="var(--track, rgba(255,255,255,0.2))" strokeWidth="2.5" />
+      <circle cx="12" cy="12" r="8.5" fill="none" stroke="var(--track-rail)" strokeWidth="2.5" />
       <circle
-        cx="12" cy="12" r="8.5" fill="none" stroke="var(--brand, #fff)" strokeWidth="2.5" strokeLinecap="round"
+        cx="12" cy="12" r="8.5" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round"
         strokeDasharray={`${Math.max(on, 2)} ${c}`} transform="rotate(-90 12 12)"
-        style={{ transition: 'stroke-dasharray .4s var(--ease)' }}
+        style={{ transition: 'stroke-dasharray var(--dur-slow) var(--ease-std)' }}
       />
     </svg>
   )
@@ -66,112 +66,107 @@ export function ProgressRing({ progress, size = 17 }: { progress: number; size?:
 
 export type DownloadState = { kind: 'none' } | { kind: 'downloading'; progress: number } | { kind: 'done' }
 
-/** Icon-only status for track rows (28px column). */
+/** Icon-only download status for rows. */
 export function DownloadIcon({ state }: { state: DownloadState }) {
-  if (state.kind === 'done') return <span className="dl-done" title="Stored offline"><Icon name="checkCircle" filled /></span>
-  if (state.kind === 'downloading') return <span className="dlm-busy" title={`Downloading ${Math.round(state.progress * 100)}%`}><ProgressRing progress={state.progress} size={22} /></span>
-  return <span className="dl-cloud" title="Stream only"><Icon name="cloud" /></span>
+  if (state.kind === 'done')
+    return (
+      <span className="sn-dl-ic is-done" title="On this phone">
+        <Icon name="download_done" />
+      </span>
+    )
+  if (state.kind === 'downloading')
+    return (
+      <span className="sn-dl-ic" title={`Downloading ${Math.round(state.progress * 100)}%`}>
+        <ProgressRing progress={state.progress} size={20} />
+      </span>
+    )
+  return null
 }
 
-/** Labelled status: OFFLINE / DOWNLOADING 62% / STREAM ONLY. */
+/** Labelled status: On this phone / Downloading 62% / Not downloaded. */
 export function DownloadStatus({ state }: { state: DownloadState }) {
   if (state.kind === 'done')
-    return <span className="dl"><span className="dl-ic"><Icon name="check" /></span>Offline</span>
+    return (
+      <span className="sn-dl-status">
+        <Icon name="download_done" />
+        On this phone
+      </span>
+    )
   if (state.kind === 'downloading')
-    return <span className="dl"><ProgressRing progress={state.progress} />Downloading {Math.round(state.progress * 100)}%</span>
-  return <span className="dl dl-stream"><span className="dl-ic"><Icon name="cloud" /></span>Stream only</span>
+    return (
+      <span className="sn-dl-status">
+        <ProgressRing progress={state.progress} />
+        Downloading {Math.round(state.progress * 100)}%
+      </span>
+    )
+  return <span className="sn-dl-status is-off">Not downloaded</span>
 }
-
-/* ── Skeleton ───────────────────────────────────────── */
 
 /** Shimmering placeholder block. No `width` = fills the row. */
 export function Skeleton({ width, height, radius = 6, style, className }: { width?: number | string; height: number | string; radius?: number | string; style?: CSSProperties; className?: string }) {
-  return <span className={`skel pg-anim ${className ?? ''}`} style={{ width, height, borderRadius: radius, ...style }} aria-hidden />
+  return <span className={`sn-skel ${className ?? ''}`} style={{ width, height, borderRadius: radius, ...style }} aria-hidden />
 }
 
-/* ── Linear progress ─────────────────────────────── */
-
-/**
- * 4px M3 linear progress. `value` 0..1; leave it out for the indeterminate sweep.
- * Pages position / tint it through `className` (vars `--lp-h`, `--lp-track`, `--lp-fill`).
- */
+/** A thin progress line. `value` 0..1; leave it out for the indeterminate sweep. */
 export function LinearProgress({ value, className, label }: { value?: number; className?: string; label?: string }) {
   const indet = value == null
   const pct = indet ? 0 : Math.round(Math.max(0, Math.min(1, value)) * 1000) / 10
   return (
     <div
-      className={`mm-lprog ${indet ? 'is-indet' : ''} ${className ?? ''}`}
+      className={`sn-progress ${indet ? 'is-indet' : ''} ${className ?? ''}`}
       role={label ? 'progressbar' : undefined}
       aria-label={label}
       aria-valuenow={label && !indet ? pct : undefined}
       aria-hidden={label ? undefined : true}
     >
-      <span className="mm-lprog-bar" style={indet ? undefined : { width: `${pct}%` }} />
+      <span style={indet ? undefined : { width: `${pct}%` }} />
     </div>
   )
 }
 
-/** Device storage split: this app · other apps · free (Downloads, Settings). Bytes in. */
+/** Device storage: Sonnar · other apps · free (Downloads, Settings). Bytes in. */
 export function StorageBar({ used, free, total, className }: { used: number; free: number; total: number; className?: string }) {
   const pct = (b: number) => (total > 0 ? `${Math.max(0, Math.min(100, (b / total) * 100))}%` : '0%')
   const other = Math.max(0, total - free - used)
   return (
-    <div className={`mm-store-bar ${className ?? ''}`} aria-hidden>
-      <span className="mm-store-me" style={{ width: pct(used), minWidth: used ? 6 : 0 }} />
-      <span className="mm-store-other" style={{ width: pct(other) }} />
-      <span className="mm-store-free" />
+    <div className={`sn-storebar ${className ?? ''}`} aria-hidden>
+      <span className="me" style={{ width: pct(used), minWidth: used ? 6 : 0 }} />
+      <span className="other" style={{ width: pct(other) }} />
     </div>
   )
 }
 
-/* ── Divider ("SIDE A ──── 06 TRACKS") ──────────────── */
-
+/** A group title with a count: "Side A · 6 songs". */
 export function Rule({ left, right }: { left?: ReactNode; right?: ReactNode }) {
   return (
-    <div className="rule">
-      {left != null && <span className="rule-label">{left}</span>}
-      <span className="rule-line" />
-      {right != null && <span className="rule-label">{right}</span>}
+    <div className="sn-list-sec">
+      {left != null && <span className="sn-list-sec-l">{left}</span>}
+      {right != null && <span className="sn-list-sec-r">{right}</span>}
     </div>
   )
 }
 
-/* ── Sonar ping (refresh / loading) ─────────────────── */
-
-export function Sonar({ size = 120, children }: { size?: number; children?: ReactNode }) {
-  const motion = useMotion()
+/** Busy indicator (refresh / loading). */
+export function Sonar({ size = 48, children }: { size?: number; children?: ReactNode }) {
   return (
-    <div className="sonar" style={{ width: size, height: size }} role="status">
-      {motion ? (
-        <>
-          <span className="sonar-ring pg-anim" />
-          <span className="sonar-ring pg-anim" />
-        </>
-      ) : (
-        <span className="sonar-static" />
-      )}
-      {children ?? <span className="sonar-core" />}
+    <div className="sn-busy" style={{ width: size, height: size }} role="status">
+      {children ?? <Icon name="progress_activity" className="sn-spin" />}
     </div>
   )
 }
-
-/* ── Offline banner ─────────────────────────────────── */
 
 export function OfflineBanner({ meta }: { meta?: ReactNode }) {
   return (
-    <div className="offline-banner" role="status">
-      <span className="ob-ic"><Icon name="offline" /></span>
-      <span className="ob-text">
-        <span className="ob-t">You’re offline</span>
-        <span className="ob-b">Downloaded music still plays. Everything else comes back when you’re connected.</span>
+    <div className="sn-banner" role="status">
+      <Icon name="cloud_off" />
+      <span className="sn-banner-text">
+        <b>You’re offline</b>
+        <span>Downloaded music still plays. Everything else comes back when you’re connected.</span>
       </span>
-      {meta != null && <span className="ob-meta t-mono">{meta}</span>}
+      {meta != null && <span className="sn-banner-meta">{meta}</span>}
     </div>
   )
 }
-
-/* ── Empty state (redesign: a softly lit panel, two rings with an orbiting light, a glowing icon tile,
-   title, one line, one action). `hue` tints the panel, tile and light; defaults to the now-playing hue. ── */
 
 interface EmptyStateProps {
   icon: Parameters<typeof Icon>[0]['name']
@@ -181,24 +176,16 @@ interface EmptyStateProps {
   hue?: number
 }
 
-export function EmptyState({ icon, title, body, actions, hue }: EmptyStateProps) {
+/** The DS empty state (same as Empty). */
+export function EmptyState({ icon, title, body, actions }: EmptyStateProps) {
   return (
-    <div className="empty" style={hue == null ? undefined : ({ '--eh': hue } as CSSProperties)}>
-      <div className="empty-rings" aria-hidden>
-        <span />
-        <span />
-        <span className="empty-orbit">
-          <span className="empty-sat" />
-        </span>
-        <span className="empty-tile">
-          <Icon name={icon} />
-        </span>
-      </div>
-      <div className="empty-copy">
-        <div className="empty-title">{title}</div>
-        {body && <div className="empty-body">{body}</div>}
-      </div>
-      {actions && <div className="empty-actions">{actions}</div>}
+    <div className="sn-empty">
+      <span className="sn-empty-ic">
+        <Icon name={icon} />
+      </span>
+      <h2 className="sn-t-title">{title}</h2>
+      {body != null && <p className="sn-t-body sn-t-muted">{body}</p>}
+      {actions && <div className="sn-empty-actions">{actions}</div>}
     </div>
   )
 }

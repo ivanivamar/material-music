@@ -216,12 +216,19 @@ export function fmtBytes(b: number): string {
 export const fmtN = (n: number) => n.toLocaleString('en-US')
 export const plural = (n: number, one: string, many = `${one}S`) => `${fmtN(n)} ${n === 1 ? one : many}`
 
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** 13 OCT 2026 (mono metadata). */
+/** 3 Nov 2026 */
 export function fmtAdded(iso?: string): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return '—'
-  return `${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`
+}
+
+/** "41 minutes", "1 hr 12 min" (album and playlist lengths) */
+export function fmtLength(sec: number): string {
+  const m = Math.round(sec / 60)
+  if (m < 60) return `${m} ${m === 1 ? 'minute' : 'minutes'}`
+  return `${Math.floor(m / 60)} hr ${m % 60} min`
 }

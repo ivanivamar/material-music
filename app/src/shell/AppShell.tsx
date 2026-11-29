@@ -43,6 +43,7 @@ import { buildShows, nearbyShows } from '../state/concertViews'
 import { syncStore } from '../sync/playerSync'
 import { AccountMenu } from '../pages/AccountMenu'
 import { AskPanel } from '../ask/AskPanel'
+import { useAmbienceUrl } from '../state/ambience'
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const toast = useToast()
@@ -439,6 +440,12 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   }, [np.panel, phone])
 
   const key = route.kind === 'app' ? route.key : null
+  const ambience = useAmbienceUrl()
+  const amb = ambience ? (
+    <div className="sn-ambience" aria-hidden>
+      <img src={ambience} alt="" />
+    </div>
+  ) : null
   const pushed = key === 'album' || key === 'artist' || key === 'playlist' || key === 'mix' || key === 'settings' || key === 'health' || key === 'stats' || key === 'concerts' || key === 'downloads' || key === 'upload'
 
   if (phone)
@@ -446,6 +453,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       <TopbarSlot.Provider value={null}>
         <div className="sn-phone-screen sn-app is-phone">
           <div className="sn-scroll is-scrollable" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} inert={np.open}>
+            {amb}
             <PhoneTopBar variant={key === 'search' ? 'search' : pushed ? 'back' : 'home'} scrolled={scrolled} />
             <div className="sn-phone-page">{children}</div>
           </div>
@@ -482,8 +490,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <div className="sn-content-card">
           <div className="sn-stage">
             <div className="sn-scroll is-scrollable" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} aria-hidden={np.open || undefined} inert={np.open}>
+              {amb}
               <Topbar scrolled={scrolled} onUpload={key === 'upload'} />
-              {children}
+              <main className="sn-page">{children}</main>
             </div>
             <div className={`sn-popup-panel ${np.panel === 'ask' ? 'is-ask' : ''} ${np.panel && (!np.open || np.panel === 'ask') ? 'is-open' : ''}`} role="dialog" aria-label={np.panel === 'lyrics' ? 'Lyrics' : np.panel === 'ask' ? 'Ask Sonnar' : 'Up next'} aria-hidden={np.panel ? undefined : true}>
               {np.panel === 'ask' ? <AskPanel /> : np.panel ? <PlayerPanel side /> : null}

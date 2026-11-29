@@ -14,7 +14,7 @@ import { Icon, type IconName } from '../../design/icons'
 export type BadgeTone = 'neutral' | 'tonal' | 'brand' | 'album' | 'album-container' | 'dj' | 'dj-container' | 'success' | 'warn' | 'danger' | 'on-media' | 'outlined' | 'subtle'
 
 /** Class list for a badge, for the odd element that must be a button (Concerts status → edit). */
-export const badgeClass = (tone: BadgeTone = 'neutral', size: 'sm' | 'md' | 'lg' = 'md', extra?: string) => ['bdg', `bdg-${tone}`, `bdg-${size}`, extra].filter(Boolean).join(' ')
+export const badgeClass = (tone: BadgeTone = 'neutral', size: 'sm' | 'md' | 'lg' = 'md', extra?: string) => ['sn-badge', `sn-badge--${tone}`, size !== 'sm' && `sn-badge--${size}`, extra].filter(Boolean).join(' ')
 
 export function Badge({
   children,

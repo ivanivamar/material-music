@@ -38,7 +38,7 @@ export function fmtHoursMin(seconds: number): string {
 }
 
 /** "48 PLAYS" / "NOT PLAYED" for the mono plays column. */
-export const playsLabel = (n: number) => (n ? `${n.toLocaleString('en')} ${n === 1 ? 'PLAY' : 'PLAYS'}` : 'NOT PLAYED')
+export const playsLabel = (n: number) => (n ? `${n.toLocaleString('en')} ${n === 1 ? 'play' : 'plays'}` : 'Not played')
 
 /** Seconds left in the list from the playing song's position. */
 export function useTimeLeft(songs: ListSong[], current: number): number {

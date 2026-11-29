@@ -18,6 +18,8 @@ export interface ArtProps {
   fileId?: string | null
   /** a ready URL (artist photos, previews) */
   src?: string | null
+  /** cover version (artist photos replaced in place) */
+  v?: number
   /** px; omit to let the variant size it */
   size?: number
   variant?: 'row' | 'card' | 'header' | 'round'
@@ -35,8 +37,8 @@ export interface ArtProps {
   children?: ReactNode
 }
 
-export function Art({ fileId, src, size, variant, round, mix, hover, playing = true, placeholder = 'music_note', className, style, children }: ArtProps) {
-  const [ref, url] = useLazyCover<HTMLDivElement>(src ? null : fileId)
+export function Art({ fileId, src, v, size, variant, round, mix, hover, playing = true, placeholder = 'music_note', className, style, children }: ArtProps) {
+  const [ref, url] = useLazyCover<HTMLDivElement>(src ? null : fileId, v)
   const img = src ?? url
   const st = size ? ({ '--art-size': `${size}px`, ...style } as CSSProperties) : style
   return (
@@ -61,6 +63,11 @@ export function MixCover({ hue, label, icon }: { hue: number; label?: string; ic
       {label && <span className="sn-mix-label">{label}</span>}
     </div>
   )
+}
+
+/** An artist's photo as Art props (round, a person glyph while there's none). */
+export function artistArt(a: { image?: { id: string; v?: number } } | null | undefined): ArtProps {
+  return { fileId: a?.image?.id, v: a?.image?.v, round: true, placeholder: 'person' }
 }
 
 /** Glow: the artwork blurred and enlarged behind a card, so the card takes the music's colour (Recap, Concerts). */
@@ -437,5 +444,54 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
     >
       {(checked || indeterminate) && <Icon name={indeterminate ? 'remove' : 'check'} />}
     </button>
+  )
+}
+
+/**
+ * The album / playlist header (DS AlbumHeader, side layout): the cover on top and everything centred under it
+ * (title, who, meta with the quality badge, numbers, the live progress line, a few quiet facts, the actions).
+ * layout="row": cover left, text right.
+ */
+export function SideHeader({
+  art,
+  title,
+  who,
+  meta,
+  stats,
+  progress,
+  facts,
+  actions,
+  layout = 'side',
+}: {
+  art: ReactNode
+  title: ReactNode
+  who?: ReactNode
+  meta?: ReactNode
+  stats?: ReactNode
+  progress?: ReactNode
+  facts?: [string, ReactNode][]
+  actions?: ReactNode
+  layout?: 'side' | 'row'
+}) {
+  return (
+    <div className={cx('sn-header', layout === 'side' && 'sn-header--side')}>
+      {art}
+      <div className="sn-header-text">
+        <div className="sn-header-id">
+          <h1 className="sn-header-title">{title}</h1>
+          {who}
+          {meta != null && <div className="sn-header-meta">{meta}</div>}
+          {stats != null && <div className="sn-header-meta">{stats}</div>}
+          {progress != null && (
+            <div className="sn-header-progress">
+              <Eq />
+              {progress}
+            </div>
+          )}
+        </div>
+        {facts && facts.length > 0 && <Facts items={facts} />}
+        {actions && <div className={cx('sn-header-actions', layout === 'side' && 'is-center')}>{actions}</div>}
+      </div>
+    </div>
   )
 }
