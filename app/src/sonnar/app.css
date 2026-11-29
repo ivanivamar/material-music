@@ -265,7 +265,25 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-dl-row.is-done { cursor: pointer; }
 
 /* Concerts: the location sheet body, the city / artist match list (keyboard selection) */
-.sn-cx-sheetbody { display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--space-4) var(--space-5); }
+.sn-cx-sheetbody { display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--space-4) var(--space-6); }
 .sn-cx-hit.is-sel { background: var(--state-hover); }
 .sn-cx-hit > .sn-t-caption { margin-left: auto; }
 .sn-cx-hit > .sn-icon { color: var(--ink-tertiary); }
+
+/* Home recap tile: the Recap hero in a shelf card (Glow from the top album) */
+.sn-recap-tile, .sn-shelf-row > .sn-recap-tile { flex: none; width: 360px; align-self: stretch; min-height: 240px; box-sizing: border-box; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4) var(--space-4) var(--space-6) var(--space-6); border-radius: var(--radius-xl); background: var(--surface-1); box-shadow: inset 0 1px 0 color-mix(in oklab, var(--ink) 12%, transparent), inset 0 0 0 1px color-mix(in oklab, var(--ink) 7%, transparent); cursor: pointer; outline: none; transition: transform var(--dur-fast) var(--ease-std); }
+.sn-recap-tile:hover, .sn-recap-tile:focus-visible { transform: translateY(-3px); }
+.sn-recap-tile .sn-glow { opacity: .6; filter: blur(56px) saturate(1.5) brightness(.65); }
+.sn-recap-tile-top { display: flex; align-items: center; justify-content: space-between; min-height: 40px; }
+.sn-recap-tile .sn-st-hours > b { font-size: 64px; line-height: 60px; }
+.sn-recap-tile .sn-st-hours .t { font-size: 17px; line-height: 22px; }
+.sn-recap-tile-lines { margin: auto 0 0; display: flex; flex-direction: column; gap: 4px; }
+.sn-recap-tile-lines > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.sn-recap-tile-lines dt { font: 600 11px/16px var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-tertiary); }
+.sn-recap-tile-lines dd { margin: 0; font: 500 13px/18px var(--font-sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sn-recap-tile-open { display: inline-flex; align-items: center; gap: 2px; font: 600 13px/18px var(--font-sans); color: var(--ink); }
+.sn-recap-tile-open .sn-icon { font-size: 18px; }
+.sn-phone-screen .sn-recap-tile { width: 288px; min-height: 220px; }
+/* Recap share dialog: the rendered story image */
+.sn-recap-img { width: 300px; height: auto; border-radius: 14px; box-shadow: var(--shadow-cover); }
+.sn-st-sechead-acts .sn-st-k { margin-right: var(--space-2); }

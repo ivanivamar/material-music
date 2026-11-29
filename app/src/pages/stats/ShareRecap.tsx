@@ -4,7 +4,6 @@
  */
 import { useEffect, useState } from 'react'
 import { Button, Dialog, IconButton, useToast } from '../../components/ui'
-import { Icon } from '../../design/icons'
 import { genreResolver, useGenres } from '../../state/genres'
 import { useHistory } from '../../state/history'
 import { useLibrary } from '../../state/library'
@@ -13,13 +12,14 @@ import { canSaveFile, renderRecapImage, saveImage, shareImage } from './shareIma
 
 const enDate = (sec: number) => new Date(sec * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-export function ShareRecapButton({ year, compact, className }: { year: number; compact?: boolean; className?: string }) {
+export function ShareRecapButton({ year, compact, small, className }: { year: number; compact?: boolean; small?: boolean; className?: string }) {
   const [open, setOpen] = useState(false)
   return (
     <>
       {compact ? (
         <IconButton
-          icon="share"
+          icon="ios_share"
+          variant="filled"
           label={`Share your ${year}`}
           className={className}
           // inside the Home recap card (itself a link): don't open the stats page too
@@ -30,9 +30,8 @@ export function ShareRecapButton({ year, compact, className }: { year: number; c
           }}
         />
       ) : (
-        <Button variant="tonal" className={className} onClick={() => setOpen(true)}>
-          <Icon name="share" />
-          Share your {year}
+        <Button variant="primary" size={small ? 'sm' : undefined} icon="ios_share" className={className} onClick={() => setOpen(true)}>
+          {small ? 'Share' : `Share your ${year}`}
         </Button>
       )}
       {open && (
@@ -105,24 +104,21 @@ function ShareRecapDialog({ year, onClose }: { year: number; onClose: () => void
       onClose={onClose}
       title={`Your ${year}, as an image`}
       subtitle="Story size · 1080 × 1920"
-      icon="share"
       phone="full"
-      className="recap-share-dialog"
       actions={
         <>
           {canSaveFile() && (
-            <Button variant="ghost" disabled={!img} onClick={() => img && saveImage(img.blob, name)}>
-              Save
+            <Button variant="text" icon="download" disabled={!img} onClick={() => img && saveImage(img.blob, name)}>
+              Download
             </Button>
           )}
-          <Button variant="primary" disabled={!img || busy} onClick={() => void share()}>
-            <Icon name="share" />
+          <Button variant="primary" icon="ios_share" disabled={!img || busy} onClick={() => void share()}>
             Share
           </Button>
         </>
       }
     >
-      <div className="recap-share-preview">{img ? <img src={img.url} alt={`Your ${year} in music`} /> : <span className="recap-share-wait">{failed ? 'Couldn’t make the image.' : 'Making your image…'}</span>}</div>
+      <div className="sn-recap-wrap">{img ? <img className="sn-recap-img" src={img.url} alt={`Your ${year} in music`} /> : <span className="sn-t-muted">{failed ? 'Couldn’t make the image.' : 'Making your image…'}</span>}</div>
     </Dialog>
   )
 }
