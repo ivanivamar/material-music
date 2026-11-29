@@ -13,15 +13,15 @@
  * when I play an album") remain hidden.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Chip, Segmented, Slider, TextField, Toggle, useToast, type SegOption } from '../../components/ui'
-import { Icon } from '../../design/icons'
+import { Button, Chip, IconButton, LinearProgress, Segmented, Slider, StickyTitle, TextField, Toggle, useToast, type SegOption } from '../../components/ui'
+import { Icon, type IconName } from '../../design/icons'
 import type { MotionSetting, ParticleSetting } from '../../design/tokens'
 import { DJ_TYPES, TYPE_LABEL, type DjType } from '../../dj/engine'
 import { localFolder, useLocalFolder } from '../../lib/localFolder'
 import { APP_VERSION, appUpdate, usePwa } from '../../lib/pwa'
 import { isNative } from '../../native/bridge'
 import { nativeUpdates, useNativeUpdates } from '../../native/updates'
-import { back, go, href } from '../../shell/routes'
+import { go, href } from '../../shell/routes'
 import { checkDrive } from '../../state/checkDrive'
 import { djLearned, djStore, useDj } from '../../state/dj'
 import { downloadsStore, libraryBytes, useDownloads, type DownloadQuality } from '../../state/downloads'
@@ -55,6 +55,7 @@ const SettingsCtx = createContext<Ctx>({ phone: false, conf: null, setConf: () =
 interface SectionDef {
   id: string
   label: string
+  icon: IconName
   render: () => ReactNode
 }
 
@@ -65,17 +66,17 @@ export function Settings() {
   const ctx = useMemo(() => ({ phone, conf, setConf }), [phone, conf])
 
   const sections: SectionDef[] = [
-    { id: 'account', label: 'Account', render: () => <AccountSection /> },
-    { id: 'library', label: 'Library', render: () => <LibrarySection /> },
-    { id: 'playback', label: 'Playback', render: () => <PlaybackSection /> },
-    { id: 'devices', label: 'Devices', render: () => <DevicesSection /> },
-    { id: 'cloud', label: 'Cloud data', render: () => <CloudSection /> },
-    ...(isNative ? [{ id: 'downloads', label: 'Downloads', render: () => <DownloadsSection /> }] : []),
-    { id: 'new', label: 'New releases', render: () => <ReleasesSection /> },
-    { id: 'concerts', label: 'Concerts', render: () => <ConcertsSection /> },
-    { id: 'dj', label: 'DJ', render: () => <DjSection /> },
-    { id: 'atmos', label: 'Atmosphere', render: () => <AtmosphereSection /> },
-    { id: 'about', label: 'About', render: () => <AboutSection /> },
+    { id: 'account', label: 'Account', icon: 'account_circle', render: () => <AccountSection /> },
+    { id: 'library', label: 'Library', icon: 'library_music', render: () => <LibrarySection /> },
+    { id: 'playback', label: 'Playback', icon: 'play_circle', render: () => <PlaybackSection /> },
+    ...(isNative ? [{ id: 'downloads', label: 'Downloads', icon: 'download', render: () => <DownloadsSection /> } satisfies SectionDef] : []),
+    { id: 'devices', label: 'Devices', icon: 'devices', render: () => <DevicesSection /> },
+    { id: 'cloud', label: 'Cloud data', icon: 'cloud_done', render: () => <CloudSection /> },
+    { id: 'new', label: 'New releases', icon: 'new_releases', render: () => <ReleasesSection /> },
+    { id: 'concerts', label: 'Concerts', icon: 'confirmation_number', render: () => <ConcertsSection /> },
+    { id: 'dj', label: 'DJ', icon: 'auto_awesome', render: () => <DjSection /> },
+    { id: 'atmos', label: 'Appearance', icon: 'palette', render: () => <AtmosphereSection /> },
+    { id: 'about', label: 'About', icon: 'info', render: () => <AboutSection /> },
   ]
 
   /* desktop: the section list follows the scroll position of the main column */
@@ -129,50 +130,82 @@ export function Settings() {
     return () => window.removeEventListener('keydown', onKey)
   }, [conf])
 
-  const body = sections.map((s) => (
+  const [q, setQ] = useState('')
+  const body = sections.map((sec) => (
     <section
-      key={s.id}
-      className="st-sec"
-      aria-label={s.label}
+      key={sec.id}
+      className="sn-set-sec"
+      aria-label={sec.label}
+      data-sec={sec.id}
       ref={(el) => {
-        if (el) els.current.set(s.id, el)
-        else els.current.delete(s.id)
+        if (el) els.current.set(sec.id, el)
+        else els.current.delete(sec.id)
       }}
     >
-      {s.render()}
+      <div className="sn-set-sec-head">
+        <Icon name={sec.icon} />
+        <h2>{sec.label}</h2>
+      </div>
+      <div className="sn-set-card">{sec.render()}</div>
     </section>
   ))
+  const head = (
+    <header className="sn-set-head">
+      <h1>Settings</h1>
+      <span className="sn-set-saved">
+        <Icon name="cloud_done" />
+        Changes save automatically
+      </span>
+    </header>
+  )
+  const find = (
+    <label className="sn-search sn-set-find">
+      <Icon name="search" />
+      <input type="search" placeholder="Find a setting" value={q} aria-label="Find a setting" onChange={(e) => setQ(e.target.value)} />
+      {q && <IconButton icon="close" label="Clear" size="sm" onClick={() => setQ('')} />}
+    </label>
+  )
+  // Find a setting: rows whose text doesn't match step back; sections with no match hide
+  useEffect(() => {
+    const root = document.querySelector('.sn-set')
+    if (!root) return
+    const k = q.trim().toLowerCase()
+    root.querySelectorAll<HTMLElement>('.sn-set-sec').forEach((sec) => {
+      let any = false
+      sec.querySelectorAll<HTMLElement>('.sn-set-row').forEach((row) => {
+        const hit = !k || (row.textContent ?? '').toLowerCase().includes(k)
+        row.classList.toggle('is-hit', !!k && hit)
+        row.hidden = !!k && !hit
+        any ||= hit
+      })
+      sec.hidden = !any
+    })
+  }, [q])
 
   return (
     <SettingsCtx.Provider value={ctx}>
       {phone ? (
-        <div className="st st-phone">
-          <header className="st-phead">
-            <button type="button" className="st-back" aria-label="Back" onClick={() => back(href('home'))}>
-              <Icon name="chevL" />
-            </button>
-            <h1 className="st-ptitle">Settings</h1>
-            <span className="st-saved">SAVED</span>
-          </header>
-          <div className="st-secs">{body}</div>
+        <div className="sn-set is-phone">
+          <StickyTitle title="Settings" sub="Changes save automatically" />
+          {head}
+          <div className="sn-set-findwrap">{find}</div>
+          {body}
         </div>
       ) : (
-        <div className="st">
-          <aside className="st-side">
-            <div className="st-head">
-              <div className="st-meta">SAVED AUTOMATICALLY</div>
-              <h1 className="st-title">Settings</h1>
-            </div>
-            <nav className="st-subnav" aria-label="Settings sections">
-              {sections.map((s) => (
-                <button key={s.id} type="button" className={`st-sublink ${active === s.id ? 'is-on' : ''}`} aria-current={active === s.id ? 'true' : undefined} onClick={() => jump(s.id)}>
-                  <span className="st-subdot" aria-hidden />
-                  {s.label}
+        <div className="sn-set">
+          <nav className="sn-set-nav" aria-label="Settings sections">
+            {head}
+            {find}
+            <div className="sn-set-nav-list">
+              {sections.map((sec) => (
+                <button key={sec.id} type="button" className={`sn-set-nav-item ${!q && active === sec.id ? 'is-active' : ''}`} aria-current={active === sec.id ? 'true' : undefined} onClick={() => jump(sec.id)}>
+                  <Icon name={sec.icon} filled={!q && active === sec.id} />
+                  {sec.label}
                 </button>
               ))}
-            </nav>
-          </aside>
-          <div className="st-secs">{body}</div>
+            </div>
+          </nav>
+          <div className="sn-set-main">{body}</div>
         </div>
       )}
     </SettingsCtx.Provider>
@@ -181,18 +214,13 @@ export function Settings() {
 
 /* ── Building blocks ────────────────────────────────── */
 
+const SECTION_TITLES = new Set(['Account', 'Library', 'Playback', 'Downloads', 'Devices', 'Cloud data', 'New releases', 'Concerts', 'DJ', 'Atmosphere', 'Appearance', 'About'])
+
+/** A group of rows inside a section (some sections have more than one). */
 function SectionGroup({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
-  const { phone } = useContext(SettingsCtx)
   return (
     <>
-      {phone ? (
-        <div className="st-plabel">{label.toUpperCase()}</div>
-      ) : (
-        <div className="st-shead">
-          <h2 className="st-slabel">{label}</h2>
-          {note && <span className="st-snote">{note}</span>}
-        </div>
-      )}
+      {SECTION_TITLES.has(label) ? note && <div className="sn-set-group">{note}</div> : <div className="sn-set-group">{[label, note].filter(Boolean).join(' · ')}</div>}
       {children}
     </>
   )
@@ -201,7 +229,7 @@ function SectionGroup({ label, note, children }: { label: string; note?: string;
 interface RowProps {
   label: ReactNode
   hint?: ReactNode
-  /** glowing status dot before the hint */
+  /** status dot before the hint */
   dot?: boolean
   muted?: boolean
   tile?: ReactNode
@@ -217,54 +245,52 @@ interface RowProps {
 function Row({ label, hint, dot, muted, tile, round, control, wide, below }: RowProps) {
   const { phone } = useContext(SettingsCtx)
   return (
-    <div className="st-row">
-      <div className="st-main">
-        {tile != null && <span className={`st-tile ${round ? 'is-round' : ''}`}>{tile}</span>}
-        <div className="st-text">
-          <div className={`st-label ${muted ? 'is-muted' : ''}`}>{label}</div>
-          {hint && (
-            <div className="st-hint">
-              {dot && <span className="st-dot" aria-hidden />}
-              <span>{hint}</span>
-            </div>
-          )}
-        </div>
+    <div className={`sn-set-row ${phone && wide ? 'is-wide' : ''} ${tile != null ? 'sn-set-account' : ''}`}>
+      {tile != null && <span className={`sn-art sn-set-tile ${round ? 'sn-art--round' : ''}`}>{tile}</span>}
+      <div className="sn-set-text">
+        <div className={`t ${muted ? 'sn-t-muted' : ''}`}>{label}</div>
+        {hint && (
+          <div className="s">
+            {dot && <span className="sn-set-dot" aria-hidden />}
+            {hint}
+          </div>
+        )}
       </div>
       {(control || (wide && !phone)) && (
-        <div className="st-ctl">
+        <div className="sn-set-ctl">
           {!phone && wide}
           {control}
         </div>
       )}
-      {phone && wide && <div className="st-below st-wide">{wide}</div>}
-      {below && <div className="st-below">{below}</div>}
+      {phone && wide && <div className="sn-set-wide">{wide}</div>}
+      {below && <div className="sn-set-below">{below}</div>}
     </div>
   )
 }
 
 function Act({ children, onClick, danger, disabled }: { children: ReactNode; onClick: () => void; danger?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" className={`st-act ${danger ? 'is-danger' : ''}`} disabled={disabled} onClick={onClick}>
+    <Button variant="outlined" size="sm" className={danger ? 'is-danger-text' : undefined} disabled={disabled} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   )
 }
 
 function ValueBtn({ children, onClick, open, label }: { children: ReactNode; onClick?: () => void; open?: boolean; label?: string }) {
-  if (!onClick) return <span className="st-value is-static">{children}</span>
+  if (!onClick) return <span className="sn-set-value is-static">{children}</span>
   return (
-    <button type="button" className={`st-value ${open ? 'is-open' : ''}`} aria-expanded={open} aria-label={label} onClick={onClick}>
-      <span className="st-value-text">{children}</span>
-      <Icon name="chevR" />
+    <button type="button" className={`sn-set-value ${open ? 'is-open' : ''}`} aria-expanded={open} aria-label={label} onClick={onClick}>
+      {children}
+      <Icon name="chevron_right" />
     </button>
   )
 }
 
 function SliderCtl({ label, value, shown, onChange, disabled, step }: { label: string; value: number; shown: string; onChange: (v: number) => void; disabled?: boolean; step?: number }) {
   return (
-    <div className={`st-slider ${disabled ? 'is-off' : ''}`}>
-      <Slider label={label} value={value} knob={12} height={24} step={step} onChange={onChange} valueText={() => shown} />
-      <span className="st-sval">{shown}</span>
+    <div className={`sn-set-slider ${disabled ? 'is-off' : ''}`}>
+      <Slider label={label} value={value} step={step} onChange={onChange} valueText={() => shown} />
+      <span>{shown}</span>
     </div>
   )
 }
@@ -277,18 +303,17 @@ function useConfirm(id: string) {
     ask: () => setConf(id),
     box: (text: string, btn: string, run: () => void) =>
       conf === id ? (
-        <div className="st-conf" role="alertdialog" aria-label={text}>
-          <span className="st-conf-ic">
-            <Icon name="alert" />
-          </span>
-          <span className="st-conf-text">{text}</span>
-          <span className="st-conf-btns">
-            <button type="button" className="st-conf-cancel" onClick={() => setConf(null)}>
+        <div className="sn-set-confirm" role="alertdialog" aria-label={text}>
+          <Icon name="error" />
+          <span>{text}</span>
+          <div className="acts">
+            <Button variant="text" size="sm" onClick={() => setConf(null)}>
               Cancel
-            </button>
-            <button
-              type="button"
-              className="st-conf-go"
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              className="is-danger"
               autoFocus
               onClick={() => {
                 setConf(null)
@@ -296,8 +321,8 @@ function useConfirm(id: string) {
               }}
             >
               {btn}
-            </button>
-          </span>
+            </Button>
+          </div>
         </div>
       ) : null,
   }
@@ -311,7 +336,7 @@ const initials = (s: string) =>
     .map((w) => w[0]!.toUpperCase())
     .join('') || '?'
 
-const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const clock = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 /** "21:40" today, else "14 OCT 21:40" */
 function stamp(ms: number): string {
@@ -402,7 +427,7 @@ function LibrarySection() {
             control={
               <>
                 {!phone && (
-                  <button type="button" className="st-link" onClick={() => void localFolder.unlink()}>
+                  <button type="button" className="sn-link-btn" onClick={() => void localFolder.unlink()}>
                     Stop using
                   </button>
                 )}
@@ -433,7 +458,7 @@ function LibrarySection() {
             {lib.refreshing ? 'Checking…' : 'Check now'}
           </Act>
         }
-        below={lib.refreshing ? <div className="st-prog pg-anim" aria-hidden /> : undefined}
+        below={lib.refreshing ? <LinearProgress /> : undefined}
       />
       <Row
         label="Library health"
@@ -598,7 +623,7 @@ function CloudSection() {
         hint={status}
         dot={available && cloud.status === 'on'}
         muted={!available}
-        below={<span className="st-hint">Kept in the cloud and shared by your devices, as are these settings: motion, particles, texture, lyrics fetching and the New releases hour. Music and the library stay on Drive.</span>}
+        below={<span className="sn-t-caption sn-t-faint">Kept in the cloud and shared by your devices, as are these settings: motion, particles, texture, lyrics fetching and the New releases hour. Music and the library stay on Drive.</span>}
       />
       <Row
         label="Old Drive copies"
@@ -620,7 +645,7 @@ function CloudSection() {
         }
         below={
           <>
-            {legacy?.length && !here ? <span className="st-hint">This device is still copying them to the cloud.</span> : null}
+            {legacy?.length && !here ? <span className="sn-t-caption sn-t-faint">This device is still copying them to the cloud.</span> : null}
             {c.box(
               `Move ${legacy?.length ?? 0} old files to the Drive trash? Their contents are in the cloud now. Update the app on every device first; playlist covers stay in Drive.`,
               'Move to trash',
@@ -691,12 +716,12 @@ function DownloadsSection() {
         below={
           <>
             {n && (
-              <div className="st-store">
-                <div className="st-sbar">
-                  <span className="st-sbar-me" style={{ width: pct(used) }} />
-                  <span className="st-sbar-other" style={{ width: pct(other) }} />
+              <div className="sn-set-store">
+                <div className="sn-storebar">
+                  <span className="me" style={{ width: pct(used) }} />
+                  <span className="other" style={{ width: pct(other) }} />
                 </div>
-                <div className="st-store-line">
+                <div className="sn-t-caption sn-t-faint">
                   <span>Sonnar {used ? fmtBytes(used) : '0 MB'}</span>
                   <span>{fmtBytes(n.free)} FREE</span>
                 </div>
@@ -776,7 +801,7 @@ function ConcertsSection() {
           }
           below={
             editing ? (
-              <div className="st-city">
+              <div className="sn-set-city">
                 <CitySearch
                   value={home}
                   autoFocus
@@ -799,7 +824,6 @@ function ConcertsSection() {
           control={<ValueBtn onClick={() => go(href('concerts'))}>{home ? `${upcoming} upcoming` : 'Open'}</ValueBtn>}
         />
       </SectionGroup>
-      <div className="st-foot-note">Ticket info from Ticketmaster.</div>
     </>
   )
 }
@@ -854,7 +878,7 @@ function DjSection() {
         }
         below={
           typesOpen ? (
-            <div className="st-chips" role="group" aria-label="Session types">
+            <div className="sn-chips" role="group" aria-label="Session types">
               {DJ_TYPES.map((t) => {
                 const on = p.types.includes(t)
                 return (
@@ -977,9 +1001,9 @@ function AboutSection() {
           }
           below={
             keys ? (
-              <dl className="st-keys">
+              <dl className="sn-facts-rows">
                 {SHORTCUTS.map(([k, what]) => (
-                  <div key={k} className="st-key">
+                  <div key={k} className="sn-set-key">
                     <dt>{k}</dt>
                     <dd>{what}</dd>
                   </div>
