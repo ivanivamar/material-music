@@ -63,7 +63,7 @@ export function DownloadButton({ state, name, onPin, onRemove }: { state: AlbumO
       <span className="btn-ic">
         <ProgressRing progress={ratio} size={20} />
       </span>
-      <span className="t-mono actions-dl-count">
+      <span className="sn-t-caption sn-t-muted sn-t-num">
         {pad2(state.done)}/{pad2(state.count)}
       </span>
     </button>

@@ -144,7 +144,7 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
       <Portal>
         <div
           ref={ref}
-          className={['mn pg-anim', shown && pos && 'is-on', className].filter(Boolean).join(' ')}
+          className={['mn sn-menu', shown && pos && 'is-on', className].filter(Boolean).join(' ')}
           style={pos ?? { left: -9999, top: 0 }}
           role={role}
           aria-label={label}
@@ -183,7 +183,7 @@ export function MenuItem({ children, onSelect, icon, leading, description, trail
   return (
     <button
       type="button"
-      className={['mn-item', selected && 'is-on', danger && 'is-danger', className].filter(Boolean).join(' ')}
+      className={['sn-menu-item', selected && 'is-checked', danger && 'sn-menu-item--danger', className].filter(Boolean).join(' ')}
       role={ctx?.role === 'listbox' ? 'option' : inPicker ? 'menuitemradio' : 'menuitem'}
       aria-checked={inPicker && ctx?.role !== 'listbox' ? !!selected : undefined}
       aria-selected={ctx?.role === 'listbox' ? !!selected : undefined}
@@ -198,11 +198,11 @@ export function MenuItem({ children, onSelect, icon, leading, description, trail
         {children}
         {description && <span className="mn-item-d">{description}</span>}
       </span>
-      {trailing != null && <span className="mn-item-t">{trailing}</span>}
+      {trailing != null && <span className="end">{trailing}</span>}
       {inPicker && <Icon name="done" className="mn-item-ck" />}
     </button>
   )
 }
 
-export const MenuSeparator = () => <div className="mn-sep" role="separator" />
-export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="mn-label">{children}</div>
+export const MenuSeparator = () => <div className="sn-menu-sep" role="separator" />
+export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="mn-label sn-t-label sn-t-faint">{children}</div>

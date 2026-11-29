@@ -1,8 +1,6 @@
 /*
- * Fonts (Material redesign), all self-hosted so the Android app works offline:
- * - Google Sans Flex (variable, wght 1–1000): UI      → @fontsource-variable/google-sans-flex
- * - JetBrains Mono 400/500: technical labels           → @fontsource/jetbrains-mono
- * - Icons are inline SVG (design/icons.tsx), no icon font
- * - Noto Sans JP stays as the fallback for Japanese titles.
- * Imported in main.tsx.
+ * Fonts, all self-hosted so the Android app works offline (imported in main.tsx):
+ * - Google Sans Flex (variable): all UI text   → @fontsource-variable/google-sans-flex
+ * - Material Symbols Rounded (variable, fill): the one icon set → @fontsource-variable/material-symbols-rounded
+ * - Noto Sans JP: the fallback for Japanese titles
  */

@@ -27,7 +27,6 @@ import { useIsPhone } from '../state/viewport'
 import { albumInfos, artistInfos, fmtAdded, fmtBytes, fmtTotal } from '../state/views'
 import { actions, useActions, type ActionTarget } from './actions'
 import { EditPlaylistDialog, NewPlaylistDialog, RemoveDialog } from './Dialogs'
-import { GenreDialog } from './GenreDialog'
 import { SmartDialog } from './SmartDialog'
 import { addToPlaylist, createPlaylist, deletePlaylist, downloadTrack, playPlaylist, queueTracks, removeFromPlaylist, removeTrackDownload, setLike } from './ops'
 import { radioStore } from '../state/radio'
@@ -342,7 +341,6 @@ export function ActionHost() {
       {dialog?.kind === 'new' && <NewPlaylistDialog trackIds={dialog.trackIds} hint={dialog.hint} open={!!dialog.open} name={dialog.name} />}
       {dialog?.kind === 'edit' && <EditPlaylistDialog playlistId={dialog.playlistId} />}
       {dialog?.kind === 'remove' && <RemoveDialog target={dialog.target} />}
-      {dialog?.kind === 'genre' && <GenreDialog key={dialog.id} target={dialog.target} id={dialog.id} />}
       {dialog?.kind === 'smart' && <SmartDialog key={dialog.playlistId ?? 'new'} playlistId={dialog.playlistId} />}
       {dialog?.kind === 'details' && <DetailsDialog target={dialog.target} />}
     </>

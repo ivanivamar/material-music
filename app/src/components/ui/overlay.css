@@ -68,32 +68,12 @@
   scrollbar-width: thin;
 }
 .mn.is-on { opacity: 1; transform: none; }
-.mn-item {
-  width: 100%; min-height: 40px; padding: 0 var(--space-4); border: 0; background: none; text-align: left;
-  display: flex; align-items: center; gap: var(--space-4); flex: none;
-  font: 400 14px/20px var(--font-sans); color: var(--ink); cursor: pointer; outline: none;
-}
-.mn-item:where(:hover, :focus-visible):not(:disabled) { background: var(--surface-3); }
-.mn-item:disabled { color: var(--ink-disabled); cursor: default; }
-.mn-item .ms { font-size: 22px; color: var(--ink); flex: none; }
-.mn-item-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-item-d { display: block; font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-item-t { flex: none; font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); font-variant-numeric: tabular-nums; }
-.mn-item-ck { flex: none; font-size: 20px; opacity: 0; }
-.mn-item.is-on { font-weight: 600; }
-.mn-item.is-on .mn-item-ck { opacity: 1; }
-.mn-item.is-danger, .mn-item.is-danger .ms { color: var(--danger); }
-.mn-sep { height: 1px; margin: var(--space-2) 0; background: var(--hairline); flex: none; }
-.mn-label { padding: var(--space-2) var(--space-4) var(--space-1); font: 500 12px/16px var(--font-sans); color: var(--ink-tertiary); flex: none; }
 
 /* the same items inside a phone sheet: bigger tap targets */
 .sh-body.mn-sheet { padding: 0 0 var(--space-3); }
-.sh-body.mn-sheet .mn-item { min-height: 52px; padding: 0 var(--space-6); gap: var(--space-6); font-size: 15px; }
 
 /* Artist picker (components/ArtistPicker.tsx): songs with several artists */
-.ap-item { min-height: 52px; }
 .ap-item .mn-item-l { display: flex; flex-direction: column; gap: 2px; }
-.ap-item .mn-item-t .ms { font-size: 20px; color: var(--ink-secondary); }
 .ap-off-av { width: 36px; height: 36px; flex: none; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--border); display: grid; place-items: center; font: 500 12px/16px var(--font-sans); color: var(--ink-secondary); }
 .ap-item.is-off { color: var(--ink-secondary); }
 /* a song row's artists; not-in-library ones are plain text */
@@ -101,3 +81,15 @@
 .al-list a { color: inherit; text-decoration: none; }
 .al-list a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
 .al-off { color: inherit; }
+
+/* Menu items are the DS .sn-menu-item; these are the extras the kit Menu adds (a second line, the picker check) */
+.sn-menu-item:disabled { color: var(--ink-disabled); cursor: default; }
+.mn-item-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-item-d { display: block; font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mn-item-ck { flex: none; opacity: 0; }
+.sn-menu-item.is-checked { font-weight: 600; }
+.sn-menu-item.is-checked .mn-item-ck { opacity: 1; }
+.sn-menu-item.ap-item { height: auto; min-height: 52px; }
+.mn-label { padding: var(--space-2) var(--space-4) var(--space-1); flex: none; }
+.sh-body.mn-sheet .sn-menu-item { height: auto; min-height: 52px; padding: 0 var(--space-6); gap: var(--space-6); }
+.mn .sn-menu-item, .mn-sheet .sn-menu-item { width: 100%; flex: none; text-align: left; cursor: pointer; }

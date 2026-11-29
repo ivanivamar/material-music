@@ -15,7 +15,7 @@ html, body, #root { height: 100%; }
 body { background: var(--shell); overscroll-behavior: none; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-::selection { background: color-mix(in oklab, var(--accent) 40%, transparent); color: #fff; }
+::selection { background: color-mix(in oklab, var(--accent) 40%, transparent); color: var(--ink); }
 
 /* touch: no tap flash, no long-press callout on controls */
 a, button, [role='button'], [role='menuitem'], label, summary, img {

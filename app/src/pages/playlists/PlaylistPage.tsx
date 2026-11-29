@@ -23,7 +23,7 @@ import { Icon } from '../../design/icons'
 import { useCover } from '../../lib/covers'
 import { actions, DRAG_MIME } from '../../actions/actions'
 import { playPlaylist, removeFromPlaylist } from '../../actions/ops'
-import { albumHref, libraryHref } from '../../shell/routes'
+import { albumHref } from '../../shell/routes'
 import { downloadsStore, playlistOffline, useDownloads } from '../../state/downloads'
 import { useLibrary, type Catalogue } from '../../state/library'
 import { playerStore } from '../../state/player'
@@ -34,7 +34,6 @@ import { focusLibrarySearch } from '../../state/search'
 import { describeRule, describeSort } from '../../state/smart'
 import { useIsPhone } from '../../state/viewport'
 import { softDate } from '../../state/views'
-import { Crumbs } from '../library/common'
 import { ListHead, RowCover, SongRow } from '../../components/list/SongList'
 import { fmtClock, playsLabel, usePlayCounts, type ListSong } from '../../components/list/listUtils'
 import { LikedList, type LikedSort } from './LikedList'
@@ -51,14 +50,7 @@ export function PlaylistPage({ id }: { id: string }) {
   if (!data) return null
   if (!p)
     return (
-      <div className="dt-page">
-        <Crumbs fallback={libraryHref('playlists')} parts={[<a key="l" href={libraryHref('all')}>LIBRARY</a>, <a key="p" href={libraryHref('playlists')}>PLAYLISTS</a>]} />
-        {loaded && (
-          <div className="placeholder">
-            <Empty icon="queue_music" title="This playlist isn’t here" body="It may have been deleted on another device." />
-          </div>
-        )}
-      </div>
+      <div className="sn-pl-missing">{loaded && <Empty icon="queue_music" title="This playlist isn’t here" body="It may have been deleted on another device." />}</div>
     )
   return <PlaylistView c={data} p={p} />
 }

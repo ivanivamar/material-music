@@ -14,7 +14,6 @@
 import { Fragment, useEffect, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Icon } from '../design/icons'
 import { deezerArtistSearch, songArtists, type SongArtist } from '../lib/songArtists'
-import { ArtistAvatar } from '../pages/library/common'
 import { openExternal } from '../pages/releases/parts'
 import { goTo } from '../actions/ops'
 import { artistHref } from '../shell/routes'
@@ -22,6 +21,7 @@ import { useLibrary, type Catalogue, type Track } from '../state/library'
 import { useIsPhone } from '../state/viewport'
 import { artistInfos, monogram, plural } from '../state/views'
 import { Menu, MenuItem, MenuLabel, MenuSeparator, type MenuAnchor, type MenuPlacement } from './ui/Menu'
+import { Art, artistArt } from './ui/Sonnar'
 
 /* ── store ── */
 
@@ -202,7 +202,7 @@ function LibraryRow({ c, id }: { c: Catalogue; id: string }) {
   const artist = c.artists[id]
   const facts = info ? [info.albums.length ? plural(info.albums.length, 'album', 'albums') : null, plural(info.tracks, 'song', 'songs')].filter(Boolean).join(' · ') : ''
   return (
-    <MenuItem className="ap-item" leading={<ArtistAvatar artist={artist} size={36} lazy={false} className="ap-av" />} description={facts} trailing={<Icon name="chevR" />} onSelect={() => goTo(artistHref(id))}>
+    <MenuItem className="ap-item" leading={<Art {...artistArt(artist)} size={36} />} description={facts} trailing={<Icon name="chevR" />} onSelect={() => goTo(artistHref(id))}>
       {artist.name}
     </MenuItem>
   )

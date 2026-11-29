@@ -1,132 +1,79 @@
-/* Action menus, sheet and dialogs — handoff 15 Actions (Actions.dc.html). */
+/* Dialog bodies of the actions layer (new / edit playlist, remove from library, smart playlist) and the genre
+   dropdown. The dialog shell, buttons, fields and chips are the DS kit; this is only their layout. Type sizes
+   follow the DS scale (title 20/26, body 14/20, caption 12/16). */
 
-/* ── Desktop context menu ───────────────────────────── */
-@keyframes am-in {
-  from { opacity: 0; transform: scale(.96); }
-  to { opacity: 1; transform: none; }
-}
+/* ── New / edit playlist ────────────────────────────── */
+.dlg-new, .dlg-edit { display: flex; flex-direction: column; gap: var(--space-6); }
+.dlg-new-row { display: flex; gap: var(--space-4); align-items: center; }
+.dlg-new-cover { width: 96px; height: 96px; border-radius: var(--radius-md); flex: none; }
+.dlg-new-field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.dlg-hint { font: 400 12px/16px var(--font-sans); color: var(--ink-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlg-buttons { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
-/* submenu: slides 8px from the menu */
-@keyframes am-sub-in { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-@keyframes am-sub-in-l { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+.dlg-edit { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: var(--space-6); }
+.dlg-edit .dlg-buttons { grid-column: 1 / -1; }
+.dlg-edit-cover { display: flex; flex-direction: column; gap: var(--space-2); align-items: center; }
+.dlg-edit-img { width: 160px; height: 160px; border-radius: var(--radius-lg, 20px); }
+.dlg-edit-cover-btns { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.dlg-edit-fields { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 
-/* ── Phone action sheet: the kit Sheet (components/ui/Sheet.tsx); these are only its contents ── */
-
-/* ── Dialogs ────────────────────────────────────────── */
-.dlg-new, .dlg-edit { display: flex; flex-direction: column; gap: 22px; }
-.dlg-new-row { display: flex; gap: 18px; align-items: center; }
-.dlg-new-cover { width: 96px; height: 96px; border-radius: 12px; flex: none; }
-.dlg-new-field { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.dlg-hint { font-family: var(--font-mono); font-size: 10px; letter-spacing: .12em; color: var(--ink-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dlg-buttons { display: flex; justify-content: flex-end; gap: 10px; }
-
-/* Remove from library */
-.dlg-rm { display: flex; flex-direction: column; gap: 22px; }
-.dlg-rm-head { display: flex; gap: 16px; align-items: center; min-width: 0; }
-.dlg-rm-cover { width: 72px; height: 72px; border-radius: 10px; flex: none; object-fit: cover; background: rgba(255, 255, 255, .05); }
+/* ── Remove from library ────────────────────────────── */
+.dlg-rm { display: flex; flex-direction: column; gap: var(--space-6); }
+.dlg-rm-head { display: flex; gap: var(--space-4); align-items: center; min-width: 0; }
+.dlg-rm-cover { width: 72px; height: 72px; border-radius: var(--radius-md); flex: none; object-fit: cover; background: var(--fill-1); }
 .dlg-rm-cover.is-round { border-radius: 50%; }
 .dlg-rm-text { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.dlg-rm-title { font-size: 20px; font-weight: 500; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dlg-rm-body { margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-secondary); }
-.dlg-rm-body b { font-weight: 500; color: var(--ink-primary); }
+.dlg-rm-title { font: 700 20px/26px var(--font-sans); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dlg-rm-body { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink-secondary); }
+.dlg-rm-body b { font-weight: 500; color: var(--ink); }
 
-.dlg-edit { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 22px 24px; }
-.dlg-edit .dlg-buttons { grid-column: 1 / -1; }
-.dlg-edit-cover { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.dlg-edit-img { width: 160px; height: 160px; border-radius: 14px; }
-.dlg-edit-cover-btns { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.dlg-edit-fields { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-
-/* ── Edit genre (step 20b) ─────────────────────────── */
-.gd { gap: 18px; }
-.gd-chips {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; box-sizing: border-box; padding: 7px 8px;
-}
-.gd-chip { display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 4px 0 12px; border-radius: 15px; background: rgba(255, 255, 255, .1); font-size: 14px; color: var(--ink-primary); }
-.gd-chip button { width: 24px; height: 24px; border: 0; border-radius: 12px; background: none; color: var(--ink-secondary); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; cursor: pointer; }
-.gd-chip button:hover { color: var(--ink-primary); background: rgba(255, 255, 255, .1); }
-.gd-input { flex: 1; min-width: 120px; height: 30px; border: 0; background: none; outline: none; color: var(--ink-primary); font: inherit; font-size: 15px; padding: 0 6px; }
-.gd-input::-webkit-calendar-picker-indicator, .sm-text::-webkit-calendar-picker-indicator { display: none !important; }
-.gd-info { display: flex; flex-direction: column; gap: 6px; }
-.gd-info .dlg-hint { white-space: normal; }
-.gd-note { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-tertiary); }
-.gd-auto { margin-right: auto; }
-
-/* ── Smart playlist dialog (step 20) ──────────────── */
-.sm { gap: 20px; }
-.sm-name { font-size: 20px; font-weight: 500; color: var(--ink-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ── Smart playlist ─────────────────────────────────── */
+.sm { gap: var(--space-6); }
+.sm-name { font: 700 20px/26px var(--font-sans); letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sm-count { color: var(--ink-secondary); }
-.sm-block { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, .07); }
-.sm-match { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.sm-rules { display: flex; flex-direction: column; gap: 8px; }
-.sm-rule { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 8px 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, .03); }
-.sm-none { font-size: 13px; color: var(--ink-tertiary); padding: 4px 2px; }
+.sm-block { display: flex; flex-direction: column; gap: var(--space-3); }
+.sm-match { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.sm-rules { display: flex; flex-direction: column; gap: var(--space-2); }
+.sm-rule { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--fill-1); }
+.sm-none { padding: 4px 2px; font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); }
 .sm .dlg-input.sm-num { width: 74px; }
 .sm .dlg-input.sm-text { flex: 1; min-width: 120px; }
 .sm-num:disabled { opacity: .4; }
-.sm-word { font-size: 13.5px; color: var(--ink-secondary); }
-.sm-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.sm-text::-webkit-calendar-picker-indicator { display: none !important; }
+.sm-word { font: 400 14px/20px var(--font-sans); color: var(--ink-secondary); }
+.sm-presets { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .sm-add { align-self: flex-start; }
 .sm-x { margin-left: auto; }
-.sm-order { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
-.sm-sort, .sm-limit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sm-order { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3) var(--space-6); }
+.sm-sort, .sm-limit { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .sm-limit input[type='checkbox'] { cursor: pointer; }
-.sm .dlg-new-cover.is-empty { display: flex; align-items: center; justify-content: center; font-size: 30px; color: var(--ink-tertiary); }
+.sm .dlg-new-cover.is-empty { display: grid; place-items: center; color: var(--ink-tertiary); }
+.sm-combo { flex: 1; min-width: 140px; }
+.sm-combo .sm-text { flex: 1; width: 100%; }
 
 @media (max-width: 760px) {
   .dlg-new-cover { width: 72px; height: 72px; }
   .dlg-edit { grid-template-columns: minmax(0, 1fr); }
-  .dlg-edit-cover { flex-direction: row; justify-content: flex-start; gap: 16px; }
+  .dlg-edit-cover { flex-direction: row; justify-content: flex-start; gap: var(--space-4); }
   .dlg-edit-img { width: 96px; height: 96px; }
   .dlg-edit-cover-btns { align-items: flex-start; }
-  .sm-rule { padding: 8px; }
+  .sm-rule { padding: var(--space-2); }
   .sm-rule > * { order: 2; }
   .sm-rule > .sm-x { order: 1; margin-left: 0; }
   .sm-order { flex-direction: column; align-items: flex-start; }
 }
 
-/* Start radio (step 26): mono hint under the label in the phone sheet; the menu hint brightens on hover */
-
-/* Genre dropdown (GenreCombo): Edit genre + the smart playlist genre rule */
+/* ── Genre dropdown (GenreCombo, the smart playlist genre rule): the DS menu surface and rows ── */
 .gc { position: relative; display: flex; align-items: center; min-width: 0; }
 .gc-input { width: 100%; }
-.gc-chev {
-  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
-}
-.gc.is-open .gc-chev { transform: translateY(-50%) rotate(180deg); }
 .gc .gc-input { padding-right: 34px !important; }
-.gd-combo { flex: 1; min-width: 140px; }
-.sm-combo { flex: 1; min-width: 140px; }
-.sm-combo .sm-text { flex: 1; width: 100%; }
-.gc-list {
-  /* the kit Menu surface and rows (tokens: --menu-*), as a combobox list */
-  position: fixed; z-index: var(--z-menu); overflow-y: auto; overscroll-behavior: contain; padding: 8px 0; box-sizing: border-box;
-  border-radius: 16px; background: var(--menu-surface); box-shadow: var(--menu-shadow), var(--menu-edge);
-  animation: pg-menu-in var(--dur-menu-move) var(--ease) both; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .14) transparent;
-}
-.gc-opt { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--ink-primary); }
-.gc-opt.is-active { background: var(--menu-hover); }
+.gc-chev { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.gc.is-open .gc-chev { transform: translateY(-50%) rotate(180deg); }
+.gc-list { position: fixed; z-index: var(--z-menu, 90); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: var(--space-2) 0; border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-menu); scrollbar-width: thin; }
+.gc-opt { display: flex; align-items: center; gap: var(--space-3); height: 40px; padding: 0 var(--space-4); cursor: pointer; font: 400 14px/20px var(--font-sans); color: var(--ink); }
+.gc-opt.is-active { background: var(--surface-3); }
 .gc-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gc-n { flex: none; font-size: 12px; text-transform: lowercase; color: var(--ink-tertiary); }
-.gc-opt.is-active .gc-n { color: var(--ink-secondary); }
-.gc-plus { display: inline-flex; font-size: 16px; color: var(--ink-secondary); }
-.gc-empty { padding: 10px 12px; font-size: 13px; color: var(--ink-tertiary); }
-html[data-phone] .gc-opt { height: 44px; font-size: 15px; }
-
-/* ── Material redesign: menus, sheets and dialog base (HomeMaterial.dc.html menu / long-press sheet) ── */
-
-/* ── Dialog visual refinements ── */
-.dlg-hint { font-family: var(--font-sans); font-size: 12px; letter-spacing: 0; color: var(--ink-secondary); }
-.dlg-new-cover { border-radius: 16px; }
-.dlg-edit-img { border-radius: 20px; }
-.dlg-buttons { gap: 8px; }
-.dlg-rm-title { font-size: 20px; font-weight: 600; }
-.dlg-rm-cover { border-radius: 16px; }
-
-/* smart playlist dialog */
-.sm-name { font-size: 20px; font-weight: 600; }
-.sm-block { border-top: 0; padding-top: 0; gap: 12px; }
-.sm-rules { gap: 8px; }
-.sm-rule { padding: 8px 8px 8px 12px; border-radius: 12px; background: var(--surface-1); border: 1.5px solid rgba(255, 255, 255, .07); gap: 8px; }
-.sm-word { font-size: 14px; }
-
+.gc-n { flex: none; font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); }
+.gc-plus { display: inline-flex; color: var(--ink-secondary); }
+.gc-empty { padding: var(--space-2) var(--space-3); font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); }
+html[data-phone] .gc-opt { height: 48px; }
