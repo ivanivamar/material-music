@@ -250,6 +250,9 @@ export function ArtistPage({ id }: { id: string }) {
   const artist = info?.artist
   const bgId = artist?.background?.id ?? (artist?.image && artist.image.source !== 'mosaic' ? artist.image.id : undefined)
   const photo = useCover(bgId, artist?.background ? artist.background.v : artist?.image?.v)
+  // no photo (none yet, or it can't load while signed out and isn't cached): the newest album's cover, blurred
+  const fallbackCover = info?.albums.slice().sort((x, y) => (y.year ?? 0) - (x.year ?? 0)).find((a) => a.cover)?.cover
+  const heroCover = useCover(photo ? null : fallbackCover)
   useEffect(() => () => stopPreview(), [])
 
   const tracks = useMemo(() => {
@@ -334,7 +337,7 @@ export function ArtistPage({ id }: { id: string }) {
         <IconButton icon="more_vert" label="More" size="sm" more onClick={(e) => actions.menu({ kind: 'artist', artistId: id }, e.currentTarget)} />
       </StickyTitle>
       <div className="sn-artist-hero">
-        {photo ? <img className="art" src={photo} alt="" style={{ objectFit: 'cover' }} /> : <Art {...artistArt(artist)} className="art sn-artist-hero-ph" />}
+        {photo ? <img className="art" src={photo} alt="" style={{ objectFit: 'cover' }} /> : heroCover ? <img className="art sn-artist-hero-cover" src={heroCover} alt="" /> : null}
         <div>
           <h1>{artist.name}</h1>
           <div className="sn-header-meta">{meta}</div>

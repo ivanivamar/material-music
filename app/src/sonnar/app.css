@@ -426,3 +426,10 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-search-dd-row > .sn-t-caption { flex: none; padding-right: var(--space-2); }
 .sn-search-dd-all { margin-top: var(--space-1); box-shadow: inset 0 1px var(--hairline); }
 .sn-search-dd-all .t { font-weight: 500; }
+
+/* Pages: --page-gap matches the gap, so the sticky title's negative margin cancels exactly
+   (it was 0, which pushed full-bleed heroes 40px down and showed a dark band under the top bar) */
+.sn-page { --page-gap: var(--space-10); gap: var(--page-gap); }
+.sn-phone-page { --page-gap: var(--space-8); gap: var(--page-gap); }
+/* Artist hero without a photo: the newest album's cover, blurred and darkened, same fade */
+.sn-artist-hero > .sn-artist-hero-cover { width: 100%; height: 100%; object-fit: cover; filter: blur(48px) saturate(1.3) brightness(.7); transform: scale(1.2); -webkit-mask-image: none; mask-image: none; }
