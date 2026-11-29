@@ -805,8 +805,6 @@ function ConcertsSection() {
                 <CitySearch
                   value={home}
                   autoFocus
-                  big
-                  surface="high"
                   onPick={(c) => {
                     concertsStore.setHome(c)
                     setEditing(false)

@@ -1,29 +1,22 @@
 /**
- * Concerts near you (design_handoff_concerts, direction 1b "Posters + months"):
- *
- *   Concerts near you                                   [+ Add show]
- *   (📍 Near Barcelona · 50 km ▾)  9 upcoming shows · Updated today, 06:10
- *   [✓ All 9] [Next 30 days 5] [On sale now 5] [Artists I follow 5]
- *   ┌ poster ┐ ┌ poster ┐ ┌ poster ┐      next three shows you can buy tickets for
- *   November  │ card │ card │            the rest, by month (sticky month label)
- *   ⓘ Ticket info from Ticketmaster. Tickets open on their site.
- *
- * States: no home city (setup card), first refresh (skeleton), nothing nearby (clover + Widen /
- * Change city), couldn't update (amber banner over the cached list), Ticketmaster not set up.
- * Phone: a pushed page (back arrow), chips and posters scroll sideways, an extended Add show FAB.
+ * Concerts near you (DS ConcertsPage): the head with the location button (a popover on desktop, a sheet on
+ * the phone), filter chips with counts, three posters for the next shows you can buy for, then the rest by
+ * month. States: no home city (setup), first refresh (skeleton), nothing nearby (widen / change city),
+ * couldn't update (amber alert over the cached list), the concerts helper not set up. Phone: an Add show FAB.
  * Opening the page clears the sidebar badge; shows first seen since the last visit wear "New".
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Chip, IconButton, Button, Skeleton, useToast, Alert } from '../../components/ui'
+import { Button, Chip, Skeleton, StickyTitle, useToast } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import { concertsStore, useConcerts, type City, type Radius } from '../../state/concerts'
 import { FILTERS, buildShows, filterFn, lastUpdated, monthGroups, nearbyShows, statusLook, updatedLabel, type Show, type ShowFilter } from '../../state/concertViews'
 import { useLibrary } from '../../state/library'
 import { useReleases } from '../../state/releases'
 import { useIsPhone } from '../../state/viewport'
-import { back, href, replace } from '../../shell/routes'
+import { href, replace } from '../../shell/routes'
 import { PosterCard, ShowCard } from './cards'
-import { Attribution, CitySearch, Clover, LocationPicker, RadiusSeg } from './parts'
+import { LocationPicker, PlaceForm } from './parts'
+import { plural } from '../../state/views'
 import { ShowDialog, type DialogState } from './ShowDialog'
 
 const query = () => new URLSearchParams(window.location.hash.split('?')[1] ?? '')
@@ -76,74 +69,73 @@ export function Concerts() {
     toast.show({ icon: 'radar', text: `Radius set to ${r} km` })
   }
 
-  const metaSecond = st.sweeping ? `Checking tour dates · ${st.sweeping.done}/${st.sweeping.total}` : updated ? `Updated ${updatedLabel(updated)}` : 'Not checked yet'
+  const upd = st.sweeping ? `checking tour dates · ${st.sweeping.done}/${st.sweeping.total}` : updated ? `updated ${updatedLabel(updated)}` : 'not checked yet'
+  const addBtn = (small?: boolean) => (
+    <Button variant="outlined" size={small ? 'sm' : undefined} icon="add" onClick={() => setDialog({ mode: 'add' })}>
+      Add a show
+    </Button>
+  )
   const header = (
-    <header className="cx-head">
-      <div className="cx-titlerow">
-        <h1 className="cx-title">Concerts near you</h1>
-        {home && !phone && (
-          <Button variant="secondary" size="lg" className="cx-add" onClick={() => setDialog({ mode: 'add' })}>
-            <Icon name="plus" />
-            Add show
-          </Button>
+    <header className="sn-cx-head">
+      <div className="sn-cx-head-text">
+        <span className="sn-cx-k">From the artists in your library</span>
+        <h1>Concerts near you</h1>
+        {home && (
+          <div className="sn-cx-headrow">
+            <div className="sn-cx-locwrap">
+              <button type="button" className={`sn-cx-loc ${locOpen ? 'is-open' : ''}`} onClick={() => setLocOpen((v) => !v)} aria-expanded={locOpen}>
+                <Icon name="location_on" />
+                <b>{home.name}</b>
+                <span>· {radius} km</span>
+                <Icon name="expand_more" className="chev" />
+              </button>
+              {locOpen && <LocationPicker home={home} radius={radius} phone={phone} onClose={() => setLocOpen(false)} />}
+            </div>
+            <span className="sn-cx-upd">{failed ? `Updated ${updatedLabel(updated)}` : firstRun ? upd : `${plural(near.length, 'show', 'shows')} · ${upd}`}</span>
+          </div>
         )}
       </div>
-      {home ? (
-        <div className="cx-locrow">
-          <div className="cx-locwrap">
-            <button type="button" className={`cx-locpill ${locOpen ? 'is-open' : ''}`} onClick={() => setLocOpen((v) => !v)} aria-expanded={locOpen}>
-              <Icon name="location" filled />
-              <span>Near {home.name} ·</span>
-              <span className="cx-mono">{radius} km</span>
-              <Icon name="arrowDrop" className="cx-drop" />
-            </button>
-            {locOpen && <LocationPicker home={home} radius={radius} phone={phone} onClose={() => setLocOpen(false)} />}
-          </div>
-          <div className="cx-meta">
-            {firstRun ? '— upcoming shows' : `${near.length} upcoming ${near.length === 1 ? 'show' : 'shows'}`}
-            <span> · {failed ? `Updated ${updatedLabel(updated)}` : metaSecond}</span>
-          </div>
-        </div>
-      ) : (
-        <div className="cx-meta">Shows from the artists in your library, near where you live.</div>
-      )}
+      {home && !phone && addBtn()}
     </header>
   )
 
   let body
-  if (!home) body = <SetupCard phone={phone} artists={artistsN} />
+  if (!home) body = <SetupCard artists={artistsN} />
   else if (notSetUp)
     body = (
-      <div className="cx-empty">
-        <Clover size={120} tone="surface" icon="concerts" iconSize={45} />
-        <div className="cx-empty-title">Ticketmaster isn't connected yet</div>
-        <div className="cx-empty-body">The concerts helper has no Ticketmaster key. Set the TICKETMASTER_API_KEY secret on the Firebase function and deploy it once from the PC.</div>
-        <div className="cx-empty-acts">
-          <Button variant="filled" size="lg" className="cx-btn" onClick={() => concertsStore.retry()}>
-            <Icon name="refresh" />
+      <section className="sn-cx-empty">
+        <div className="sn-cx-setup-ic">
+          <Icon name="confirmation_number" />
+        </div>
+        <h2>Concert dates aren’t set up yet</h2>
+        <p>The concerts helper has no ticket API key. Set the TICKETMASTER_API_KEY secret on the Firebase function and deploy it once from the PC.</p>
+        <div className="sn-cx-empty-acts">
+          <Button variant="primary" icon="refresh" onClick={() => concertsStore.retry()}>
             Try again
           </Button>
         </div>
-      </div>
+      </section>
     )
-  else if (firstRun) body = <ListSkeleton phone={phone} />
-  else if (!near.length)
+  else if (firstRun) body = <ListSkeleton />
+  else if (!near.length) {
+    const wider = (radius === 25 ? 50 : radius === 50 ? 100 : 250) as Radius
     body = (
-      <div className="cx-empty">
-        <Clover size={120} tone="surface" icon="eventBusy" iconSize={45} />
-        <div className="cx-empty-title">No shows near you right now</div>
-        <div className="cx-empty-body">
-          None of your {artistsN} artists have dates within {radius} km of {home.name}. Sonnar checks again tomorrow morning.
+      <section className="sn-cx-empty">
+        <div className="sn-cx-setup-ic">
+          <Icon name="event_busy" />
         </div>
-        <div className="cx-empty-acts">
+        <h2>No shows within {radius} km right now</h2>
+        <p>
+          None of your {artistsN} artists play around {home.name} in the next months. Go a little further, or check back: dates are added every day.
+        </p>
+        <div className="sn-cx-empty-acts">
           {radius < 250 && (
-            <Button variant="filled" size="lg" className="cx-btn" onClick={() => changeRadius(radius === 25 ? 50 : radius === 50 ? 100 : 250)}>
-              <Icon name="radar" />
-              Widen to {radius === 25 ? 50 : radius === 50 ? 100 : 250} km
+            <Button variant="primary" icon="radar" onClick={() => changeRadius(wider)}>
+              Widen to {wider} km
             </Button>
           )}
           <Button
-            variant="secondary" size="lg" className="cx-btn"
+            variant="outlined"
             onClick={(e) => {
               e.stopPropagation()
               setLocOpen(true)
@@ -152,83 +144,72 @@ export function Concerts() {
             Change city
           </Button>
         </div>
-      </div>
+      </section>
     )
-  else
+  } else
     body = (
       <>
-        <div className="cx-list">
-          {posters.length > 0 && (
-            <div className="cx-posters">
-              {posters.map((s) => (
-                <PosterCard key={s.key} c={data} show={s} phone={phone} />
-              ))}
-            </div>
-          )}
-          {months.length > 0 && (
-            <div className="cx-months">
-              {months.map((m) => (
-                <section key={m.key} className="cx-month">
-                  <div className="cx-month-head">
-                    <h2 className="cx-month-label">{m.label}</h2>
-                    <span className="cx-month-sub cx-mono">
-                      {m.items.length} {m.items.length === 1 ? 'show' : 'shows'}
-                    </span>
-                  </div>
-                  <div className="cx-month-grid">
-                    {m.items.map((s) => (
-                      <ShowCard key={s.key} c={data} show={s} phone={phone} onEdit={openEdit} />
-                    ))}
-                  </div>
-                </section>
-              ))}
-            </div>
-          )}
-          {!shows.length && <div className="cx-none">No shows match this filter.</div>}
-        </div>
-      </>
-    )
-
-  const ready = !!home && !notSetUp && !firstRun && near.length > 0
-  return (
-    <div className={`cx-page ${phone ? 'is-phone' : ''}`}>
-      <div className="cx-glow" aria-hidden />
-      {phone && (
-        <div className="cx-backrow">
-          <IconButton icon="back" label="Back" size="lg" variant="strong" onClick={() => back(href('home'))} />
-        </div>
-      )}
-      {header}
-      {failed && (
-        <Alert
-          icon="offline"
-          title="Couldn't update concerts"
-          actions={
-            <Button variant="warn-outlined" size="sm" onClick={() => concertsStore.retry()}>
-              Retry
-            </Button>
-          }
-        >
-          {st.error === 'offline' ? "You're offline. " : 'Ticketmaster didn’t answer. '}
-          Showing dates from {updatedLabel(updated)}. Check the status before you buy.
-        </Alert>
-      )}
-      {ready && (
-        <div className="cx-chips" role="group" aria-label="Filter">
+        <div className="sn-cx-chips" role="group" aria-label="Filter">
           {FILTERS.map((f) => (
-            <Chip key={f.id} selected={filter === f.id} count={<span className="cx-mono">{counts[f.id]}</span>} onClick={() => setFilter(f.id)}>
+            <Chip key={f.id} selected={filter === f.id} onClick={() => setFilter(f.id)}>
               {f.label}
+              <span className="sn-cx-count">{counts[f.id]}</span>
             </Chip>
           ))}
         </div>
+        {posters.length > 0 && (
+          <div className="sn-cx-posters">
+            {posters.map((s) => (
+              <PosterCard key={s.key} c={data} show={s} phone={phone} />
+            ))}
+          </div>
+        )}
+        {months.map((m) => (
+          <section key={m.key} className="sn-cx-month">
+            <div className="sn-cx-month-head">
+              <h2>{m.label}</h2>
+              <span>{plural(m.items.length, 'show', 'shows')}</span>
+            </div>
+            <div className="sn-cx-grid2">
+              {m.items.map((s) => (
+                <ShowCard key={s.key} c={data} show={s} phone={phone} onEdit={openEdit} />
+              ))}
+            </div>
+          </section>
+        ))}
+        {!shows.length && <div className="sn-cx-none">No shows match this filter.</div>}
+      </>
+    )
+
+  return (
+    <div className={`sn-cx ${phone ? 'is-phone' : ''}`}>
+      <StickyTitle title="Concerts near you" sub={home ? `${home.name} · ${radius} km` : undefined}>
+        {home && !phone ? addBtn(true) : null}
+      </StickyTitle>
+      {header}
+      {failed && (
+        <div className="sn-cx-alert" role="status">
+          <Icon name="cloud_off" />
+          <div>
+            <b>Couldn’t update concerts</b>
+            <span>
+              {st.error === 'offline' ? 'You’re offline. ' : 'The ticket site didn’t answer. '}
+              These dates are from {updatedLabel(updated)}; check the status before you buy.
+            </span>
+          </div>
+          <Button variant="outlined" size="sm" onClick={() => concertsStore.retry()}>
+            Retry
+          </Button>
+        </div>
       )}
       {body}
-      {(ready || (home && !notSetUp && !firstRun)) && <Attribution short={phone} />}
       {phone && home && !firstRun && !dialog && (
-        <Button variant="filled" size="xl" className="cx-fab" onClick={() => setDialog({ mode: 'add' })}>
-          <Icon name="plus" />
-          Add show
-        </Button>
+        <div className="sn-cx-fabwrap">
+          <button type="button" className="sn-cx-fab" onClick={() => setDialog({ mode: 'add' })}>
+            <Icon name="add" />
+            Add show
+          </button>
+        </div>
       )}
       {dialog && <ShowDialog state={dialog} phone={phone} homeCity={home?.name ?? ''} onClose={() => setDialog(null)} />}
     </div>
@@ -237,71 +218,47 @@ export function Concerts() {
 
 /* ── First-time setup ───────────────────────────────── */
 
-function SetupCard({ phone, artists }: { phone: boolean; artists: number }) {
+function SetupCard({ artists }: { artists: number }) {
   const toast = useToast()
   const [city, setCity] = useState<City | null>(null)
   const [radius, setRadius] = useState<Radius>(50)
   return (
-    <div className="card card-lg cx-setup">
-      <Clover size={72} tone="tonal" icon="location" iconSize={34} filled />
-      <div className="cx-setup-text">
-        <div className="cx-setup-title">Where's home?</div>
-        <div className="cx-setup-body">Pick a city and a radius. Once a day Sonnar checks tour dates for {artists > 0 ? `all ${artists} artists` : 'every artist'} in your library and lists the ones inside that circle.</div>
+    <section className="sn-cx-setup">
+      <div className="sn-cx-setup-ic">
+        <Icon name="location_on" />
       </div>
-      <div className="cx-loc-group">
-        <div className="cx-label">Home city</div>
-        <CitySearch value={city} onPick={setCity} big icon="search" surface="high" />
+      <div className="sn-cx-setup-text">
+        <h2>Where’s home?</h2>
+        <p>Sonnar checks the tour dates of {artists > 0 ? `the ${artists} artists` : 'every artist'} in your library and shows the ones near you. Pick a city once; it’s checked every day.</p>
       </div>
-      <div className="cx-loc-group">
-        <div className="cx-label">How far would you travel?</div>
-        <RadiusSeg value={radius} onChange={setRadius} size={48} />
-      </div>
-      <div className="cx-setup-foot">
+      <PlaceForm city={city} onCity={setCity} radius={radius} onRadius={setRadius} />
+      <div className="sn-cx-setup-foot">
         <Button
-          variant="filled" size="lg" className="cx-btn"
+          variant="primary"
+          icon="search"
           disabled={!city}
           onClick={() => {
             if (!city) return
             concertsStore.setRadius(radius)
             concertsStore.setHome(city)
-            toast.show({ icon: 'concerts', text: `Showing concerts near ${city.name} · ${radius} km` })
+            toast.show({ icon: 'confirmation_number', text: `Showing concerts near ${city.name} · ${radius} km` })
           }}
         >
-          <Icon name="concerts" />
-          Show concerts
+          Find concerts
         </Button>
-        {!phone && <span className="cx-setup-note">You can change this in Settings.</span>}
+        <span className="sn-cx-hint">You can change this later in Settings.</span>
       </div>
-      {phone && <span className="cx-setup-note">You can change this in Settings.</span>}
-    </div>
+    </section>
   )
 }
 
 /* ── Loading ────────────────────────────────────────── */
 
-function ListSkeleton({ phone }: { phone: boolean }) {
-  const rows: [string, string][] = [
-    ['46%', '28%'],
-    ['62%', '34%'],
-    ['38%', '24%'],
-    ['54%', '30%'],
-    ['44%', '26%'],
-  ]
+function ListSkeleton() {
   return (
-    <div className="cx-skel" aria-label="Loading concerts">
-      {rows.map(([w1, w2], i) => (
-        <div key={i} className="cx-skel-row">
-          <Skeleton width={phone ? 52 : 64} height={phone ? 58 : 64} radius={16} />
-          <div className="cx-skel-main">
-            <Skeleton width={phone ? 40 : 48} height={phone ? 40 : 48} radius={999} />
-            <div className="cx-skel-lines">
-              <Skeleton width={w1} height={14} radius={7} />
-              <Skeleton width={w2} height={10} radius={5} />
-            </div>
-          </div>
-          {!phone && <Skeleton width={96} height={28} radius={8} />}
-          {!phone && <Skeleton width={112} height={40} radius={999} />}
-        </div>
+    <div className="sn-cx-grid2" aria-label="Loading concerts">
+      {Array.from({ length: 6 }, (_, i) => (
+        <Skeleton key={i} height={92} radius={18} />
       ))}
     </div>
   )

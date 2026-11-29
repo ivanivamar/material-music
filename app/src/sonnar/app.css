@@ -263,3 +263,9 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-btn.is-danger-text { color: var(--danger); }
 .sn-dl-foot { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .sn-dl-row.is-done { cursor: pointer; }
+
+/* Concerts: the location sheet body, the city / artist match list (keyboard selection) */
+.sn-cx-sheetbody { display: flex; flex-direction: column; gap: var(--space-4); padding: 0 var(--space-4) var(--space-5); }
+.sn-cx-hit.is-sel { background: var(--state-hover); }
+.sn-cx-hit > .sn-t-caption { margin-left: auto; }
+.sn-cx-hit > .sn-icon { color: var(--ink-tertiary); }

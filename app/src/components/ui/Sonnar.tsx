@@ -71,10 +71,10 @@ export function artistArt(a: { image?: { id: string; v?: number } } | null | und
 }
 
 /** Glow: the artwork blurred and enlarged behind a card, so the card takes the music's colour (Recap, Concerts). */
-export function Glow({ fileId, src, className }: { fileId?: string | null; src?: string | null; className?: string }) {
+export function Glow({ fileId, src, v, className }: { fileId?: string | null; src?: string | null; v?: number; className?: string }) {
   return (
     <div className={cx('sn-glow', className)} aria-hidden>
-      <Art fileId={fileId} src={src} />
+      <Art fileId={fileId} src={src} v={v} />
     </div>
   )
 }

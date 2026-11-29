@@ -1,78 +1,76 @@
 /**
- * Concert cards: the poster (next three shows you can buy for), the month-list card, and the Home
- * shelf card. Tapping the artist photo or name opens the Artist page; Tickets opens Ticketmaster (or
- * the saved link) in the browser; the "Added by you" chip reopens the form.
+ * Concert cards (DS CxPoster / CxCard), both with the Glow treatment: the artist photo blurred behind
+ * the card. The poster is one of the next three shows you can buy for; the card is a row of the month
+ * list. Tapping the card or the name opens the Artist page; Tickets opens the ticket site (or the saved
+ * link); the "Added by you" pill reopens the form.
  */
 import { useMemo, type MouseEvent } from 'react'
+import { Art, Glow, artistArt } from '../../components/ui'
 import { Icon } from '../../design/icons'
-import { useCover } from '../../lib/covers'
 import { useLibrary, type Catalogue } from '../../state/library'
-import { buildShows, dateLine, kmLabel, metaLine, nearbyShows, statusLook, timeLabel, type Show } from '../../state/concertViews'
+import { buildShows, dateLine, kmLabel, metaLine, nearbyShows, statusLook, type Show } from '../../state/concertViews'
 import { useConcerts } from '../../state/concerts'
 import { useReleases } from '../../state/releases'
-import { ArtistPhoto, DateBlock, StatusChip, TicketsIcon, TicketsPill, hueVars, openArtist, useArtistLook } from './parts'
+import { artistHref } from '../../shell/routes'
+import { DateBlock, StatusChip, Tickets, openArtist } from './parts'
 
-const othersLabel = (c: Catalogue, s: Show) => {
-  const names = s.others.map((id) => c.artists[id]?.name).filter(Boolean)
-  return names.length ? `+ ${names.length} ${names.length === 1 ? 'artist' : 'artists'} you have: ${names.join(', ')}` : ''
+/** The artist photo, else the cover of one of their albums: what the card art and its glow are made of. */
+function lookOf(c: Catalogue, artistId: string, wide?: boolean): { id?: string | null; v?: number } {
+  const a = c.artists[artistId]
+  const img = (wide && a?.background) || a?.image
+  if (img) return img
+  const al = Object.values(c.albums).find((x) => x.artistId === artistId && x.cover)
+  return { id: al?.cover }
 }
 
-function LineupFace({ id }: { id: string }) {
-  const { data } = useLibrary()
-  const a = data?.artists[id]
-  const photo = useCover(a?.image?.id, a?.image?.v) ?? null
-  return <ArtistPhoto artist={a} photo={photo} size={22} className="cx-face" title={a?.name} />
-}
+const othersNames = (c: Catalogue, s: Show) => s.others.map((id) => c.artists[id]?.name).filter(Boolean) as string[]
 
 /* ── Poster ─────────────────────────────────────────── */
 
 export function PosterCard({ c, show, phone }: { c: Catalogue; show: Show; phone: boolean }) {
   const a = c.artists[show.artistId]
-  const look = useArtistLook(a)
-  // the artist background when there is one (wider), else the photo
-  const bg = useCover(a?.background?.id, a?.background?.v) ?? look.photo
+  // the artist background when there is one (wider), else the photo, else an album cover
+  const img = lookOf(c, show.artistId, true)
+  const glow = lookOf(c, show.artistId)
   const sl = statusLook(show)
-  const others = othersLabel(c, show)
+  const others = othersNames(c, show)
   return (
-    <article className="card card-lg card-flush cx-poster" style={hueVars(look.H)} onClick={openArtist(show.artistId)}>
-      <div className="cx-poster-art">
-        {bg ? <img src={bg} alt="" draggable={false} /> : <span className="cx-poster-none">{a?.name.slice(0, 1)}</span>}
-        <DateBlock show={show} kind={phone ? 'poster-sm' : 'poster'} className="cx-poster-date" />
-        <span className="cx-poster-chip">
-          <StatusChip show={show} size={phone ? 'md' : 'lg'} solid label={sl.label} />
+    <article className="sn-cx-poster has-glow" onClick={openArtist(show.artistId)}>
+      <Glow fileId={glow.id} v={glow.v} />
+      <div className="sn-cx-poster-art">
+        <Art fileId={img.id} v={img.v} placeholder="person" />
+        <DateBlock show={show} className="sn-cx-poster-date" />
+        <span className="sn-cx-poster-chip">
+          <StatusChip show={show} solid />
         </span>
       </div>
-      <div className="cx-poster-body">
-        <div className="cx-poster-text">
-          {show.festival && (
-            <div className="cx-fest">
-              {!phone && <Icon name="festival" />}
-              {show.festival}
-            </div>
-          )}
-          <button type="button" className="cx-poster-name" onClick={openArtist(show.artistId)}>
-            {a?.name}
-          </button>
-          <div className="cx-poster-place">
-            {show.venue} · {show.city}
-          </div>
-          {show.festival && others && (
-            <div className="cx-lineup">
-              {!phone && (
-                <span className="cx-faces">
-                  {show.others.slice(0, 4).map((id) => (
-                    <LineupFace key={id} id={id} />
-                  ))}
-                </span>
-              )}
-              <span className="cx-lineup-l">{others}</span>
-            </div>
-          )}
-        </div>
-        <div className="cx-flex" />
-        <div className="cx-poster-foot">
-          <span className="cx-mono cx-poster-meta">{phone ? metaLine(show, false) : metaLine(show)}</span>
-          <TicketsPill show={show} filled size={phone ? 44 : 40} />
+      <div className="sn-cx-poster-body">
+        {show.festival && (
+          <span className="sn-cx-fest">
+            <Icon name="festival" />
+            {show.festival}
+          </span>
+        )}
+        <a href={artistHref(show.artistId)} className="sn-cx-name" onClick={openArtist(show.artistId)}>
+          {a?.name}
+        </a>
+        <span className="sn-cx-place">
+          {show.venue} · {show.city}
+        </span>
+        {show.festival && others.length > 0 && (
+          <span className="sn-cx-lineup">
+            <span className="faces">
+              {show.others.slice(0, 4).map((id) => (
+                <Art key={id} {...artistArt(c.artists[id])} />
+              ))}
+            </span>
+            + {others.join(', ')}
+          </span>
+        )}
+        {sl.note && <span className="sn-cx-note">{sl.note}</span>}
+        <div className="sn-cx-poster-foot">
+          <span className="sn-cx-meta">{metaLine(show, !phone)}</span>
+          <Tickets show={show} pill small={phone} />
         </div>
       </div>
     </article>
@@ -83,62 +81,38 @@ export function PosterCard({ c, show, phone }: { c: Catalogue; show: Show; phone
 
 export function ShowCard({ c, show, phone, onEdit }: { c: Catalogue; show: Show; phone: boolean; onEdit: (s: Show) => void }) {
   const a = c.artists[show.artistId]
-  const look = useArtistLook(a)
   const sl = statusLook(show)
-  const cancelled = show.status === 'cancelled'
-  const others = othersLabel(c, show)
+  const look = lookOf(c, show.artistId)
+  const others = othersNames(c, show)
   const place = [show.venue, show.city, kmLabel(show.km)].filter(Boolean).join(' · ')
   const chipClick = show.manual ? (e: MouseEvent) => (e.stopPropagation(), onEdit(show)) : undefined
   return (
-    <article className={`card card-filled card-md card-interactive cx-card ${cancelled ? 'is-cancelled' : ''}`} style={hueVars(look.H)} onClick={openArtist(show.artistId)}>
-      <ArtistPhoto artist={a} photo={look.photo} size={phone ? 48 : 56} grey={cancelled} className="has-ring" />
-      <div className="cx-card-text">
-        <div className="cx-dl cx-mono">{dateLine(show)}</div>
-        <div className="cx-card-name">
-          <button type="button" className="cx-name-btn" onClick={openArtist(show.artistId)}>
+    <article className={`sn-cx-card has-glow ${show.status === 'cancelled' ? 'is-cancelled' : ''}`} onClick={openArtist(show.artistId)}>
+      <Glow fileId={look.id} v={look.v} />
+      <DateBlock show={show} />
+      <Art fileId={look.id} v={look.v} round placeholder="person" />
+      <div className="sn-cx-card-text">
+        <span className="sn-cx-dl">{dateLine(show)}</span>
+        <span className="sn-cx-card-name">
+          <a href={artistHref(show.artistId)} onClick={openArtist(show.artistId)}>
             {a?.name}
-          </button>
-          {show.isNew && !phone && <span className="cx-new">New</span>}
-        </div>
-        <div className="cx-card-place">{place}</div>
-        {show.festival && others && !phone && (
-          <div className="cx-card-fest">
-            {show.festival} · {others}
-          </div>
+          </a>
+          {show.isNew && <span className="sn-cx-new">New</span>}
+        </span>
+        <span className="sn-cx-place">{place}</span>
+        {show.festival && !phone && (
+          <span className="sn-cx-fest sn-cx-fest--card">
+            <Icon name="festival" />
+            {[show.festival, others.join(', ')].filter(Boolean).join(' · ')}
+          </span>
         )}
-        <div className="cx-card-status">
+        <span className="sn-cx-card-status">
           <StatusChip show={show} onClick={chipClick} />
-          {show.price && !phone && <span className="cx-mono cx-price">{show.price}</span>}
-          {sl.note && <span className="cx-note">{sl.note}</span>}
-        </div>
+          {show.price && !phone && <span className="sn-cx-price">{show.price}</span>}
+          {sl.note && <span className="sn-cx-note">{sl.note}</span>}
+        </span>
       </div>
-      <TicketsIcon show={show} size={phone ? 44 : 40} />
-    </article>
-  )
-}
-
-/* ── Home shelf card ────────────────────────────────── */
-
-export function ShelfCard({ c, show, width }: { c: Catalogue; show: Show; width: number }) {
-  const a = c.artists[show.artistId]
-  const look = useArtistLook(a)
-  return (
-    <article className="card card-filled card-md card-interactive cx-shelf-card" style={{ ...hueVars(look.H), width }} onClick={openArtist(show.artistId)}>
-      <div className="cx-shelf-top">
-        <ArtistPhoto artist={a} photo={look.photo} size={56} className="has-ring" />
-        <DateBlock show={show} kind="small" />
-      </div>
-      <div className="cx-shelf-text">
-        <div className="cx-shelf-name">{a?.name}</div>
-        <div className="cx-shelf-place">
-          {show.venue} · {show.city}
-        </div>
-        <div className="cx-mono cx-shelf-meta">{[timeLabel(show), kmLabel(show.km)].filter(Boolean).join(' · ')}</div>
-      </div>
-      <div className="cx-shelf-foot">
-        <StatusChip show={show} size="sm" />
-        <TicketsIcon show={show} />
-      </div>
+      <Tickets show={show} />
     </article>
   )
 }
