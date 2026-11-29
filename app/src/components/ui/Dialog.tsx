@@ -81,38 +81,41 @@ export function Dialog({
   if (!mounted) return null
   return (
     <Portal>
-      <div className={`dg-layer ${full ? 'is-full' : ''}`}>
-        <div className={`dg-scrim pg-anim ${shown ? 'is-on' : ''}`} onClick={dismissable ? onClose : undefined} aria-hidden />
+      <div
+        className={['sn-dlg-scrim sn-dlg-layer', isPhone && 'is-phone', full && 'is-full', !shown && 'is-leaving'].filter(Boolean).join(' ')}
+        onMouseDown={(e) => {
+          if (dismissable && e.target === e.currentTarget) onClose()
+        }}
+      >
         <div
           ref={panel}
-          className={['dg pg-anim', size === 'lg' && 'is-lg', shown && 'is-on', className].filter(Boolean).join(' ')}
+          className={['sn-dlg', size === 'lg' && 'sn-dlg--lg', className].filter(Boolean).join(' ')}
           role="dialog"
           aria-modal="true"
           aria-label={name}
           tabIndex={-1}
-          style={width ? ({ '--dg-w': `${width}px` } as React.CSSProperties) : undefined}
+          style={!isPhone && (width || size === 'lg') ? { width: width ?? 640 } : undefined}
         >
-          <div className="dg-head">
-            {icon && !full && (
-              <span className="dg-tile" aria-hidden>
+          {isPhone && !full && <span className="sn-dlg-grab" aria-hidden />}
+          <header className="sn-dlg-head">
+            {icon && (
+              <span className="sn-dlg-tile" aria-hidden>
                 <Icon name={icon} />
               </span>
             )}
-            <div className="dg-titles">
-              <h2 className="dg-title">{title}</h2>
-              {subtitle && !full && <div className="dg-sub">{subtitle}</div>}
+            <div className="sn-dlg-titles">
+              <h2>{title}</h2>
+              {subtitle && <p>{subtitle}</p>}
             </div>
-            <IconButton icon={full ? 'back' : 'x'} label="Close" size="sm" onClick={onClose} />
-          </div>
-          <div className="dg-body">
-            {full && subtitle && <div className="dg-sub dg-intro">{subtitle}</div>}
-            {children}
-          </div>
+            <IconButton icon="close" label="Close" onClick={onClose} />
+          </header>
+          <div className="sn-dlg-body">{children}</div>
           {(actions || actionsStart) && (
-            <div className="dg-foot">
-              {actionsStart && <div className="dg-foot-start">{actionsStart}</div>}
+            <footer className="sn-dlg-foot">
+              {actionsStart}
+              {actionsStart && <span className="grow" />}
               {actions}
-            </div>
+            </footer>
           )}
         </div>
       </div>

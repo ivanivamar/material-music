@@ -17,7 +17,8 @@ import { neighbourWeights, parseRadioId, radioBatch, radioId, radioOpener, radio
 import { djLibrary } from './dj'
 import { libraryStore } from './library'
 import { radioTitle } from './mixes'
-import { playerStore } from './player'
+import { onQueueEnd, playerStore } from './player'
+import { settingsStore } from './settings'
 import { onAccountReset } from './session'
 
 const KEY = 'pelagic.radio.v1'
@@ -143,6 +144,11 @@ export function initRadio() {
   if (started) return
   started = true
   playerStore.subscribe(follow)
+  // Autoplay (Up next): the queue ran out, so a radio from its last song keeps the music going
+  onQueueEnd((lastId, context) => {
+    if (!settingsStore.get().autoplay || context?.kind === 'radio' || context?.kind === 'dj' || playerStore.get().remote) return
+    radioStore.start({ type: 'song', id: lastId })
+  })
 }
 
 onAccountReset(() => {

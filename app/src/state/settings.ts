@@ -32,6 +32,8 @@ export interface Settings {
   fetchLyrics: boolean
   /** Step 37: share the queue / playback with the other devices (Firestore) */
   syncPlayback: boolean
+  /** Up next → Autoplay: when the queue ends, keep going with similar music from the library (a radio from the last song) */
+  autoplay: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -46,6 +48,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sweepHour: 6,
   fetchLyrics: true,
   syncPlayback: true,
+  autoplay: false,
 }
 
 /** Shared between devices (the rest is per device: what this device streams, its folder, its sync). */

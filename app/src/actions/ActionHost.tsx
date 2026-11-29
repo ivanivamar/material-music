@@ -1,118 +1,134 @@
 /**
- * Renders the open action menu / sheet / dialog (state in actions/actions.ts). Mounted once by
- * AppShell, outside the inert shell layer, so it also works over the full-screen player and queue.
+ * Context menus (DS useMore / Menu boards): every more button and right-click (long-press on the phone)
+ * opens the menu for what it's on. Desktop: a menu at the button (or at the pointer for a right-click) with
+ * the item on top, three quick actions, then the rest; Add to playlist (and Download quality) open a side
+ * menu. Phone: the same as a bottom sheet; a side menu replaces the list, with a back row.
  *
- * Desktop (handoff 15 "Desktop Actions"): 268px menu at the pointer — header (cover · title ·
- * mono line), items 36px, separators; "Add to playlist ›" opens a 256px submenu on hover with
- * "Find a playlist", the playlists (✓ IN when the song is already there) and "New playlist…".
- * Phone ("Android Actions"): the kit bottom Sheet (drag the header down to close); "Add to playlist"
- * turns the sheet into the picker (back · title, new playlist name + Create, the list).
+ * Kinds: song, album, playlist, smart, liked, artist, mix, player (the song playing). Menus show details,
+ * never edit them (editing song / album info is in Upload). No pinning, sleep timer or equalizer.
+ *
+ * Mounted once by AppShell, outside the inert shell layer. Also renders the action dialogs.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { artistPicker } from '../components/ArtistPicker'
 import { songArtists } from '../lib/songArtists'
-import { Button, IconButton, QualityBadge, Sheet as KitSheet, qualityKind, qualityLabel, useToast } from '../components/ui'
+import { Art, Dialog, Facts, qualityLabel, useToast, type ArtProps } from '../components/ui'
 import { Icon, type IconName } from '../design/icons'
-import { useCover } from '../lib/covers'
 import { registerBack } from '../native/backButton'
-import { albumTrackIds, artistTrackIds } from '../pages/library/playback'
-import { PlaylistCover } from '../pages/playlists/PlaylistCover'
-import { albumHref, artistHref } from '../shell/routes'
+import { albumTrackIds, artistTrackIds, playList } from '../pages/library/playback'
+import { albumHref, artistHref, go, href } from '../shell/routes'
 import { downloadsStore, playlistOffline, trackOffline, useDownloads } from '../state/downloads'
 import { useLibrary, type Catalogue } from '../state/library'
 import { downloadM3u, playlistInfo, playlistsWith } from '../state/playlistViews'
-import { LIKED_ID, LIKED_NAME, usePlaylists, type Playlist } from '../state/playlists'
+import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
 import { useLikedIndex } from '../state/likes'
 import { useIsPhone } from '../state/viewport'
-import { artistInfos, fmtBytes, fmtTotal, plural } from '../state/views'
+import { albumInfos, artistInfos, fmtAdded, fmtBytes, fmtTotal } from '../state/views'
 import { actions, useActions, type ActionTarget } from './actions'
 import { EditPlaylistDialog, NewPlaylistDialog, RemoveDialog } from './Dialogs'
 import { GenreDialog } from './GenreDialog'
 import { SmartDialog } from './SmartDialog'
-import { useDjView } from '../state/djUi'
-import { addToPlaylist, createPlaylist, deletePlaylist, downloadTrack, goTo, playPlaylist, queueTracks, removeFromPlaylist, removeTrackDownload, setLike } from './ops'
-import { playList } from '../pages/library/playback'
+import { addToPlaylist, createPlaylist, deletePlaylist, downloadTrack, playPlaylist, queueTracks, removeFromPlaylist, removeTrackDownload, setLike } from './ops'
 import { radioStore } from '../state/radio'
 import type { RadioSeed } from '../lib/mixing'
+import { findMix, playMix } from '../state/mixes'
+import { nowPlayingStore } from '../state/nowPlaying'
+import { releasesStore, useReleases } from '../state/releases'
+import { useHistory } from '../state/history'
+import { coverOfPlaylist } from '../pages/playlists/PlaylistCover'
 
 type Toast = ReturnType<typeof useToast>
 
 interface Item {
   icon: IconName
   label: string
-  hint?: string
-  /** gold mono line under the label while the DJ plays (where the songs go) */
-  djHint?: string
+  /** quiet text on the right (sizes, formats) */
+  end?: string
   danger?: boolean
-  /** opens the Add to playlist list */
+  /** a quick tile that is on (Liked, Following) */
+  on?: boolean
+  /** opens the Add to playlist side menu */
   picker?: boolean
   run?: () => void
 }
-type Row = Item | 'div'
+type Row = Item | '-'
 
-interface Described {
-  title: string
-  sub: string
-  /** album cover file id for the header */
-  cover: string | null | undefined
-  playlist?: Playlist
-  badge?: { kind: ReturnType<typeof qualityKind>; label: string }
-  /** the tracks this target stands for (Add to playlist / queue) */
+interface Spec {
+  head: { title: string; sub: string; art: ArtProps; round?: boolean }
+  quick: Item[]
+  items: Row[]
+  /** the tracks this target stands for (Add to playlist) */
   trackIds: () => string[]
-  /** "STARTS WITH …" in the New playlist dialog */
-  hint: string
-  rows: Row[]
 }
 
-function startRadio(toast: Toast, seed: RadioSeed) {
-  if (!radioStore.start(seed)) toast.show({ icon: 'radio', mutedIcon: true, text: 'Nothing to play for this radio right now.' })
+const startRadio = (toast: Toast, seed: RadioSeed) => {
+  if (!radioStore.start(seed)) toast.show({ icon: 'sensors', mutedIcon: true, text: 'Nothing to play for this radio right now.' })
 }
 
-function describe(t: ActionTarget, c: Catalogue, toast: Toast, lists: Map<string, Playlist>, dl: ReturnType<typeof useDownloads>, liked: ReadonlySet<string>): Described | null {
-  const div = 'div' as const
-  if (t.kind === 'track') {
+function trackQuality(c: Catalogue, id: string) {
+  const t = c.tracks[id]
+  return t ? qualityLabel('flac', { bitDepth: t.flac?.bitDepth, sampleRate: t.flac?.sampleRate }) : ''
+}
+
+/** What a menu shows for a target. */
+function describe(
+  t: ActionTarget,
+  c: Catalogue,
+  toast: Toast,
+  lists: Map<string, Playlist>,
+  dl: ReturnType<typeof useDownloads>,
+  liked: ReadonlySet<string>,
+  muted: (artistId: string) => boolean,
+): Spec | null {
+  if (t.kind === 'track' || t.kind === 'player') {
     const tr = c.tracks[t.trackId]
     if (!tr) return null
     const album = c.albums[tr.albumId]
     const ids = () => [tr.id]
-    const pl = t.playlistId ? lists.get(t.playlistId) : undefined
     const artists = songArtists(tr, c)
-    const rows: Row[] = [
-      { icon: 'next', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
-      { icon: 'queue', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
-      { icon: 'radio', label: 'Start radio', hint: 'FROM THIS SONG', run: () => startRadio(toast, { type: 'song', id: tr.id }) },
-      div,
-      liked.has(tr.id)
-        ? { icon: 'heartF', label: `Remove from ${LIKED_NAME}`, run: () => setLike(toast, tr.id, false) }
-        : { icon: 'heart', label: `Add to ${LIKED_NAME}`, run: () => setLike(toast, tr.id, true) },
-      { icon: 'playlist', label: 'Add to playlist', picker: true },
+    const goArtist = () => (artists.length > 1 ? artistPicker.open(tr.id) : go(artistHref(album?.artistId ?? tr.artistId)))
+    const details: Item = { icon: 'info', label: 'Song details', end: trackQuality(c, tr.id), run: () => actions.details({ kind: 'track', trackId: tr.id }) }
+    const head = { title: tr.title, sub: `${tr.artist} · ${album?.title ?? ''}`, art: { fileId: album?.cover } }
+    const isLiked = liked.has(tr.id)
+    const likeItem: Item = { icon: 'favorite', label: isLiked ? 'Liked' : 'Like', on: isLiked, run: () => setLike(toast, tr.id, !isLiked) }
+    if (t.kind === 'player')
+      return {
+        head,
+        trackIds: ids,
+        quick: [
+          { icon: 'playlist_add', label: 'Add to playlist', picker: true },
+          { icon: 'radio', label: 'Start radio', run: () => startRadio(toast, { type: 'song', id: tr.id }) },
+          { icon: 'lyrics', label: 'Lyrics', run: () => nowPlayingStore.togglePanel('lyrics') },
+        ],
+        items: [
+          { icon: 'album', label: 'Go to album', run: () => nowPlayingStore.closeAndGo(albumHref(tr.albumId)) },
+          { icon: 'person', label: 'Go to artist', run: goArtist },
+          '-',
+          { icon: 'speaker_group', label: 'Play on another device', run: () => nowPlayingStore.setDevices(true) },
+          '-',
+          details,
+        ],
+      }
+    const items: Row[] = [
+      { icon: 'radio', label: 'Start radio', run: () => startRadio(toast, { type: 'song', id: tr.id }) },
+      { icon: 'playlist_add', label: 'Add to playlist', picker: true },
     ]
-    // Android app: keep this one song offline, like an album's Download. Nothing to offer when its
-    // whole album (or artist / library) is downloaded anyway — that's removed from the album page.
+    // phone only: keep this one song on the device
     if (dl.available) {
       const off = trackOffline(dl, tr)
-      if (off.pinned) rows.push({ icon: 'x', label: 'Remove download', danger: true, run: () => removeTrackDownload(toast, tr.id) })
-      else if (!off.viaAlbum) rows.push({ icon: 'download', label: 'Download', hint: off.bytes ? fmtBytes(off.bytes) : undefined, run: () => downloadTrack(toast, tr.id) })
+      if (off.pinned) items.push({ icon: 'download_done', label: 'Remove download', end: off.bytes ? fmtBytes(off.bytes) : undefined, run: () => removeTrackDownload(toast, tr.id) })
+      else if (!off.viaAlbum) items.push({ icon: 'download', label: 'Download', run: () => downloadTrack(toast, tr.id) })
     }
-    rows.push(
-      div,
-      { icon: 'library', label: 'Go to album', run: () => goTo(albumHref(tr.albumId)) },
-      artists.length > 1
-        ? // several artists: the artist picker opens where the menu was (sheet on phone)
-          { icon: 'library', label: 'Go to artist', hint: `${artists.length} ARTISTS`, run: () => artistPicker.open(tr.id) }
-        : { icon: 'library', label: 'Go to artist', run: () => goTo(artistHref(album?.artistId ?? tr.artistId)) },
-      div,
-    )
-    if (pl && t.entryId && pl.id !== LIKED_ID) rows.push({ icon: 'x', label: `Remove from ${pl.name}`, danger: true, run: () => removeFromPlaylist(toast, pl.id, [t.entryId!]) })
-    rows.push({ icon: 'x', label: 'Remove from library…', danger: true, run: () => actions.confirmRemove({ kind: 'track', trackIds: [tr.id] }) })
+    items.push('-', { icon: 'album', label: 'Go to album', run: () => go(albumHref(tr.albumId)) }, { icon: 'person', label: 'Go to artist', run: goArtist }, '-', details, '-')
+    const pl = t.playlistId ? lists.get(t.playlistId) : undefined
+    if (pl && t.entryId && pl.id !== LIKED_ID && !pl.smart) items.push({ icon: 'remove_circle_outline', label: 'Remove from this playlist', run: () => removeFromPlaylist(toast, pl.id, [t.entryId!]) })
+    else items.push({ icon: 'delete', label: 'Remove from library', danger: true, run: () => actions.confirmRemove({ kind: 'track', trackIds: [tr.id] }) })
     return {
-      title: tr.title,
-      sub: ['TRACK', tr.artist, tr.duration ? fmtTotal(tr.duration) : null].filter(Boolean).join(' · ').toUpperCase(),
-      cover: album?.cover,
-      badge: { kind: qualityKind('flac', tr.flac?.bitDepth, tr.flac?.sampleRate), label: qualityLabel('flac', { bitDepth: tr.flac?.bitDepth, sampleRate: tr.flac?.sampleRate }) },
+      head,
       trackIds: ids,
-      hint: `STARTS WITH ${tr.title.toUpperCase()}`,
-      rows,
+      quick: [{ icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) }, { icon: 'queue_music', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) }, likeItem],
+      items,
     }
   }
   if (t.kind === 'album') {
@@ -120,27 +136,31 @@ function describe(t: ActionTarget, c: Catalogue, toast: Toast, lists: Map<string
     if (!album) return null
     const ids = () => albumTrackIds(c, album.id)
     const ctx = { kind: 'album' as const, id: album.id, label: album.title }
-    const n = ids().length
+    const info = albumInfos(c).get(album.id)
+    const items: Row[] = [
+      { icon: 'radio', label: 'Start radio', run: () => startRadio(toast, { type: 'album', id: album.id }) },
+      { icon: 'playlist_add', label: 'Add to playlist', picker: true },
+    ]
+    if (dl.available) {
+      const pinned = dl.prefs.pins.some((p) => p.kind === 'album' && p.id === album.id)
+      items.push(pinned ? { icon: 'download_done', label: 'Remove download', run: () => downloadsStore.removeAlbum(album.id) } : { icon: 'download', label: 'Download', run: () => downloadsStore.pin('album', album.id) })
+    }
+    items.push(
+      '-',
+      { icon: 'person', label: 'Go to artist', run: () => go(artistHref(album.artistId)) },
+      { icon: 'info', label: 'Album details', end: info?.bitDepth ? qualityLabel('flac', { bitDepth: info.bitDepth, sampleRate: info.sampleRate }) : undefined, run: () => actions.details({ kind: 'album', albumId: album.id }) },
+      '-',
+      { icon: 'delete', label: 'Remove from library', danger: true, run: () => actions.confirmRemove({ kind: 'album', albumId: album.id }) },
+    )
     return {
-      title: album.title,
-      sub: ['ALBUM', album.artist, album.year].filter(Boolean).join(' · ').toUpperCase(),
-      cover: album.cover,
+      head: { title: album.title, sub: ['Album', album.artist, album.year].filter(Boolean).join(' · '), art: { fileId: album.cover } },
       trackIds: ids,
-      hint: `STARTS WITH ${plural(n, 'TRACK')} FROM ${album.title.toUpperCase()}`,
-      rows: [
-        { icon: 'playF', label: 'Play', run: () => playList(ids(), ctx) },
+      quick: [
+        { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
+        { icon: 'queue_music', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
         { icon: 'shuffle', label: 'Shuffle', run: () => playList(ids(), ctx, { shuffle: true }) },
-        { icon: 'radio', label: 'Start radio', hint: 'FROM THIS ALBUM', run: () => startRadio(toast, { type: 'album', id: album.id }) },
-        div,
-        { icon: 'next', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
-        { icon: 'queue', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
-        { icon: 'playlist', label: 'Add to playlist', picker: true },
-        div,
-        { icon: 'library', label: 'Go to artist', run: () => goTo(artistHref(album.artistId)) },
-        { icon: 'gear', label: 'Edit genre…', run: () => actions.editGenre('album', album.id) },
-        div,
-        { icon: 'x', label: 'Remove from library…', danger: true, run: () => actions.confirmRemove({ kind: 'album', albumId: album.id }) },
       ],
+      items,
     }
   }
   if (t.kind === 'artist') {
@@ -148,72 +168,106 @@ function describe(t: ActionTarget, c: Catalogue, toast: Toast, lists: Map<string
     if (!info) return null
     const ids = () => artistTrackIds(c, t.artistId)
     const ctx = { kind: 'artist' as const, id: t.artistId, label: info.artist.name }
+    const following = !muted(t.artistId)
     return {
-      title: info.artist.name,
-      sub: `ARTIST · ${plural(info.tracks, 'TRACK')}`,
-      cover: info.albums[0]?.cover,
+      head: { title: info.artist.name, sub: `Artist · ${info.tracks.toLocaleString('en-GB')} songs`, art: { fileId: info.albums[0]?.cover }, round: true },
       trackIds: ids,
-      hint: `STARTS WITH ${plural(info.tracks, 'TRACK')} BY ${info.artist.name.toUpperCase()}`,
-      rows: [
-        { icon: 'playF', label: 'Play', run: () => playList(ids(), ctx) },
+      quick: [
         { icon: 'shuffle', label: 'Shuffle', run: () => playList(ids(), ctx, { shuffle: true }) },
-        { icon: 'radio', label: 'Start radio', hint: 'FROM THIS ARTIST', run: () => startRadio(toast, { type: 'artist', id: t.artistId }) },
-        div,
-        { icon: 'next', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
-        { icon: 'queue', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
-        { icon: 'playlist', label: 'Add to playlist', picker: true },
-        div,
-        { icon: 'library', label: 'Go to artist', run: () => goTo(artistHref(t.artistId)) },
-        { icon: 'gear', label: 'Edit genre…', run: () => actions.editGenre('artist', t.artistId) },
-        div,
-        { icon: 'x', label: 'Remove from library…', danger: true, run: () => actions.confirmRemove({ kind: 'artist', artistId: t.artistId }) },
+        { icon: 'radio', label: 'Radio', run: () => startRadio(toast, { type: 'artist', id: t.artistId }) },
+        {
+          icon: following ? 'notifications_active' : 'notifications',
+          label: following ? 'Following' : 'Follow',
+          on: following,
+          run: () => {
+            releasesStore.setMuted(t.artistId, following)
+            toast.show({ text: following ? `You won’t hear about new releases from ${info.artist.name}.` : `Following ${info.artist.name}. New releases show up in Releases.` })
+          },
+        },
       ],
+      items: [
+        { icon: 'confirmation_number', label: 'Concerts near you', run: () => go(href('concerts')) },
+        { icon: 'new_releases', label: 'Releases', run: () => go(href('new')) },
+        '-',
+        { icon: 'info', label: 'About', run: () => go(artistHref(t.artistId)) },
+      ],
+    }
+  }
+  if (t.kind === 'mix') {
+    const m = findMix(t.mixId)
+    if (!m) return null
+    const ids = () => m.trackIds.filter((id) => c.tracks[id])
+    return {
+      head: { title: m.title, sub: `Mix · ${m.sub}`, art: { mix: { hue: m.hue, label: m.title } } },
+      trackIds: ids,
+      quick: [
+        { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
+        { icon: 'queue_music', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
+        { icon: 'shuffle', label: 'Shuffle', run: () => playMix(m, { shuffle: true }) },
+      ],
+      items: [{ icon: 'playlist_add', label: 'Save as playlist', run: () => createPlaylist(toast, m.title, ids(), false) }, { icon: 'playlist_add', label: 'Add to playlist', picker: true }],
     }
   }
   if (t.kind === 'tracks') {
     return {
-      title: t.label,
-      sub: plural(t.trackIds.length, 'TRACK'),
-      cover: c.albums[c.tracks[t.trackIds[0]]?.albumId ?? '']?.cover,
+      head: { title: t.label, sub: `${t.trackIds.length.toLocaleString('en-GB')} songs`, art: { fileId: c.albums[c.tracks[t.trackIds[0]]?.albumId ?? '']?.cover } },
       trackIds: () => t.trackIds,
-      hint: `STARTS WITH ${plural(t.trackIds.length, 'TRACK')} FROM THE ${t.label.toUpperCase()}`,
-      rows: [{ icon: 'playlist', label: 'Add to playlist', picker: true }],
+      quick: [
+        { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, t.trackIds, true) },
+        { icon: 'queue_music', label: 'Add to queue', run: () => queueTracks(toast, t.trackIds, false) },
+        { icon: 'playlist_add', label: 'Add to playlist', picker: true },
+      ],
+      items: [{ icon: 'playlist_add', label: 'Save as playlist', run: () => createPlaylist(toast, t.label, t.trackIds, false) }],
     }
   }
   const p = lists.get(t.playlistId)
   if (!p) return null
   const info = playlistInfo(c, p)
   const ids = () => info.ids
-  const rows: Row[] = [
-    { icon: 'playF', label: 'Play', run: () => playPlaylist(p.id) },
+  const quick: Item[] = [
+    { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
+    { icon: 'queue_music', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
     { icon: 'shuffle', label: 'Shuffle', run: () => playPlaylist(p.id, { shuffle: true }) },
-    div,
-    { icon: 'next', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
-    { icon: 'queue', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
-    { icon: 'playlist', label: 'Add to another playlist', picker: true },
-    div,
-    ...(p.smart ? [{ icon: 'smart', label: 'Edit rules', run: () => actions.smartPlaylist(p.id) } satisfies Item] : []),
-    // Liked songs is fixed: no name / cover to edit, can't be deleted
-    ...(p.id === LIKED_ID ? [] : [{ icon: 'gear', label: 'Edit details', run: () => actions.editPlaylist(p.id) } satisfies Item]),
   ]
-  if (dl.available) {
-    const off = playlistOffline(dl, c, p)
-    rows.push(
-      off.wanted
-        ? { icon: 'x', label: 'Remove download', danger: true, run: () => downloadsStore.removePlaylist(p.id) }
-        : { icon: 'download', label: 'Download', run: () => downloadsStore.pin('playlist', p.id) },
-    )
-  } else rows.push({ icon: 'ext', label: 'Export as M3U', run: () => downloadM3u(c, p) })
-  if (p.id !== LIKED_ID) rows.push(div, { icon: 'x', label: 'Delete playlist', danger: true, run: () => deletePlaylist(toast, p.id) })
-  return {
-    title: p.name,
-    sub: `${p.smart ? 'SMART PLAYLIST' : p.id === LIKED_ID ? 'YOUR HEARTS' : 'PLAYLIST'} · ${plural(info.ids.length, 'TRACK')}`,
-    cover: null,
-    playlist: p,
-    trackIds: ids,
-    hint: `STARTS WITH ${plural(info.ids.length, 'TRACK')} FROM ${p.name.toUpperCase()}`,
-    rows: rows.filter((r) => r === 'div' || !(r.picker && !info.ids.length)),
-  }
+  const off = dl.available ? playlistOffline(dl, c, p) : null
+  const download: Item | null = off ? (off.wanted ? { icon: 'download_done', label: 'Remove download', end: off.bytesDone ? fmtBytes(off.bytesDone) : undefined, run: () => downloadsStore.removePlaylist(p.id) } : { icon: 'download', label: 'Download', run: () => downloadsStore.pin('playlist', p.id) }) : null
+  const exportM3u: Item = { icon: 'ios_share', label: 'Export as M3U', run: () => downloadM3u(c, p) }
+  const kind = p.id === LIKED_ID ? 'Auto playlist' : p.smart ? 'Smart playlist' : 'Playlist'
+  const head = { title: p.name, sub: `${kind} · ${info.ids.length.toLocaleString('en-GB')} songs`, art: coverOfPlaylist(c, p) }
+  let items: (Row | null)[]
+  if (p.id === LIKED_ID) items = [download, { icon: 'content_copy', label: 'Copy to a new playlist', run: () => createPlaylist(toast, `${p.name} copy`, ids(), false) }, exportM3u]
+  else if (p.smart)
+    items = [
+      { icon: 'tune', label: 'Edit rules', run: () => actions.smartPlaylist(p.id) },
+      { icon: 'edit', label: 'Rename', run: () => actions.editPlaylist(p.id) },
+      download,
+      { icon: 'playlist_add_check', label: 'Save as a normal playlist', run: () => createPlaylist(toast, p.name, ids(), false) },
+      '-',
+      { icon: 'delete', label: 'Delete smart playlist', danger: true, run: () => deletePlaylist(toast, p.id) },
+    ]
+  else
+    items = [
+      { icon: 'edit', label: 'Edit details', run: () => actions.editPlaylist(p.id) },
+      download,
+      { icon: 'content_copy', label: 'Duplicate', run: () => createPlaylist(toast, `${p.name} copy`, ids(), false) },
+      exportM3u,
+      '-',
+      { icon: 'delete', label: 'Delete playlist', danger: true, run: () => deletePlaylist(toast, p.id) },
+    ]
+  return { head, quick, trackIds: ids, items: items.filter((x): x is Row => x !== null) }
+}
+
+function useSpec(target: ActionTarget): Spec | null {
+  const { data } = useLibrary()
+  const toast = useToast()
+  const { byId } = usePlaylists()
+  const dl = useDownloads()
+  const liked = useLikedIndex()
+  const rs = useReleases()
+  return useMemo(() => {
+    const muted = (id: string) => !!rs.doc.muted[id]?.[0]
+    return data ? describe(target, data, toast, byId, dl, liked.ids, muted) : null
+  }, [data, target, toast, byId, dl, liked, rs.doc.muted])
 }
 
 /* ── Host ───────────────────────────────────────────── */
@@ -222,19 +276,17 @@ export function ActionHost() {
   const { menu, dialog } = useActions()
   const phone = useIsPhone()
 
-  // Esc closes the top-most thing (before the queue / full-screen player handlers see it)
+  // Esc closes the top-most thing (before the player / panel handlers see it); Android Back too
   useEffect(() => {
     if (!menu && !dialog) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      // an open genre dropdown closes first (GenreCombo handles its own Esc)
       if ((e.target as Element | null)?.closest?.('.gc.is-open')) return
       e.preventDefault()
       e.stopPropagation()
       actions.closeTop()
     }
     window.addEventListener('keydown', onKey, true)
-    // Android Back
     const off = registerBack(() => actions.closeTop(), 'top')
     return () => {
       window.removeEventListener('keydown', onKey, true)
@@ -242,9 +294,7 @@ export function ActionHost() {
     }
   }, [menu, dialog])
 
-  // routes change / window resized → menus go. Only a width change counts as a resize: on phones the
-  // soft keyboard shrinks the viewport height and fires `resize`, which would close the sheet the
-  // moment its "New playlist name" field is focused.
+  // a route change or a width change takes the menu away
   useEffect(() => {
     const close = () => actions.closeMenu()
     let w = window.innerWidth
@@ -263,384 +313,257 @@ export function ActionHost() {
 
   return (
     <>
-      {menu && (phone ? <ActionSheet key={menu.key} target={menu.target} picker={menu.picker} /> : <Menu key={menu.key} target={menu.target} at={menu.at} picker={menu.picker} />)}
+      {menu && (phone ? <MenuSheet key={menu.key} target={menu.target} picker={menu.picker} /> : <MenuPop key={menu.key} target={menu.target} at={menu.at} picker={menu.picker} />)}
       {dialog?.kind === 'new' && <NewPlaylistDialog trackIds={dialog.trackIds} hint={dialog.hint} open={!!dialog.open} name={dialog.name} />}
       {dialog?.kind === 'edit' && <EditPlaylistDialog playlistId={dialog.playlistId} />}
       {dialog?.kind === 'remove' && <RemoveDialog target={dialog.target} />}
       {dialog?.kind === 'genre' && <GenreDialog key={dialog.id} target={dialog.target} id={dialog.id} />}
       {dialog?.kind === 'smart' && <SmartDialog key={dialog.playlistId ?? 'new'} playlistId={dialog.playlistId} />}
+      {dialog?.kind === 'details' && <DetailsDialog target={dialog.target} />}
     </>
   )
 }
 
-function useDescribed(target: ActionTarget): Described | null {
-  const { data } = useLibrary()
-  const toast = useToast()
-  const { byId } = usePlaylists()
-  const dl = useDownloads()
-  const djOn = useDjView().on
-  const liked = useLikedIndex()
-  return useMemo(() => {
-    const d = data ? describe(target, data, toast, byId, dl, liked.ids) : null
-    if (!d || !djOn) return d
-    // DJ playing: Play next / Add to queue join the session
-    const hint = (r: Row): Row => (r === 'div' ? r : r.label === 'Play next' ? { ...r, djHint: 'INSIDE THIS DJ SESSION' } : r.label === 'Add to queue' ? { ...r, djHint: 'END OF THIS DJ SESSION' } : r)
-    return { ...d, rows: d.rows.map(hint) }
-  }, [data, target, toast, byId, dl, djOn, liked])
-}
+/* ── The menu body (shared by the popover and the sheet) ── */
 
-function HeadCover({ d, size }: { d: Described; size: number }) {
-  const url = useCover(d.playlist ? null : d.cover)
-  if (d.playlist) return <PlaylistCover playlist={d.playlist} size={size} className="am-head-cover" />
-  return url ? <img className="am-head-cover" src={url} alt="" style={{ width: size, height: size }} /> : <span className="am-head-cover is-empty" style={{ width: size, height: size }} />
-}
-
-/* ── Desktop menu ───────────────────────────────────── */
-
-const MENU_W = 268
-const SUB_W = 256
-
-function Menu({ target, at, picker }: { target: ActionTarget; at: { x: number; y: number }; picker: boolean }) {
-  const d = useDescribed(target)
-  const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ x: number; y: number; origin: string } | null>(null)
-  const [sub, setSub] = useState<{ top: number; left: boolean } | null>(picker ? { top: 0, left: false } : null)
-  const subRef = useRef<HTMLDivElement>(null)
-
-  // clamp into the window; open upwards / leftwards when there's no room
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const w = picker ? SUB_W : MENU_W
-    const h = el.offsetHeight
-    const vw = window.innerWidth
-    const vh = window.innerHeight
-    let x = at.x
-    let y = at.y
-    let ox = 'left'
-    let oy = 'top'
-    if (x + w > vw - 8) {
-      x = Math.max(8, at.x - w)
-      ox = 'right'
-    }
-    if (y + h > vh - 8) {
-      y = Math.max(8, Math.min(at.y - h, vh - 8 - h))
-      oy = 'bottom'
-    }
-    setPos({ x, y, origin: `${oy} ${ox}` })
-  }, [at, picker])
-
-  // click / right-click anywhere else closes
-  useEffect(() => {
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (ref.current?.contains(t) || subRef.current?.contains(t)) return
-      actions.closeMenu()
-    }
-    const onCtx = (e: MouseEvent) => {
-      const t = e.target as Node
-      if (ref.current?.contains(t) || subRef.current?.contains(t)) e.preventDefault()
-    }
-    document.addEventListener('pointerdown', onDown, true)
-    document.addEventListener('contextmenu', onCtx)
-    const onScroll = (e: Event) => {
-      const t = e.target as Node
-      if (ref.current?.contains(t) || subRef.current?.contains(t)) return
-      actions.closeMenu()
-    }
-    document.addEventListener('scroll', onScroll, true)
-    return () => {
-      document.removeEventListener('pointerdown', onDown, true)
-      document.removeEventListener('contextmenu', onCtx)
-      document.removeEventListener('scroll', onScroll, true)
-    }
-  }, [])
-
-  // keep the submenu inside the window (it opens level with "Add to playlist")
-  const subTop = sub?.top
-  useLayoutEffect(() => {
-    const el = subRef.current?.parentElement
-    if (subTop === undefined || !el || picker) return
-    const r = el.getBoundingClientRect()
-    const over = r.bottom - (window.innerHeight - 8)
-    if (over > 0) el.style.top = `${Math.max(-(ref.current?.getBoundingClientRect().top ?? 0) + 8, (subTop ?? 0) - over)}px`
-  }, [subTop, picker])
-
-  // focus the first item for the keyboard
-  useEffect(() => {
-    if (!pos || picker) return
-    ref.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
-  }, [pos, picker])
-
-  if (!d) return null
-
-  const openSub = (el: HTMLElement) => {
-    const box = ref.current!.getBoundingClientRect()
-    const r = el.getBoundingClientRect()
-    const left = box.right + SUB_W + 8 > window.innerWidth
-    setSub({ top: r.top - box.top - 52, left })
+function MenuBody({ spec, target, phone, sub, setSub, flip }: { spec: Spec; target: ActionTarget; phone?: boolean; sub: boolean; setSub: (v: boolean) => void; flip?: boolean }) {
+  const pick = (it: Item) => {
+    if (it.picker) return setSub(!sub || !!phone)
+    actions.closeMenu()
+    it.run?.()
   }
-
-  const onKey = (e: ReactKeyboardEvent) => {
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])]
-    const i = items.indexOf(document.activeElement as HTMLElement)
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault()
-      const n = items.length
-      items[(i + (e.key === 'ArrowDown' ? 1 : n - 1) + n) % n]?.focus()
-    } else if (e.key === 'ArrowRight' && (document.activeElement as HTMLElement)?.dataset.picker) {
-      e.preventDefault()
-      openSub(document.activeElement as HTMLElement)
-      requestAnimationFrame(() => subRef.current?.querySelector('input')?.focus())
-    } else if (e.key === 'ArrowLeft' && sub) {
-      e.preventDefault()
-      setSub(null)
-      ref.current?.querySelector<HTMLElement>('[data-picker]')?.focus()
-    }
-  }
-
-  const style: CSSProperties = pos ? { left: pos.x, top: pos.y, transformOrigin: pos.origin } : { left: at.x, top: at.y, visibility: 'hidden' }
-
-  if (picker)
-    return (
-      <div className="am am-only-picker pg-anim" ref={ref} style={style} onKeyDown={onKey}>
-        <Picker d={d} target={target} subRef={subRef} autoFocus />
+  const head = (
+    <div className="sn-menu-head">
+      <Art {...spec.head.art} round={spec.head.round} />
+      <div>
+        <div className="t">{spec.head.title}</div>
+        <div className="s">{spec.head.sub}</div>
       </div>
-    )
-
-  return (
-    <div className="am pg-anim" ref={ref} style={style} role="menu" aria-label={d.title} onKeyDown={onKey}>
-      <div className="am-panel">
-        <div className="am-head">
-          <HeadCover d={d} size={32} />
-          <div className="am-head-text">
-            <div className="am-head-title">{d.title}</div>
-            <div className="am-head-sub">{d.sub}</div>
-          </div>
-        </div>
-        {d.rows.map((r, i) =>
-          r === 'div' ? (
-            <div key={i} className="am-div" />
-          ) : (
-            <button
-              key={i}
-              type="button"
-              role="menuitem"
-              className={`am-item ${r.danger ? 'is-danger' : ''} ${r.picker && sub ? 'is-open' : ''}`}
-              data-picker={r.picker ? '1' : undefined}
-              onMouseEnter={(e) => (r.picker ? openSub(e.currentTarget) : setSub(null))}
-              onFocus={(e) => !r.picker && sub && e.currentTarget.matches(':focus-visible') && setSub(null)}
-              onClick={(e) => {
-                if (r.picker) return openSub(e.currentTarget)
-                actions.closeMenu()
-                r.run?.()
-              }}
-            >
-              <span className="am-ic">
-                <Icon name={r.icon} />
-              </span>
-              {r.djHint ? (
-                <span className="am-label-col">
-                  <span className="am-label">{r.label}</span>
-                  <span className="am-dj">{r.djHint}</span>
-                </span>
-              ) : (
-                <span className="am-label">{r.label}</span>
-              )}
-              {r.hint && <span className="am-hint">{r.hint}</span>}
-              {r.picker && (
-                <span className="am-chev">
-                  <Icon name="chevR" />
-                </span>
-              )}
-            </button>
-          ),
-        )}
-      </div>
-      {sub && (
-        <div className={`am-sub pg-anim ${sub.left ? 'is-left' : ''}`} style={{ top: Math.max(0, sub.top) }}>
-          <Picker d={d} target={target} subRef={subRef} />
-        </div>
-      )}
     </div>
   )
-}
-
-function Picker({ d, target, subRef, autoFocus }: { d: Described; target: ActionTarget; subRef: React.RefObject<HTMLDivElement | null>; autoFocus?: boolean }) {
-  const { list } = usePlaylists()
-  const { data } = useLibrary()
-  const toast = useToast()
-  const [q, setQ] = useState('')
-  const own = target.kind === 'playlist' ? target.playlistId : null
-  const shown = list.filter((p) => p.id !== own && p.id !== LIKED_ID && !p.smart && (!q.trim() || p.name.toLowerCase().includes(q.trim().toLowerCase())))
-  const has = useMemo(() => (data && target.kind === 'track' ? playlistsWith(data, list, target.trackId) : new Set<string>()), [data, list, target])
-
+  if (phone && sub)
+    return (
+      <div className="sn-menu sn-ctx is-phone">
+        <button type="button" className="sn-menu-item sn-ctx-back" onClick={() => setSub(false)}>
+          <Icon name="arrow_back" />
+          <span className="tx">Add to playlist</span>
+        </button>
+        <div className="sn-menu-sep" />
+        <PlaylistPicker spec={spec} target={target} />
+      </div>
+    )
+  let row = 0
   return (
-    <div className="am-panel am-picker" ref={subRef} role="menu" aria-label="Add to playlist">
-      <label className="am-find">
-        <Icon name="search" />
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Find a playlist"
-          autoFocus={autoFocus}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && shown[0]) {
-              actions.closeMenu()
-              addToPlaylist(toast, shown[0].id, d.trackIds())
-            }
-          }}
-        />
-      </label>
-      <div className="am-pl-list">
-        {shown.map((p) => (
+    <div className={`sn-menu sn-ctx ${phone ? 'is-phone' : ''} ${flip ? 'is-flip' : ''}`} role="menu" aria-label={spec.head.title}>
+      {head}
+      {spec.quick.length > 0 && (
+        <div className="sn-menu-quick">
+          {spec.quick.map((q) => (
+            <button key={q.label} type="button" className={q.on ? 'is-on' : undefined} onClick={() => pick(q)} onMouseEnter={phone ? undefined : () => setSub(!!q.picker && sub)}>
+              <Icon name={q.icon} filled={q.on} />
+              {q.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="sn-menu-sep" />
+      {spec.items.map((it, i) => {
+        if (it === '-') return <div key={`s${i}`} className="sn-menu-sep" />
+        row++
+        return (
           <button
-            key={p.id}
+            key={it.label}
             type="button"
             role="menuitem"
-            className="am-pl"
-            onClick={() => {
-              actions.closeMenu()
-              addToPlaylist(toast, p.id, d.trackIds())
-            }}
+            data-row={row}
+            className={`sn-menu-item ${it.danger ? 'sn-menu-item--danger' : ''} ${it.picker && sub ? 'is-hover' : ''}`}
+            onMouseEnter={phone ? undefined : () => setSub(!!it.picker)}
+            onClick={() => pick(it)}
           >
-            <PlaylistCover playlist={p} size={26} className="am-pl-cover" />
-            <span className="am-pl-name">{p.name}</span>
-            {has.has(p.id) && (
-              <span className="am-pl-in">
-                <Icon name="check" />
-                IN
+            <Icon name={it.icon} />
+            <span className="tx">{it.label}</span>
+            {(it.end || it.picker) && (
+              <span className="end">
+                {it.end}
+                {it.picker && <Icon name="chevron_right" />}
               </span>
             )}
           </button>
-        ))}
-        {!shown.length && q.trim() && <div className="am-pl-none">No playlist called “{q.trim()}”.</div>}
-      </div>
-      <div className="am-div" />
-      <button type="button" role="menuitem" className="am-pl" onClick={() => actions.newPlaylist(d.trackIds(), d.hint, false, q.trim())}>
-        <span className="am-pl-new">
-          <Icon name="plus" />
-        </span>
-        <span className="am-pl-name">{q.trim() ? `New playlist “${q.trim()}”…` : 'New playlist…'}</span>
-      </button>
+        )
+      })}
+      {!phone && sub && (
+        <div className="sn-menu sn-ctx sn-ctx-sub" role="menu" onMouseEnter={() => setSub(true)}>
+          <PlaylistPicker spec={spec} target={target} />
+        </div>
+      )}
     </div>
   )
 }
 
-/* ── Phone sheet ────────────────────────────────────── */
-
-function ActionSheet({ target, picker }: { target: ActionTarget; picker: boolean }) {
-  const d = useDescribed(target)
-  const [page, setPage] = useState<'main' | 'pl'>(picker ? 'pl' : 'main')
-  const [open, setOpen] = useState(true)
-  // slide the sheet out first, then drop the menu state and run the action
-  const close = (then?: () => void) => {
-    setOpen(false)
-    window.setTimeout(() => {
-      actions.closeMenu()
-      then?.()
-    }, 260)
-  }
-  if (!d) return null
-  const head =
-    page === 'main' ? (
-      <div className="as-head">
-        <HeadCover d={d} size={48} />
-        <div className="as-head-text">
-          <div className="as-head-title">{d.title}</div>
-          <div className="as-head-sub">{d.sub}</div>
-        </div>
-        {d.badge && <QualityBadge kind={d.badge.kind}>{d.badge.label}</QualityBadge>}
-      </div>
-    ) : (
-      <div className="as-pl-head">
-        {!picker && <IconButton icon="chevL" label="Back" onClick={() => setPage('main')} />}
-        <div className="as-pl-title">Add to playlist</div>
-      </div>
-    )
-  return (
-    <KitSheet open={open} onClose={() => close()} label={d.title} header={head} bodyClassName={page === 'main' ? 'mn-sheet' : 'as-pl-body'}>
-      {page === 'main' ? (
-        d.rows.map((r, i) =>
-          r === 'div' ? (
-            <MenuSeparatorRow key={i} />
-          ) : (
-            <button
-              key={i}
-              type="button"
-              className={`mn-item ${r.danger ? 'is-danger' : ''}`}
-              onClick={() => {
-                if (r.picker) return setPage('pl')
-                close(r.run)
-              }}
-            >
-              <Icon name={r.icon} />
-              <span className="mn-item-l">
-                {r.label}
-                {r.djHint ? <span className="mn-item-d as-dj">{r.djHint}</span> : r.icon === 'radio' && r.hint ? <span className="mn-item-d">New · {r.hint.toLowerCase()}</span> : null}
-              </span>
-              {r.picker && <Icon name="chevR" />}
-            </button>
-          ),
-        )
-      ) : (
-        <SheetPicker d={d} target={target} onDone={close} />
-      )}
-    </KitSheet>
-  )
-}
-
-const MenuSeparatorRow = () => <div className="mn-sep" role="separator" />
-
-function SheetPicker({ d, target, onDone }: { d: Described; target: ActionTarget; onDone: (then?: () => void) => void }) {
+/** Add to playlist: New playlist, then your playlists (a check on the ones the song is already in). */
+function PlaylistPicker({ spec, target }: { spec: Spec; target: ActionTarget }) {
   const { list } = usePlaylists()
   const { data } = useLibrary()
   const toast = useToast()
-  const [name, setName] = useState('')
   const own = target.kind === 'playlist' ? target.playlistId : null
-  const has = useMemo(() => (data && target.kind === 'track' ? playlistsWith(data, list, target.trackId) : new Set<string>()), [data, list, target])
-  const create = () => {
-    if (!name.trim()) return
-    const ids = d.trackIds()
-    onDone(() => createPlaylist(toast, name, ids, false))
-  }
+  const shown = list.filter((p) => p.id !== own && p.id !== LIKED_ID && !p.smart)
+  const has = useMemo(() => (data && (target.kind === 'track' || target.kind === 'player') ? playlistsWith(data, list, target.trackId) : new Set<string>()), [data, list, target])
   return (
     <>
-      <form
-        className="as-new"
-        onSubmit={(e) => {
-          e.preventDefault()
-          create()
-        }}
-      >
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="New playlist name" enterKeyHint="done" />
-        <Button type="submit" variant="filled" disabled={!name.trim()}>
-          Create
-        </Button>
-      </form>
-      <div className="as-pl-list">
-        {list
-          .filter((p) => p.id !== own && p.id !== LIKED_ID && !p.smart)
-          .map((p) => {
-            const info = data ? playlistInfo(data, p) : null
-            return (
-              <button key={p.id} type="button" className="as-pl" onClick={() => onDone(() => addToPlaylist(toast, p.id, d.trackIds()))}>
-                <PlaylistCover playlist={p} size={40} className="as-pl-cover" />
-                <span className="as-pl-text">
-                  <span className="as-pl-name">{p.name}</span>
-                  <span className="as-pl-meta">{plural(info?.ids.length ?? 0, 'TRACK')}</span>
-                </span>
-                {has.has(p.id) && (
-                  <span className="as-pl-in">
-                    <Icon name="check" />
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        {!list.some((p) => !p.smart && p.id !== LIKED_ID) && <div className="as-pl-none">No playlists yet. Name one above.</div>}
-      </div>
+      <button type="button" className="sn-menu-item" onClick={() => actions.newPlaylist(spec.trackIds(), spec.head.title)}>
+        <Icon name="add" />
+        <span className="tx">New playlist</span>
+      </button>
+      {shown.map((p) => (
+        <button
+          key={p.id}
+          type="button"
+          className="sn-menu-item"
+          onClick={() => {
+            actions.closeMenu()
+            addToPlaylist(toast, p.id, spec.trackIds())
+          }}
+        >
+          {data && <Art {...coverOfPlaylist(data, p)} size={24} />}
+          <span className="tx">{p.name}</span>
+          {has.has(p.id) && (
+            <span className="end">
+              <Icon name="check" />
+            </span>
+          )}
+        </button>
+      ))}
     </>
   )
 }
 
+/* ── Desktop: a glass menu at the button or the pointer ── */
+
+const W = 280
+
+function MenuPop({ target, at, picker }: { target: ActionTarget; at: { x: number; y: number }; picker: boolean }) {
+  const spec = useSpec(target)
+  const ref = useRef<HTMLDivElement>(null)
+  const [sub, setSub] = useState(picker)
+  const [pos, setPos] = useState<{ left: number; top: number; flip: boolean } | null>(null)
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const h = el.offsetHeight
+    const vw = document.documentElement.clientWidth
+    const vh = document.documentElement.clientHeight
+    const left = Math.max(8, Math.min(at.x - (at.x > vw - W - 8 ? W : 0), vw - W - 8))
+    const top = at.y + h > vh - 8 ? Math.max(8, vh - 8 - h) : at.y
+    setPos({ left, top, flip: left + W + 248 > vw })
+  }, [at, spec])
+
+  useEffect(() => {
+    const away = (e: Event) => {
+      if (e.type === 'scroll' && ref.current?.contains(e.target as Node)) return
+      if (e.type === 'mousedown' && (e.target as Element).closest?.('.sn-ctx-pop')) return
+      actions.closeMenu()
+    }
+    const t = window.setTimeout(() => {
+      document.addEventListener('mousedown', away)
+      document.addEventListener('scroll', away, true)
+    }, 0)
+    return () => {
+      window.clearTimeout(t)
+      document.removeEventListener('mousedown', away)
+      document.removeEventListener('scroll', away, true)
+    }
+  }, [])
+
+  // place the side menu level with Add to playlist
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el || !sub) return
+    const row = el.querySelector<HTMLElement>('.sn-menu-item.is-hover')
+    const side = el.querySelector<HTMLElement>('.sn-ctx-sub')
+    if (side) {
+      const top = row ? row.offsetTop - 8 : 8
+      const over = el.getBoundingClientRect().top + top + side.offsetHeight - (window.innerHeight - 8)
+      side.style.top = `${Math.max(-el.getBoundingClientRect().top + 8, top - Math.max(0, over))}px`
+    }
+  }, [sub, pos])
+
+  if (!spec) return null
+  const style: CSSProperties = pos ? { position: 'fixed', zIndex: 1000, left: pos.left, top: pos.top } : { position: 'fixed', zIndex: 1000, left: at.x, top: at.y, visibility: 'hidden' }
+  return createPortal(
+    <div ref={ref} className="sn-ctx-pop" style={style} onContextMenu={(e) => e.preventDefault()}>
+      <MenuBody spec={spec} target={target} sub={sub} setSub={setSub} flip={pos?.flip} />
+    </div>,
+    document.body,
+  )
+}
+
+/* ── Phone: the same menu as a bottom sheet ── */
+
+function MenuSheet({ target, picker }: { target: ActionTarget; picker: boolean }) {
+  const spec = useSpec(target)
+  const [sub, setSub] = useState(picker)
+  if (!spec) return null
+  return createPortal(
+    <div className="sn-dlg-scrim sn-dlg-layer is-phone" onMouseDown={(e) => e.target === e.currentTarget && actions.closeMenu()}>
+      <div className="sn-ctx-sheet">
+        <span className="sn-dlg-grab" aria-hidden />
+        <MenuBody spec={spec} target={target} phone sub={sub} setSub={setSub} />
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+/* ── Song / album details (menus show details, never edit them) ── */
+
+function DetailsDialog({ target }: { target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }) {
+  const { data } = useLibrary()
+  const plays = useHistory().plays
+  const close = () => actions.closeDialog()
+  if (!data) return null
+  if (target.kind === 'track') {
+    const t = data.tracks[target.trackId]
+    if (!t) return null
+    const album = data.albums[t.albumId]
+    const n = plays.filter((p) => p.trackId === t.id).length
+    const items: [string, React.ReactNode][] = [
+      ['Artist', t.artist],
+      ['Album', album?.title ?? ''],
+      ['Length', t.duration ? fmtTotal(t.duration) : '—'],
+      ['Format', trackQuality(data, t.id)],
+      ['Size', t.flac?.size ? fmtBytes(t.flac.size) : '—'],
+      ['Added', fmtAdded(t.addedAt) || '—'],
+      ['Your plays', n.toLocaleString('en-GB')],
+    ]
+    return (
+      <Dialog open onClose={close} title={t.title} subtitle={`${t.artist} · ${album?.title ?? ''}`}>
+        <Facts layout="rows" items={items} />
+      </Dialog>
+    )
+  }
+  const a = data.albums[target.albumId]
+  if (!a) return null
+  const info = albumInfos(data).get(a.id)
+  return (
+    <Dialog
+      open
+      onClose={close}
+      title={a.title}
+      subtitle={[a.artist, a.year].filter(Boolean).join(' · ')}
+    >
+      <Facts
+        layout="rows"
+        items={[
+          ['Artist', a.artist],
+          ['Released', a.year ? String(a.year) : '—'],
+          ['Songs', String(info?.tracks.length ?? '—')],
+          ['Length', info ? fmtTotal(info.seconds) : '—'],
+          ['Quality', info?.bitDepth ? qualityLabel('flac', { bitDepth: info.bitDepth, sampleRate: info.sampleRate }) : '—'],
+          ['Size', info ? fmtBytes(info.bytes) : '—'],
+          ['Added', fmtAdded(a.addedAt) || '—'],
+        ]}
+      />
+    </Dialog>
+  )
+}

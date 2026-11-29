@@ -27,7 +27,7 @@ interface HeartLook {
 }
 
 /** The heart itself, controlled: pop + fountain when it turns on. LikeButton binds it to Liked songs. */
-export function HeartButton({ liked, onToggle, disabled, size = 'sm', className, ink, hover, label }: HeartLook & { liked: boolean; onToggle: (next: boolean) => void; disabled?: boolean; label?: string }) {
+export function HeartButton({ liked, onToggle, disabled, size = 'sm', className, ink, label }: HeartLook & { liked: boolean; onToggle: (next: boolean) => void; disabled?: boolean; label?: string }) {
   const motion = useMotion()
   // bumps on every press so the icon (and the rings) re-mount and replay
   const [press, setPress] = useState<{ n: number; on: boolean }>({ n: 0, on: false })
@@ -42,19 +42,16 @@ export function HeartButton({ liked, onToggle, disabled, size = 'sm', className,
   }
 
   const name = label ?? (liked ? 'Remove from Liked songs' : 'Add to Liked songs')
-  const cls = ['like', `like-${size}`, liked && 'is-on', ink && 'is-ink', hover && 'is-hover', className].filter(Boolean).join(' ')
+  const cls = ['sn-icon-btn', size === 'xs' || size === 'sm' ? 'sn-icon-btn--sm' : '', liked ? 'sn-icon-btn--on is-liked' : ink ? '' : 'sn-icon-btn--muted', className].filter(Boolean).join(' ')
   const anim = press.n && press.on === liked ? (liked ? 'is-pop' : 'is-unpop') : ''
   return (
     // pointerdown stays here: rows start a touch drag / long-press on it
     <button type="button" className={cls} aria-pressed={liked} aria-label={name} title={name} disabled={disabled} onClick={click} onPointerDown={(e) => e.stopPropagation()}>
-      <span key={press.n} className={`like-ic ${anim}`}>
+      <span key={press.n} className={`sn-like-ic ${anim}`}>
         <Icon name="heart" filled={liked} />
       </span>
       {anim === 'is-pop' && (
-        <span className="like-pings" key={`p${press.n}`} aria-hidden>
-          <span className="like-ring" />
-          <span className="like-ring like-ring2" />
-        </span>
+        <span className="sn-like-ping" key={`p${press.n}`} aria-hidden />
       )}
     </button>
   )

@@ -15,7 +15,7 @@ export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
     <button
       type="button"
       role="switch"
-      className="toggle"
+      className={`sn-switch ${checked ? '' : 'is-off'}`}
       aria-checked={checked}
       aria-label={label}
       disabled={disabled}
@@ -65,7 +65,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
   }
   return (
     <div
-      className={`seg ${full ? 'is-full' : ''} ${checks ? '' : 'no-checks'} ${className ?? ''}`}
+      className={`sn-segment ${full ? 'is-full' : ''} ${checks ? '' : 'no-checks'} ${className ?? ''}`}
       style={size ? ({ '--seg-h': `${size}px` } as CSSProperties) : undefined}
       role="radiogroup"
       aria-label={label}
@@ -80,7 +80,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
             role="radio"
             aria-checked={on}
             tabIndex={on ? 0 : -1}
-            className="seg-opt"
+            className="sn-seg-opt"
             disabled={o.disabled}
             title={o.title}
             aria-label={o.title}
@@ -93,7 +93,7 @@ export function Segmented<T extends string>({ value, options, onChange, label, s
             }}
           >
             {o.label}
-            {o.meta != null && <span className="seg-meta">{o.meta}</span>}
+            {o.meta != null && <span className="sn-seg-meta">{o.meta}</span>}
           </button>
         )
       })}
@@ -126,12 +126,12 @@ interface ChipProps {
 }
 
 /** M3 filter chip: outlined surface, coral tonal with a check when picked. */
-export function Chip({ selected, onClick, children, size = 'md', count, check = true, role = 'toggle', disabled, title, className, trailingIcon, popup, expanded }: ChipProps) {
+export function Chip({ selected, onClick, children, size = 'md', count, check = false, role = 'toggle', disabled, title, className, trailingIcon, popup, expanded }: ChipProps) {
   const a11y = role === 'tab' ? { role: 'tab', 'aria-selected': selected } : role === 'radio' ? { role: 'radio', 'aria-checked': selected } : { 'aria-pressed': selected }
   return (
     <button
       type="button"
-      className={['chip', size === 'sm' && 'chip-sm', selected && 'is-on', className].filter(Boolean).join(' ')}
+      className={['sn-chip', size === 'sm' && 'sn-chip--sm', selected && 'is-selected', selected && check && 'has-check', className].filter(Boolean).join(' ')}
       {...a11y}
       aria-haspopup={popup}
       aria-expanded={popup ? !!expanded : undefined}
@@ -139,10 +139,10 @@ export function Chip({ selected, onClick, children, size = 'md', count, check = 
       title={title}
       onClick={onClick}
     >
-      {selected && check && <Icon name="done" className="chip-ck" />}
+      {selected && check && <Icon name="check" />}
       {children}
-      {count != null && <span className="chip-n">{count}</span>}
-      {trailingIcon && <Icon name={trailingIcon} className="chip-trail" />}
+      {count != null && <span className="sn-chip-n">{count}</span>}
+      {trailingIcon && <Icon name={trailingIcon} className="sn-chip-trail" />}
     </button>
   )
 }
@@ -166,6 +166,10 @@ interface SliderProps {
   valueText?: (v: number) => string
   step?: number
   className?: string
+  /** 0..1 buffered */
+  buffer?: number
+  /** rounded rail (full players) */
+  round?: boolean
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
@@ -181,6 +185,8 @@ export function Slider({
   valueText,
   step = 0.02,
   className,
+  buffer,
+  round,
 }: SliderProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [drag, setDrag] = useState<number | null>(null)
@@ -225,8 +231,8 @@ export function Slider({
   return (
     <div
       ref={ref}
-      className={`slider slider-${variant} ${className ?? ''}`}
-      style={{ height }}
+      className={['sn-slider', round && 'sn-slider--round', variant === 'volume' && 'sn-slider--white', drag !== null && 'is-hover', className].filter(Boolean).join(' ')}
+      style={{ height, '--value': pct, '--buffer': buffer != null ? `${buffer * 100}%` : '0%' } as CSSProperties}
       role="slider"
       tabIndex={0}
       aria-label={label}
@@ -240,9 +246,8 @@ export function Slider({
       onPointerCancel={() => setDrag(null)}
       onKeyDown={onKey}
     >
-      <div className="slider-track" />
-      <div className="slider-fill" style={{ width: pct }} />
-      {knob > 0 && <div className="slider-knob" style={{ left: pct, width: knob, height: knob }} />}
+      <div className="sn-slider-rail" />
+      {knob > 0 && <div className="sn-slider-thumb" />}
     </div>
   )
 }
@@ -252,7 +257,7 @@ export function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) sec = 0
   const m = Math.floor(sec / 60)
   const s = Math.floor(sec % 60)
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  return `${m}:${String(s).padStart(2, '0')}`
 }
 
 interface SeekBarProps {
@@ -267,9 +272,9 @@ export function SeekBar({ position, duration, onSeek, compact }: SeekBarProps) {
   const [preview, setPreview] = useState<number | null>(null)
   const frac = duration > 0 ? position / duration : 0
   return (
-    <div className={`seekrow ${compact ? 'seekrow-sm' : ''}`}>
-      <span className="time">{formatTime(preview ?? position)}</span>
+    <div className={`sn-seek ${compact ? 'is-compact' : ''}`}>
       <Slider
+        round={!compact}
         label="Seek"
         value={preview !== null && duration > 0 ? preview / duration : frac}
         knob={compact ? 5 : 7}
@@ -282,7 +287,10 @@ export function SeekBar({ position, duration, onSeek, compact }: SeekBarProps) {
         valueText={(v) => `${formatTime(v * duration)} of ${formatTime(duration)}`}
         step={duration > 0 ? 5 / duration : 0.02}
       />
-      <span className="time">{formatTime(duration)}</span>
+      <div className="sn-times">
+        <span>{formatTime(preview ?? position)}</span>
+        <span>{formatTime(duration)}</span>
+      </div>
     </div>
   )
 }

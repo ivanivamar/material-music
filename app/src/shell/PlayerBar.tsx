@@ -1,28 +1,95 @@
 /**
- * Desktop player bar, 84px (handoff 04 Desktop), the footer of the content panel:
- * grid  [now playing ♥ | 560px transport + seek | quality · devices · lyrics · queue · DJ · volume · open]
+ * Desktop player bar (DS MiniPlayer), pinned to the bottom of the content card. Left: the track (cover,
+ * title with the quality badge, artist • album) and like. Centre: shuffle, previous, play, next, repeat
+ * (play exactly centred). Right: the time (or the device it plays on), the device picker, Up next, lyrics,
+ * Ask Sonnar (a dot while the DJ is on), more and the chevron. The seek bar runs along its top edge.
  */
-import { IconButton, PlayButton, QualityBadge, qualityKind, qualityLabel } from '../components/ui'
-import { useCover } from '../lib/covers'
+import { useEffect, useRef, useState } from 'react'
+import { Art, IconButton, QualityBadge, Slider, formatTime, qualityKind, qualityLabel } from '../components/ui'
+import { Icon } from '../design/icons'
 import { useLibrary, type Track } from '../state/library'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
-import { playerStore, usePlayer } from '../state/player'
+import { playerStore, usePlayer, usePlayerPosition, isIntroId } from '../state/player'
 import { LikeButton } from '../components/LikeButton'
-import { DevicesButton } from '../sync/DevicesButton'
 import { trackOf, albumOf } from '../state/previews'
-import { TideSeek, Volume, useFixedOrder, usePlayPause } from '../nowplaying/parts'
-import { Icon } from '../design/icons'
-import { Marquee } from '../components/Marquee'
-import { isNative } from '../native/bridge'
-import { albumHref } from './routes'
-import { isIntroId } from '../state/player'
-import { djIntroInfo } from '../state/dj'
+import { useFixedOrder, usePlayPause } from '../nowplaying/parts'
 import { useDjView } from '../state/djUi'
+import { djIntroInfo } from '../state/dj'
 import { useIntroAudio } from '../dj/voice'
-import { DjButton } from '../dj/DjButton'
-import { IntroSub, LiveMark } from '../dj/DjIntro'
 import { useSettings } from '../state/settings'
-import { ArtistLink } from '../components/ArtistPicker'
+import { actions } from '../actions/actions'
+import { DevicePicker } from '../sync/DevicePicker'
+import { useSync } from '../sync/playerSync'
+
+/** The seek line along the bar's top edge; the only part that follows the position. */
+export function BarSeek({ duration, idle }: { duration: number; idle: boolean }) {
+  const pos = usePlayerPosition()
+  const [drag, setDrag] = useState<number | null>(null)
+  if (idle) return <div className="sn-player-seek" />
+  return (
+    <div className="sn-player-seek">
+      <Slider
+        label="Seek"
+        value={drag ?? (duration > 0 ? pos / duration : 0)}
+        onChange={setDrag}
+        onCommit={(v) => {
+          setDrag(null)
+          playerStore.seek(v * duration)
+        }}
+        valueText={(v) => `${formatTime(v * duration)} of ${formatTime(duration)}`}
+        step={duration > 0 ? 5 / duration : 0.02}
+      />
+    </div>
+  )
+}
+
+function BarTime({ duration }: { duration: number }) {
+  const pos = usePlayerPosition()
+  return (
+    <span className="sn-player-time">
+      {formatTime(pos)} / {formatTime(duration)}
+    </span>
+  )
+}
+
+/** The speaker button and its popover (closes on Escape or a click outside). */
+export function DevicesAnchor() {
+  const ui = useNowPlayingUi()
+  const p = usePlayer()
+  const sync = useSync()
+  const ref = useRef<HTMLSpanElement>(null)
+  useEffect(() => {
+    if (!ui.devices || ui.open) return
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) nowPlayingStore.setDevices(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [ui.devices, ui.open])
+  if (sync.status === 'off') return null
+  const remote = p.remote?.name
+  return (
+    <span className="sn-dev-anchor" ref={ref}>
+      <IconButton
+        icon={remote ? 'speaker' : 'speaker_group'}
+        label={remote ? `Playing on ${remote}` : 'Play on another device'}
+        className="sn-player-dev"
+        pressed={ui.devices || !!remote}
+        bare={!ui.devices && !remote}
+        onClick={() => nowPlayingStore.setDevices(!ui.devices)}
+      />
+      {ui.devices && !ui.open && (
+        <div className="sn-dev-pop">
+          <DevicePicker />
+        </div>
+      )}
+    </span>
+  )
+}
 
 export function PlayerBar() {
   const p = usePlayer()
@@ -31,163 +98,112 @@ export function PlayerBar() {
   const id = p.index >= 0 ? p.queue[p.index] : null
   const track: Track | null = (id && trackOf(data, id)) || null
   const album = track ? albumOf(data, track.albumId) : undefined
-  const cover = useCover(album?.cover)
   const dj = useDjView()
   const intro = dj.on && isIntroId(id) && !!dj.session
   const introAudio = useIntroAudio(intro && id ? djIntroInfo(id)?.sessionId : null)
   const duration = intro ? (introAudio?.duration ?? 0) : (track?.duration ?? 0)
   const empty = !track && !intro
-  const radio = p.context?.kind === 'radio'
-  const djChip = p.remote ? (
-    <span className="pb-remote-chip t-mono" title={`Playing on ${p.remote.name}. The controls here drive it.`}>
-      ON {p.remote.name.toUpperCase()}
-    </span>
-  ) : dj.on ? (
-    <span className="dj-chip">{intro ? 'DJ · INTRO' : 'DJ'}</span>
-  ) : radio ? (
-    <span className="radio-chip">RADIO</span>
-  ) : null
-  // shuffle / repeat: not used by the DJ or a radio
-  const offLabel = useFixedOrder()
-  const fixed = !!offLabel
+  const fixed = useFixedOrder()
   const onPlay = usePlayPause()
   const streamQuality = useSettings().streamQuality
-  // streaming the Opus copy (Settings → Playback); a local / stored file is whatever the engine found
-  const opusStream = p.source === 'drive' && streamQuality === 'opus' && !!track?.mobile?.id
-  const sourceLabel = p.source === 'local' ? (isNative ? 'Stored on this phone' : 'Playing from your local folder') : p.source === 'drive' ? 'Streaming from Google Drive' : undefined
+  const opus = p.source === 'drive' && streamQuality === 'opus' && !!track?.mobile?.id
+  const open = ui.open
+  const showing = (k: 'queue' | 'lyrics') => (open ? ui.tab === k : ui.panel === k)
+  const title = intro ? (dj.session?.title ?? 'DJ') : track?.title
 
   return (
-    <footer
-      className={`pb ${empty ? 'is-empty' : ''}`}
-      aria-label="Player"
-      onClick={(e) => {
-        // a click on the bar itself (not on a control, link or slider) opens the full-screen player
-        if (empty || (e.target as HTMLElement).closest('button, a, input, [role="slider"]')) return
-        nowPlayingStore.open('np')
-      }}
-    >
-      <div className="pb-now">
+    <footer className={`sn-player ${empty ? 'is-empty' : ''} ${open ? 'is-open' : ''}`} aria-label="Player">
+      <BarSeek duration={duration} idle={empty} />
+      <div className="sn-player-left">
         {empty ? (
-          <>
-            <span className="pb-cover pb-cover-empty" aria-hidden />
-            <div className="pb-text">
-              <div className="pb-title pb-title-empty">Nothing playing</div>
-              <div className="pb-sub t-mono">PICK AN ALBUM TO START</div>
+          <div className="sn-player-track">
+            <div className="sn-art">
+              <Icon name="music_note" />
             </div>
-          </>
-        ) : intro && id && dj.session ? (
-          <>
-            <button type="button" className="pb-expand" onClick={() => nowPlayingStore.open('np')} aria-label="Open Now Playing" title="Now Playing">
-              <LiveMark item={id} size={52} />
-              <span className="pb-expand-ic" aria-hidden>
-                <Icon name="chevU" />
-              </span>
-            </button>
-            <div className="pb-text">
-              <div className="pb-title pb-dj-title" title={dj.session.title}>
-                <Marquee text={dj.session.title} />
-                {djChip}
-              </div>
-              <div className="pb-sub">
-                <IntroSub item={id} />
-              </div>
+            <div className="sn-player-text">
+              <span className="sn-player-title">Nothing playing</span>
+              <span className="sn-player-sub">Pick something from your library</span>
             </div>
-          </>
+          </div>
         ) : (
-          track && <>
-            <button type="button" className="pb-expand" onClick={() => nowPlayingStore.open('np')} aria-label="Open Now Playing" title="Now Playing">
-              {cover && <img className="pb-cover-glow" src={cover} alt="" aria-hidden />}
-              {cover ? <img className="pb-cover" src={cover} alt="" /> : <span className="pb-cover pb-cover-empty" aria-hidden />}
-              <span className="pb-expand-ic" aria-hidden>
-                <Icon name="chevU" />
+          <div className="sn-player-track">
+            <button type="button" className="sn-player-open" onClick={() => nowPlayingStore.toggleOpen()} aria-label={open ? 'Close full player' : 'Open full player'}>
+              <Art fileId={album?.cover} mix={intro ? { hue: 290, icon: 'auto_awesome' } : null} />
+              <span className="sn-player-text">
+                <span className="sn-player-title">
+                  <span className="sn-player-title-t">{title}</span>
+                  {track && !intro &&
+                    (opus ? (
+                      <QualityBadge kind="opus">{qualityLabel('opus')}</QualityBadge>
+                    ) : (
+                      <QualityBadge kind={qualityKind('flac', track.flac?.bitDepth, track.flac?.sampleRate)}>{qualityLabel('flac', { bitDepth: track.flac?.bitDepth, sampleRate: track.flac?.sampleRate })}</QualityBadge>
+                    ))}
+                </span>
+                <span className="sn-player-sub">{intro ? 'Your DJ' : [track?.artist, album?.title].filter(Boolean).join(' • ')}</span>
               </span>
             </button>
-            <div className="pb-text">
-              <div className="pb-dj-title">
-                <a className="pb-title pb-link" href={albumHref(track.albumId)} title={album ? `${track.title} — ${album.title}` : track.title}>
-                  <Marquee text={track.title} />
-                </a>
-                {djChip}
-              </div>
-              {/* design: "Artist · Album" */}
-              <div className="pb-subrow">
-                <ArtistLink track={track} className="pb-sub pb-link" placement="top-start">
-                  <Marquee text={track.artist} />
-                </ArtistLink>
-                {album && (
-                  <a className="pb-sub pb-link pb-sub-al" href={albumHref(track.albumId)}>
-                    · {album.title}
-                  </a>
-                )}
-              </div>
-            </div>
-            <LikeButton trackId={track.id} size="sm" className="pb-like" />
-          </>
+          </div>
         )}
+        {track && !intro && <LikeButton trackId={track.id} size="md" />}
       </div>
 
-      <div className="pb-center">
-        <div className="pb-transport">
+      <div className="sn-player-transport">
+        <div className="sn-player-side sn-player-side--start">
           <IconButton
             icon="shuffle"
-            label={offLabel ?? (p.shuffle ? 'Shuffle on' : 'Shuffle')}
-            bare
-            size="sm"
+            label={fixed ?? (p.shuffle ? 'Shuffle on' : 'Shuffle off')}
             pressed={!fixed && p.shuffle}
-            className={`pb-mode ${!fixed && p.shuffle ? 'is-on' : ''} ${fixed ? 'is-dj-off' : ''}`}
-            onClick={() => !fixed && playerStore.toggleShuffle()}
+            bare={!p.shuffle}
+            disabled={!!fixed || empty}
+            onClick={() => playerStore.toggleShuffle()}
           />
-          <IconButton icon="prev" label="Previous" bare filled size="sm" className="pb-skip pb-prev" disabled={empty} onClick={() => playerStore.prev()} />
-          <PlayButton size={48} state={p.buffering ? 'buffering' : p.playing ? 'playing' : 'paused'} onClick={empty ? undefined : onPlay} />
-          <IconButton icon="next" label="Next" bare filled size="sm" className="pb-skip pb-next" disabled={empty} onClick={() => playerStore.next()} />
-          <span className="pb-repeat-wrap">
-            <IconButton
-              icon="repeat"
-              label={offLabel ?? (p.repeat === 'off' ? 'Repeat' : p.repeat === 'all' ? 'Repeat all' : 'Repeat one')}
-              bare
-              size="sm"
-              pressed={!fixed && p.repeat !== 'off'}
-              className={`pb-mode ${!fixed && p.repeat !== 'off' ? 'is-on' : ''} ${fixed ? 'is-dj-off' : ''}`}
-              onClick={() => !fixed && playerStore.cycleRepeat()}
-            />
-            {!fixed && p.repeat === 'one' && <span className="pb-repeat-one" aria-hidden>1</span>}
-          </span>
+          <IconButton icon="skip_previous" label="Previous" filled disabled={empty} onClick={() => playerStore.prev()} />
         </div>
-        <TideSeek idle={empty} duration={duration} playing={p.playing} />
+        <IconButton icon={p.playing || p.buffering ? 'pause' : 'play_arrow'} label={p.playing ? 'Pause' : 'Play'} variant="transport" disabled={empty} onClick={onPlay} />
+        <div className="sn-player-side">
+          <IconButton icon="skip_next" label="Next" filled disabled={empty} onClick={() => playerStore.next()} />
+          <IconButton
+            icon={p.repeat === 'one' ? 'repeat_one' : 'repeat'}
+            label={fixed ?? `Repeat ${p.repeat}`}
+            pressed={!fixed && p.repeat !== 'off'}
+            bare={p.repeat === 'off'}
+            disabled={!!fixed || empty}
+            onClick={() => playerStore.cycleRepeat()}
+          />
+        </div>
       </div>
 
-      <div className="pb-right">
-        {track && !intro && (
-          <span className="pb-quality" title={sourceLabel}>
-            {p.source && <span className="pb-source t-mono">{p.source === 'local' ? (isNative ? 'OFFLINE' : 'LOCAL') : 'DRIVE'}</span>}
-            {opusStream ? (
-              <QualityBadge kind="opus">{qualityLabel('opus', { bitrate: Number.parseInt(track.mobile?.bitrate ?? '', 10) * 1000 || undefined })}</QualityBadge>
-            ) : (
-              <QualityBadge kind={qualityKind('flac', track.flac?.bitDepth, track.flac?.sampleRate)}>
-                {qualityLabel('flac', { bitDepth: track.flac?.bitDepth, sampleRate: track.flac?.sampleRate })}
-              </QualityBadge>
-            )}
-          </span>
-        )}
-        <DevicesButton className="pb-devices" />
-        <IconButton icon="lyrics" label="Lyrics" bare size="sm" disabled={empty} className={`pb-panel ${ui.open && ui.view === 'lyrics' ? 'is-on' : ''}`} onClick={() => nowPlayingStore.toggleLyrics()} />
-        {dj.on ? (
-          <span className="dj-off-wrap">
-            <IconButton icon="queue" label="Queue: not available while the DJ plays" bare size="sm" className="pb-panel is-dj-off" onClick={() => {}} />
-            <span className="dj-off-tip" role="tooltip">
-              Not available while the DJ plays
-            </span>
+      <div className="sn-player-right">
+        {p.remote ? (
+          <span className="sn-player-on">
+            <Icon name="speaker" />
+            {p.remote.name}
           </span>
         ) : (
-          <IconButton icon="queue" label="Queue" bare size="sm" disabled={empty} pressed={ui.queue} className={`pb-panel ${ui.queue ? 'is-on' : ''}`} onClick={() => nowPlayingStore.toggleQueue()} />
+          <BarTime duration={duration} />
         )}
-        <DjButton variant="bar" />
-        <span className="pb-volume">
-          <Volume size="sm" sliderClass="pb-vol-slider" />
-        </span>
-        <IconButton icon="chevU" label="Open Now Playing" bare size="sm" disabled={empty} className="pb-open" onClick={() => nowPlayingStore.open('np')} />
+        {!empty && <DevicesAnchor />}
+        <IconButton
+          icon="queue_music"
+          label={dj.on ? 'Up next · picked by the DJ' : 'Queue'}
+          className="sn-player-panel-btn"
+          pressed={showing('queue')}
+          bare={!showing('queue')}
+          onClick={() => nowPlayingStore.togglePanel('queue')}
+        />
+        <IconButton icon="lyrics" label="Lyrics" className="sn-player-panel-btn" pressed={showing('lyrics')} bare={!showing('lyrics')} onClick={() => nowPlayingStore.togglePanel('lyrics')} />
+        <IconButton
+          icon="auto_awesome"
+          label={`Ask Sonnar${dj.on ? ' · DJ on' : ''}`}
+          className={`sn-player-panel-btn sn-player-ask ${dj.on ? 'has-dj' : ''}`}
+          pressed={ui.panel === 'ask'}
+          bare={ui.panel !== 'ask'}
+          onClick={() => nowPlayingStore.togglePanel('ask')}
+        />
+        {track && !intro && <IconButton icon="more_vert" label="More options" bare more onClick={(e) => actions.menu({ kind: 'player', trackId: track.id }, e.currentTarget)} />}
+        <IconButton icon="keyboard_arrow_up" label={open ? 'Close full player' : 'Open full player'} className="sn-player-chev" disabled={empty} onClick={() => nowPlayingStore.toggleOpen()} />
       </div>
-      <span className="sr-only" aria-live="polite">
+      <span className="sn-sr" aria-live="polite">
         {intro ? `DJ intro: ${dj.session?.title ?? ''}` : track ? `${p.playing ? 'Playing' : 'Paused'}${p.remote ? ` on ${p.remote.name}` : ''}: ${track.title} by ${track.artist}` : ''}
       </span>
     </footer>

@@ -46,20 +46,20 @@ export function useProgress(): number {
 }
 
 const KICKER: Record<PlayContext['kind'], string> = {
-  album: 'PLAYING FROM ALBUM',
-  artist: 'PLAYING FROM ARTIST',
-  playlist: 'PLAYING FROM PLAYLIST',
-  library: 'PLAYING FROM LIBRARY',
-  search: 'PLAYING FROM SEARCH',
-  queue: 'PLAYING FROM QUEUE',
-  dj: 'PLAYING FROM DJ',
-  mix: 'PLAYING FROM MIX',
-  radio: 'PLAYING FROM RADIO',
+  album: 'Playing from album',
+  artist: 'Playing from artist',
+  playlist: 'Playing from playlist',
+  library: 'Playing from library',
+  search: 'Playing from search',
+  queue: 'Playing from queue',
+  dj: 'Playing from the DJ',
+  mix: 'Playing from mix',
+  radio: 'Playing from radio',
 }
 
 /** "PLAYING FROM ALBUM" + "Zanmu", with a link back when the context has a page. */
 export function contextLine(ctx: PlayContext | null): { kicker: string; label: string; href?: string } {
-  if (!ctx) return { kicker: 'PLAYING FROM QUEUE', label: 'Queue' }
+  if (!ctx) return { kicker: 'Playing from queue', label: 'Queue' }
   const label = ctx.label.replace(/^(Library|Search) · /, '')
   const radio = ctx.kind === 'radio' && ctx.id ? parseRadioId(ctx.id) : null
   const href = !ctx.id
@@ -77,6 +77,6 @@ export function contextLine(ctx: PlayContext | null): { kicker: string; label: s
               : radio?.type === 'album'
                 ? albumHref(radio.id)
                 : undefined
-  const kicker = ctx.kind === 'mix' && !!ctx.id?.startsWith('daily-') ? 'PLAYING FROM DAILY MIX' : KICKER[ctx.kind]
+  const kicker = ctx.kind === 'mix' && !!ctx.id?.startsWith('daily-') ? 'Playing from Daily Mix' : KICKER[ctx.kind]
   return { kicker, label, href }
 }

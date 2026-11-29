@@ -1,68 +1,10 @@
-/* The heart button (components/LikeButton.tsx) and its ping. */
-
-.like {
-  position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center;
-  width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: transparent;
-  color: var(--ink-secondary); cursor: pointer; -webkit-tap-highlight-color: transparent;
-  transition: color .2s var(--ease), background-color .2s var(--ease), opacity .15s var(--ease);
-}
-.like:hover:not(:disabled) { background: rgba(255, 255, 255, .08); color: var(--ink-primary); }
-.like:focus-visible { outline: 2px solid var(--like); outline-offset: 2px; }
-.like:disabled { opacity: .35; cursor: default; }
-.like.is-ink { color: inherit; }
-.like.is-on, .like.is-on.is-ink { color: var(--like); }
-.like.is-on:hover:not(:disabled) { color: var(--like-hi); background: oklch(0.84 0.09 290 / 0.12); }
-
-.like-ic { position: relative; display: inline-flex; align-items: center; justify-content: center; }
-.like .ms { font-size: 20px; transition: font-variation-settings .25s var(--ease); }
-/* small hearts sit among icon buttons (rows, the queue): same shape, hover and glyph size as
-   IconButton sm (ui.css .ibtn-sm); the md / lg hearts stay round */
-.like-xs, .like-sm { border-radius: 10px; }
-.like-xs:hover:not(:disabled), .like-sm:hover:not(:disabled) { background: rgba(255, 255, 255, .06); }
-.like-sm .ms { font-size: 18px; }
-.like-xs { width: 28px; height: 28px; }
-.like-xs .ms { font-size: 18px; }
-.like-md { width: 40px; height: 40px; }
-.like-md .ms { font-size: 22px; }
-.like-lg { width: 48px; height: 48px; }
-.like-lg .ms { font-size: 26px; }
-
-/* rows: an un-liked heart waits for the row hover (desktop); liked ones always show */
-@media (hover: hover) and (pointer: fine) {
-  .like.is-hover:not(.is-on):not(:focus-visible) { opacity: 0; }
-  .like-host:hover .like.is-hover, .like-host:focus-within .like.is-hover { opacity: 1; }
-}
-
-/* liking: the heart settles in (a small dip and a light overshoot) and two thin rings ping out of it,
-   the same rings and timing as the play button (ui.css .playbtn-ring), in the heart's lilac.
-   Unliking: a quick dip. Rings grow by `inset`, not scale (scaled 1px rings rasterise into flat,
-   flickering segments; see the play button). */
-.like-ic.is-pop { animation: like-settle .5s var(--ease) both; }
-.like-ic.is-unpop { animation: like-dip .3s var(--ease) both; }
-.like-pings { position: absolute; inset: 0; pointer-events: none; }
-.like-ring {
-  position: absolute; inset: 0; border-radius: 50%;
-  border: 1px solid var(--like); opacity: 0;
-  animation: like-ping .8s var(--ease-sonar) forwards;
-}
-.like-ring2 { border-color: oklch(0.84 0.09 290 / 0.6); animation-delay: .18s; }
-@keyframes like-settle {
-  0% { transform: scale(.8); }
-  55% { transform: scale(1.08); }
-  100% { transform: scale(1); }
-}
-@keyframes like-dip {
-  0% { transform: scale(1); }
-  40% { transform: scale(.82); }
-  100% { transform: scale(1); }
-}
-@keyframes like-ping { 0% { inset: 0; opacity: .55; } 100% { inset: var(--ping-to, -80%); opacity: 0; } }
-/* song rows: a shorter reach, so the rings stay inside the row (rows clip) and don't touch the neighbours */
-.like-xs, .like-sm, .like:not(.like-md):not(.like-lg) { --ping-to: -35%; }
-
-html[data-motion='reduced'] :is(.like-ic.is-pop, .like-ic.is-unpop, .like-ring) { animation: none; }
-html[data-motion='reduced'] .like-pings { display: none; }
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion='full']) :is(.like-ic.is-pop, .like-ic.is-unpop, .like-ring) { animation: none; }
-  html:not([data-motion='full']) .like-pings { display: none; }
-}
+/* The heart (components/LikeButton.tsx): an .sn-icon-btn; liked = lavender, filled. A small pop when it turns on. */
+.sn-icon-btn.is-liked { color: var(--accent); }
+.sn-like-ic { display: inline-flex; }
+.sn-like-ic.is-pop { animation: sn-like-pop var(--dur-slow) var(--ease-out); }
+.sn-like-ic.is-unpop { animation: sn-like-dip var(--dur-med) var(--ease-std); }
+.sn-like-ping { position: absolute; inset: 4px; border-radius: var(--radius-full); box-shadow: 0 0 0 2px var(--accent); opacity: 0; animation: sn-like-ring 500ms var(--ease-out); pointer-events: none; }
+@keyframes sn-like-pop { 40% { transform: scale(1.25); } }
+@keyframes sn-like-dip { 50% { transform: scale(.85); } }
+@keyframes sn-like-ring { from { opacity: .7; transform: scale(.6); } to { opacity: 0; transform: scale(1.4); } }
+@media (prefers-reduced-motion: reduce) { html:not([data-motion='full']) .sn-like-ic, html:not([data-motion='full']) .sn-like-ping { animation: none; } }

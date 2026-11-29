@@ -15,7 +15,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type TouchEvent, type WheelEvent } from 'react'
 import { EASE, gsap } from '../lib/gsap'
 import { useMotion } from '../state/motion'
-import { EmptyState } from '../components/ui'
+import { Empty } from '../components/ui'
 import { lineAt, parseLyrics, type LyricLine } from '../lib/lrc'
 import { lyricsScript, useRomaji, type RomajiState } from '../lib/romaji'
 import { settingsStore, useSettings } from '../state/settings'
@@ -63,12 +63,12 @@ function RomajiChip({ lines, romaji }: { lines: LyricLine[]; romaji: RomajiState
   const { romaji: on } = useSettings()
   const script = lyricsScript(lines.map((l) => l.text))
   if (!script) return null
-  const name = script === 'ko' ? 'ROMANIZED' : 'ROMAJI'
-  const label = on ? (romaji.status === 'loading' ? `${name}…` : romaji.status === 'unavailable' ? `${name} · OFFLINE` : name) : name
+  const name = script === 'ko' ? 'Romanized' : 'Romaji'
+  const label = on ? (romaji.status === 'loading' ? `${name}…` : romaji.status === 'unavailable' ? `${name} · offline` : name) : name
   return (
     <button
       type="button"
-      className={`ly-romaji t-mono ${on ? 'is-on' : ''}`}
+      className={`sn-chip sn-chip--sm ${on ? 'is-selected' : ''}`}
       aria-pressed={on}
       onClick={() => settingsStore.set('romaji', !on)}
       title={romaji.status === 'unavailable' ? 'Needs the internet the first time for this song' : undefined}
@@ -261,9 +261,9 @@ function SyncedLyrics({ lines, position, playing, trackId, romaji }: { lines: Ly
       </div>
       <div className="ly-meta">
         <RomajiChip lines={lines} romaji={romaji} />
-        <span className="t-mono">SYNCED · LRC</span>
+        <span className="sn-lyrics-src">Synced lyrics</span>
       </div>
-      <span className="sr-only" aria-live="polite">
+      <span className="sn-sr" aria-live="polite">
         {cur >= 0 ? lines[cur].text : ''}
       </span>
     </>
@@ -294,7 +294,7 @@ function PlainLyrics({ lines, romaji }: { lines: LyricLine[]; romaji: RomajiStat
       </div>
       <div className="ly-meta">
         <RomajiChip lines={lines} romaji={romaji} />
-        <span className="t-mono">UNSYNCED · FROM TAGS</span>
+        <span className="sn-lyrics-src">Lyrics from your library file</span>
       </div>
     </>
   )
@@ -314,7 +314,7 @@ export function Lyrics({ track, position, playing }: { track: Track; position: n
   if (!lyrics) {
     return (
       <div className="ly-empty">
-        <EmptyState icon="lyrics" title="No lyrics for this track." body="Add synced (LRC) or plain lyrics to the FLAC tags and run the importer again." />
+        <Empty icon="lyrics" title="No lyrics for this song" body="Library health can look them up on LRCLIB." />
       </div>
     )
   }

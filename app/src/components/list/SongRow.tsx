@@ -1,0 +1,203 @@
+/**
+ * The DS TrackRow (.sn-track) for every list of songs: album tracklists, the artist's songs, playlists,
+ * Liked songs, mixes, Library → Songs, search. Lead (number or cover, play on hover), title / byline,
+ * optional columns, like on hover, duration (the more button takes its place on hover). The grid follows
+ * the cells a list draws, so a list passes the same props to every row.
+ */
+import type { CSSProperties, HTMLAttributes, MouseEvent, ReactNode } from 'react'
+import { DownloadIcon, Eq, type DownloadState } from '../ui'
+import { Icon } from '../../design/icons'
+import { useLazyCover } from '../../lib/covers'
+import { playerStore } from '../../state/player'
+import { isTouch } from '../../state/viewport'
+
+/** An album cover in a row (lazy: loads when the row comes near the screen). */
+export function RowCover({ fileId, size }: { fileId: string | null | undefined; size?: number }) {
+  const [ref, url] = useLazyCover<HTMLSpanElement>(fileId)
+  return (
+    <span ref={ref} className="sn-art sn-art--row" style={size ? ({ '--art-size': `${size}px` } as CSSProperties) : undefined} aria-hidden>
+      {url ? <img src={url} alt="" decoding="async" draggable={false} /> : <Icon name="music_note" className="sn-art-ph" />}
+    </span>
+  )
+}
+
+export interface SongRowProps {
+  /** row number, or null for none */
+  n?: string | null
+  /** cover thumbnail (RowCover) */
+  art?: ReactNode
+  title: ReactNode
+  /** second line under the title (artist, album) */
+  sub?: ReactNode
+  /** desktop: a text column (album, "Liked 13 Nov", why it's in a mix) */
+  colA?: ReactNode
+  /** desktop: a quiet column (plays, added) */
+  colB?: ReactNode
+  /** "New" tag after the title */
+  isNew?: boolean
+  /** desktop: the heart (LikeButton) */
+  like?: ReactNode
+  /** a small heart before the second line (phone), the heart stays visible (desktop) */
+  liked?: boolean
+  /** desktop: offline state of the song (Android app) */
+  download?: DownloadState | null
+  time?: ReactNode
+  /** phone: right-hand text */
+  meta?: ReactNode
+  current?: boolean
+  playing?: boolean
+  /** before the playing song in an ordered list: quieter title */
+  played?: boolean
+  dim?: boolean
+  phone?: boolean
+  onPlay?: () => void
+  onMore?: (e: MouseEvent) => void
+  /** drag handle: desktop at the start, phone at the end (in place of more) */
+  grip?: ReactNode
+  /** replaces the more button (e.g. remove a missing song) */
+  end?: ReactNode
+  className?: string
+  style?: CSSProperties
+  rowProps?: HTMLAttributes<HTMLDivElement> & { [k: `data-${string}`]: string | number | undefined }
+}
+
+export function SongRow(p: SongRowProps) {
+  const { n, art, title, sub, colA, colB, isNew, like, liked, download, time, meta, current, playing, played, dim, phone, onPlay, onMore, grip, end, className, style, rowProps } = p
+  const numbered = n !== undefined && art === undefined
+  const cls = ['sn-track', numbered && 'sn-track--album', phone && 'is-phone', current && 'is-current', played && 'is-played', dim && 'is-unavailable', className, rowProps?.className]
+    .filter(Boolean)
+    .join(' ')
+  const toggleOrPlay = () => {
+    if (!onPlay) return
+    if (current) playerStore.toggle()
+    else onPlay()
+  }
+  const play = (e: MouseEvent) => {
+    e.stopPropagation()
+    toggleOrPlay()
+  }
+  const more =
+    end ??
+    (onMore && (
+      <button type="button" className="sn-icon-btn sn-icon-btn--sm sn-track-more" aria-label="More options" aria-haspopup="menu" data-more="true" onClick={(e) => (e.stopPropagation(), onMore(e))}>
+        <Icon name="more_vert" />
+      </button>
+    ))
+  const lead = numbered ? (
+    <span className="sn-track-lead">
+      {current ? <Eq playing={playing} /> : <span className="num">{n}</span>}
+      {onPlay && !phone && !current && (
+        <button type="button" className="sn-icon-btn sn-icon-btn--sm" tabIndex={-1} aria-label="Play" onClick={play}>
+          <Icon name="play_arrow" filled />
+        </button>
+      )}
+    </span>
+  ) : art !== undefined ? (
+    <span className="sn-track-cover" onClick={phone ? undefined : play}>
+      {art}
+      <span className="sn-art-hover" aria-hidden>
+        {current ? <Eq playing={playing} /> : <Icon name="play_arrow" filled />}
+      </span>
+    </span>
+  ) : (
+    <span />
+  )
+  const cols: string[] = []
+  if (!phone && grip !== undefined) cols.push('24px')
+  cols.push('40px', 'minmax(0, 2fr)')
+  if (phone) {
+    if (meta != null) cols.push('auto')
+    cols.push('auto')
+  } else {
+    if (colA !== undefined) cols.push('minmax(0, 1.2fr)')
+    if (colB !== undefined) cols.push('minmax(64px, auto)')
+    if (like !== undefined || download !== undefined) cols.push('auto')
+    cols.push('56px')
+  }
+  return (
+    <div
+      {...rowProps}
+      className={cls}
+      style={{ gridTemplateColumns: cols.join(' '), ...style }}
+      role="listitem"
+      tabIndex={0}
+      onClick={(e) => {
+        if ((e.target as HTMLElement).closest('a, button')) return
+        if (phone || isTouch()) toggleOrPlay()
+      }}
+      onDoubleClick={(e) => {
+        if (phone || isTouch() || (e.target as HTMLElement).closest('a, button')) return
+        toggleOrPlay()
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' && e.target === e.currentTarget) toggleOrPlay()
+      }}
+      onContextMenu={(e) => {
+        if (!onMore) return
+        e.preventDefault()
+        onMore(e)
+      }}
+    >
+      {!phone && grip !== undefined && <span className="sn-track-grip">{grip}</span>}
+      {lead}
+      <span className="sn-track-text">
+        <span className="sn-track-title">
+          <span className="sn-track-tt">{title}</span>
+          {isNew && <span className="sn-badge sn-badge--neutral">New</span>}
+        </span>
+        {sub != null && (
+          <span className="sn-track-sub sn-byline">
+            {phone && liked && <Icon name="favorite" filled className="sn-track-liked" />}
+            {sub}
+          </span>
+        )}
+      </span>
+      {phone ? (
+        <>
+          {meta != null && <span className="sn-track-dur">{meta}</span>}
+          {grip !== undefined ? <span className="sn-track-grip">{grip}</span> : <span className="sn-track-end">{more}</span>}
+        </>
+      ) : (
+        <>
+          {colA !== undefined && <span className="sn-track-album">{colA}</span>}
+          {colB !== undefined && <span className="sn-track-plays">{colB}</span>}
+          {(like !== undefined || download !== undefined) && (
+            <span className={`sn-track-actions ${liked ? 'is-liked' : ''}`}>
+              {like}
+              {download && <DownloadIcon state={download} />}
+            </span>
+          )}
+          <span className="sn-track-dur">{time}</span>
+          {more}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Column labels over a desktop list: one entry per drawn cell, `null` for an unlabelled one. */
+export function ListHead({ cols }: { cols: (string | null)[] }) {
+  return (
+    <div
+      className="sn-track sn-listhead"
+      role="presentation"
+      style={{ gridTemplateColumns: cols.map((_, i) => (i === 0 ? '40px' : i === 1 ? 'minmax(0, 2fr)' : i === cols.length - 1 ? '56px' : 'auto')).join(' ') }}
+    >
+      {cols.map((c, i) => (
+        <span key={i} className={c && /^(#|time|plays|added)$/i.test(c) ? 'sn-track-dur' : 'sn-track-album'}>
+          {c && /^time$/i.test(c) ? <Icon name="schedule" /> : (c ?? '')}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** A group title over part of a list: "A · 214 songs", "Disc 2". */
+export function ListSection({ label, right, letter, phone }: { label: ReactNode; right?: ReactNode; letter?: string; phone?: boolean }) {
+  return (
+    <div className={`sn-list-sec ${phone ? 'is-phone' : ''}`} data-letter={letter}>
+      <span className="sn-list-sec-l">{label}</span>
+      {right != null && <span className="sn-list-sec-r">{right}</span>}
+    </div>
+  )
+}

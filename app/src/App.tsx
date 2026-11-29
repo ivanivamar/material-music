@@ -56,6 +56,7 @@ const load = {
   Stats: () => import('./pages/stats/Stats'),
   Settings: () => import('./pages/settings/Settings'),
   Health: () => import('./pages/health/Health'),
+  Search: () => import('./pages/search/SearchPage'),
 }
 const Library = lazy(() => load.Library().then((m) => ({ default: m.Library })))
 const AlbumPage = lazy(() => load.AlbumPage().then((m) => ({ default: m.AlbumPage })))
@@ -69,9 +70,7 @@ const Downloads = lazy(() => load.Downloads().then((m) => ({ default: m.Download
 const Stats = lazy(() => load.Stats().then((m) => ({ default: m.Stats })))
 const Settings = lazy(() => load.Settings().then((m) => ({ default: m.Settings })))
 const Health = lazy(() => load.Health().then((m) => ({ default: m.Health })))
-// dev reference pages (#/dev/…): never warmed up, only fetched when opened
-const Components = lazy(() => import('./dev/Components').then((m) => ({ default: m.Components })))
-const Foundations = lazy(() => import('./dev/Foundations').then((m) => ({ default: m.Foundations })))
+const Search = lazy(() => load.Search().then((m) => ({ default: m.SearchPage })))
 
 // warm the page chunks once the app has settled (a failure here is retried when the page is opened)
 window.setTimeout(() => {
@@ -156,6 +155,8 @@ function Page({ route }: { route: Extract<Route, { kind: 'app' }> }) {
       return <Settings />
     case 'health':
       return <Health />
+    case 'search':
+      return <Search />
   }
 }
 
@@ -176,8 +177,7 @@ export default function App() {
   const inShell = route.kind === 'app' && lib.status === 'ready' && !charting && session.status !== 'signed-out'
 
   let screen
-  if (route.kind === 'dev') screen = <Suspense fallback={null}>{route.key === 'dev/foundations' ? <Foundations /> : <Components />}</Suspense>
-  else if (session.status === 'signed-out') screen = <SignIn />
+  if (session.status === 'signed-out') screen = <SignIn />
   else if (!lib.cacheChecked) screen = <div className="scr" />
   else if (lib.data && !charting) screen = (
     <AppShell route={route}>

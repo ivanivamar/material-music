@@ -22,6 +22,10 @@ export type ActionTarget =
   /** a list of tracks (the queue, a search result list) */
   | { kind: 'tracks'; trackIds: string[]; label: string }
   | { kind: 'playlist'; playlistId: string }
+  /** the song playing (player bar, full players) */
+  | { kind: 'player'; trackId: string }
+  /** a made-for-you mix */
+  | { kind: 'mix'; mixId: string }
 
 export interface MenuAt {
   x: number
@@ -37,6 +41,8 @@ export type Dialog =
   | { kind: 'genre'; target: 'album' | 'artist'; id: string }
   /** "Remove from library" confirmation */
   | { kind: 'remove'; target: RemoveTarget }
+  /** Song details / Album details */
+  | { kind: 'details'; target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }
 
 export interface ActionsState {
   menu: { target: ActionTarget; at: MenuAt; /** open straight on the Add to playlist list */ picker: boolean; key: number } | null
@@ -103,6 +109,9 @@ export const actions = {
   /** Ask before removing songs / an album / an artist from the library (files go to the Drive trash). */
   confirmRemove(target: RemoveTarget) {
     set({ menu: null, dialog: { kind: 'remove', target } })
+  },
+  details(target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string }) {
+    set({ menu: null, dialog: { kind: 'details', target } })
   },
   closeDialog() {
     if (state.dialog) set({ dialog: null })

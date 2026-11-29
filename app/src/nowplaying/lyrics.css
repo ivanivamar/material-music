@@ -1,22 +1,18 @@
-/* Lyrics extras (Lyrics.tsx) on top of the lyric lines in nowplaying.css: the romanised line under
-   each line (Japanese romaji, Korean Revised Romanization) and the ROMAJI chip next to the source
-   label. The chip follows the handoff's filter chips: 1.5px hairline when off, solid white when on. */
-.ly-roma {
-  display: block; margin-top: 4px; font-size: .5em; font-weight: 300; letter-spacing: .01em; line-height: 1.3;
-  color: var(--ink-secondary); text-shadow: none;
-}
-.ly-line.is-on .ly-roma { color: #bdbdbd; }
-.ly-plain p .ly-roma { font-size: 15px; margin-top: 2px; }
-
-/* the source label row: ROMAJI chip · SYNCED · LRC (bottom right of the column) */
-.ly-meta { display: flex; align-items: center; gap: 14px; }
-.ly-romaji {
-  height: 26px; padding: 0 12px; border-radius: var(--r-pill); cursor: pointer;
-  display: inline-flex; align-items: center;
-  font-size: var(--fs-mono-xs); letter-spacing: .16em; color: var(--ink-secondary);
-  background: transparent; border: 1.5px solid var(--border);
-  transition: background .3s var(--ease), color .3s var(--ease), border-color .3s var(--ease);
-}
-.ly-romaji:hover { color: var(--ink-primary); border-color: var(--border-strong); }
-.ly-romaji.is-on { background: var(--ink-primary); color: var(--bg-1); border-color: var(--ink-primary); }
-.ly-romaji:focus-visible { outline: 1.5px solid rgba(255, 255, 255, .7); outline-offset: 2px; }
+/* Lyrics (nowplaying/Lyrics.tsx) in the DS look: big bold lines, the sung one white, the rest quiet.
+   The list moves with a transform inside a clipped viewport (it follows the song, and can be browsed). */
+.ly-viewport { position: relative; flex: 1; min-height: 0; height: 100%; overflow: hidden; -webkit-mask-image: linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent); mask-image: linear-gradient(180deg, transparent, #000 12%, #000 80%, transparent); }
+.ly-list { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-6) var(--space-3); will-change: transform; }
+.ly-line { all: unset; cursor: pointer; display: block; font: 700 22px/30px var(--font-sans); letter-spacing: -0.01em; color: var(--ink-secondary); transition: color var(--dur-fast); }
+.ly-line:hover { color: var(--ink); }
+.ly-line.is-on { color: var(--ink); }
+.ly-line.is-gap { color: var(--ink-tertiary); }
+.ly-line:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-radius: var(--radius-xs); }
+.ly-plain { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-6) var(--space-3); height: 100%; overflow-y: auto; }
+.ly-plain p { margin: 0; font: 500 18px/26px var(--font-sans); color: var(--ink); }
+.ly-plain p.is-gap { height: var(--space-3); }
+.ly-roma { display: block; margin-top: var(--space-1); font: 400 14px/20px var(--font-sans); color: var(--ink-secondary); }
+.ly-meta { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); flex: none; }
+.ly-empty { padding: var(--space-6) 0; }
+.sn-panel-body:has(.ly-viewport) { display: flex; flex-direction: column; overflow: hidden; }
+.sn-side-panel-body .ly-line { font-size: 20px; line-height: 28px; }
+.sn-full--phone .ly-line { font-size: 24px; line-height: 32px; }

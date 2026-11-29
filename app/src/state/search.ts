@@ -16,7 +16,8 @@ import { type Album, type Artist, type Catalogue, type Track } from './library'
 import type { Playlist } from './playlists'
 import { onAccountReset } from './session'
 import { artistInfos, byName } from './views'
-import { go, href, replace } from '../shell/routes'
+import { go, href } from '../shell/routes'
+import { PHONE_QUERY } from './viewport'
 
 /* ── Folding ───────────────────────────────────────────
  * Folded text starts with a space and keeps one space between words, so "starts a word" is
@@ -396,25 +397,22 @@ export const searchStore = {
 
 onAccountReset(() => emit({ query: '', filter: 'all', recent: [], focusTick: state.focusTick }))
 
-/** Is the Library page (which carries the search field) showing? */
-export const onLibrary = () => /^#\/(library|search)(\/|$|\?)/.test(window.location.hash || '')
+/** Is the search results page showing? */
+export const onSearch = () => /^#\/search(\/|$|\?)/.test(window.location.hash || '')
 
-/** / or Ctrl+K, the top-bar pill, "Find songs": go to Library (if elsewhere) and focus its field. */
+/**
+ * / or Ctrl+K, the phone's search button: focus the search field (the desktop top bar's; on the phone the
+ * search page carries it, so go there first).
+ */
 export function focusLibrarySearch() {
-  if (!onLibrary()) go(href('library'))
+  if (window.matchMedia(PHONE_QUERY).matches && !onSearch()) go(href('search'))
   searchStore.requestFocus()
 }
 
-/** The old Search page address (bookmarks, the "Search" app shortcut): Library with its field focused. */
-function redirectOldSearch() {
-  if (!/^#\/search(\/|$|\?)/.test(window.location.hash)) return
-  focusPending = true
-  replace('#/library')
-  emit({ ...state, focusTick: state.focusTick + 1 })
-}
-if (typeof window !== 'undefined') {
-  redirectOldSearch()
-  window.addEventListener('hashchange', redirectOldSearch)
+/** Typing in the field shows the results page. */
+export function showResults(query: string) {
+  searchStore.setQuery(query)
+  if (query.trim() && !onSearch()) go(href('search'))
 }
 
 export function useSearch(): SearchState {

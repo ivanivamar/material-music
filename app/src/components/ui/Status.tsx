@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Icon } from '../../design/icons'
-import { quality as Q, type QualityKind } from '../../design/tokens'
+import type { QualityKind } from '../../design/tokens'
 import { useMotion } from '../../state/motion'
 
 /* ── Quality / release badges ───────────────────────── */
@@ -17,17 +17,20 @@ export function qualityLabel(codec: 'flac' | 'opus', opts: { bitDepth?: number; 
   return `FLAC ${opts.bitDepth ?? 16}/${Number.isInteger(sr) ? sr : sr.toFixed(1)}`
 }
 
-export function QualityBadge({ kind, children }: { kind: QualityKind; children: ReactNode }) {
+const Q_LABEL: Record<QualityKind, string> = { flac24: 'Hi-Res', flac16: 'Lossless', opus: 'Opus' }
+
+/** Sonnar quality badge: Hi-Res / Lossless / Opus in the quality colours; the exact format (FLAC 24/96) is its tooltip. */
+export function QualityBadge({ kind, children }: { kind: QualityKind; children?: ReactNode }) {
   return (
-    <span className={`badge badge-q is-${kind}`} style={{ '--qc': Q[kind].join(',') } as CSSProperties}>
-      {children}
+    <span className={`sn-badge sn-badge--${kind}`} title={typeof children === 'string' ? children : undefined}>
+      {Q_LABEL[kind]}
     </span>
   )
 }
 
 export type ReleaseType = 'ALBUM' | 'EP' | 'SINGLE' | 'LIVE' | 'REISSUE'
 export function ReleaseBadge({ type }: { type: ReleaseType }) {
-  return <span className="badge badge-release">{type}</span>
+  return <span className="sn-badge sn-badge--neutral">{type}</span>
 }
 
 /* ── Equaliser (playing indicator) ──────────────────── */
@@ -36,10 +39,10 @@ export function Eq({ playing = true }: { playing?: boolean }) {
   const motion = useMotion()
   const still = !motion || !playing
   return (
-    <span className={`eq ${still ? 'is-still' : ''}`} aria-label="Playing" role="img">
-      {[0, 1, 2].map((i) => (
-        <span key={i} className="pg-anim" style={still ? undefined : { animationDuration: `${0.9 + i * 0.25}s`, animationDelay: `${-i * 0.3}s` }} />
-      ))}
+    <span className={`sn-eq ${still ? 'is-still' : ''}`} aria-label="Playing" role="img">
+      <i />
+      <i />
+      <i />
     </span>
   )
 }

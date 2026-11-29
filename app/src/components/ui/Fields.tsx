@@ -42,17 +42,17 @@ export function TextField({
 }) {
   const id = useId()
   return (
-    <div className={['tf', error && 'is-error', multiline && 'is-multi', trailing && 'has-trailing', className].filter(Boolean).join(' ')}>
-      <label className="tf-label" htmlFor={id}>{label}</label>
-      <div className="tf-box">
+    <div className={['sn-tf', error && 'is-error', multiline && 'is-multi', trailing && 'has-trailing', className].filter(Boolean).join(' ')}>
+      <label className="sn-tf-label" htmlFor={id}>{label}</label>
+      <div className="sn-tf-box">
         {multiline ? (
-          <textarea id={id} className="tf-input" value={value} rows={rows} onChange={(e) => onChange(e.target.value)} {...areaProps} />
+          <textarea id={id} className="sn-tf-input" value={value} rows={rows} onChange={(e) => onChange(e.target.value)} {...areaProps} />
         ) : (
-          <input id={id} className="tf-input" value={value} onChange={(e) => onChange(e.target.value)} {...inputProps} />
+          <input id={id} className="sn-tf-input" value={value} onChange={(e) => onChange(e.target.value)} {...inputProps} />
         )}
-        {trailing && <span className="tf-trailing">{trailing}</span>}
+        {trailing && <span className="sn-tf-trailing">{trailing}</span>}
       </div>
-      {supporting != null && <div className="tf-support">{supporting}</div>}
+      {supporting != null && <div className="sn-tf-sup">{supporting}</div>}
     </div>
   )
 }
@@ -117,7 +117,7 @@ export function Dropdown<T extends string | number>({
 
   useLayoutEffect(() => {
     if (!open) return
-    menu.current?.querySelector<HTMLElement>('.dd-item.is-active')?.scrollIntoView({ block: 'nearest' })
+    menu.current?.querySelector<HTMLElement>('.sn-dd-item.is-hover')?.scrollIntoView({ block: 'nearest' })
   }, [open, active])
   useEffect(() => {
     if (!open) return
@@ -173,12 +173,12 @@ export function Dropdown<T extends string | number>({
   }
 
   return (
-    <div className={['dd', compact ? 'is-compact' : 'tf', open && 'is-open', disabled && 'is-disabled', className].filter(Boolean).join(' ')}>
-      {!compact && <span className="tf-label" id={`${id}-label`}>{label}</span>}
+    <div className={['sn-dd', compact ? '' : 'sn-dd--box sn-tf', open && 'is-open', disabled && 'is-disabled', className].filter(Boolean).join(' ')}>
+      {!compact && <span className="sn-tf-label" id={`${id}-label`}>{label}</span>}
       <button
         ref={btn}
         type="button"
-        className={compact ? 'dd-field' : 'tf-box dd-field'}
+        className="sn-btn sn-btn--text sn-dd-btn"
         role="combobox"
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -189,8 +189,8 @@ export function Dropdown<T extends string | number>({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
       >
-        <span className="dd-value">{curOpt?.label ?? ''}</span>
-        <Icon name="arrowDrop" className="dd-arrow" />
+        <span className="sn-dd-label">{curOpt?.label ?? ''}</span>
+        <Icon name="expand_more" className="sn-btn-end sn-dd-chev" />
       </button>
       {open &&
         pos &&
@@ -198,23 +198,23 @@ export function Dropdown<T extends string | number>({
           <div
             ref={menu}
             id={`${id}-list`}
-            className={`dd-menu ${pos.up ? 'is-up' : ''}`}
+            className={`sn-menu sn-dd-pop ${pos.up ? 'is-up' : ''}`}
             role="listbox"
             style={{ left: pos.left, minWidth: pos.width, maxHeight: pos.max, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}
           >
-            <div className="dd-menu-scroll">
+            <div className="sn-dd-scroll">
               {options.map((o, i) => (
                 <div
                   key={String(o.value)}
                   role="option"
                   aria-selected={i === cur}
-                  className={`dd-item ${i === cur ? 'is-on' : ''} ${i === active ? 'is-active' : ''}`}
+                  className={`sn-menu-item sn-dd-item ${i === cur ? 'is-checked' : ''} ${i === active ? 'is-hover' : ''}`}
                   onPointerEnter={() => setActive(i)}
                   onClick={() => pick(i)}
                 >
-                  <Icon name="done" className="dd-check" />
-                  <span className="dd-label">{o.label}</span>
-                  {o.meta && <span className="dd-meta">{o.meta}</span>}
+                  <span className="sn-dd-check">{i === cur && <Icon name="check" />}</span>
+                  <span className="tx">{o.label}</span>
+                  {o.meta && <span className="end">{o.meta}</span>}
                 </div>
               ))}
             </div>

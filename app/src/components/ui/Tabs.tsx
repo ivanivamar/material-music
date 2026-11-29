@@ -24,7 +24,7 @@ export interface TabsProps<T extends string> {
   items: TabItem<T>[]
   label: string
   variant?: 'underline' | 'chips'
-  size?: 'sm' | 'md'
+  size?: 'sm' | 'md' | 'lg'
   /** underline: stretch the tabs across the row */
   full?: boolean
   className?: string
@@ -49,9 +49,9 @@ export function Tabs<T extends string>({ value, onChange, items, label, variant 
 
   if (variant === 'chips') {
     return (
-      <div ref={row} className={['tbar tbar-chips', className].filter(Boolean).join(' ')} role="tablist" aria-label={label} onKeyDown={onKey}>
+      <div ref={row} className={['sn-chips', className].filter(Boolean).join(' ')} role="tablist" aria-label={label} onKeyDown={onKey}>
         {items.map((t) => (
-          <Chip key={t.value} role="tab" selected={t.value === value} size={size} count={t.count} disabled={t.disabled} onClick={() => onChange(t.value)}>
+          <Chip key={t.value} role="tab" selected={t.value === value} size={size === 'sm' ? 'sm' : 'md'} count={t.count} disabled={t.disabled} onClick={() => onChange(t.value)}>
             {t.label}
           </Chip>
         ))}
@@ -59,7 +59,7 @@ export function Tabs<T extends string>({ value, onChange, items, label, variant 
     )
   }
   return (
-    <div ref={row} className={['tbar tbar-ul', size === 'sm' && 'is-sm', full && 'is-full', className].filter(Boolean).join(' ')} role="tablist" aria-label={label} onKeyDown={onKey}>
+    <div ref={row} className={['sn-tabs', size === 'lg' && 'sn-tabs--lg', full && 'sn-tabs--fill', className].filter(Boolean).join(' ')} role="tablist" aria-label={label} onKeyDown={onKey}>
       {items.map((t) => {
         const on = t.value === value
         return (
@@ -68,18 +68,15 @@ export function Tabs<T extends string>({ value, onChange, items, label, variant 
             id={`${id}-${t.value}`}
             type="button"
             role="tab"
-            className={`tbar-t ${on ? 'is-on' : ''}`}
+            className="sn-tab"
             aria-selected={on}
             tabIndex={on ? 0 : -1}
             disabled={t.disabled}
             onClick={() => onChange(t.value)}
           >
-            <span className="tbar-in">
-              {t.icon && <Icon name={t.icon} />}
-              <span className="tbar-l">{t.label}</span>
-              {t.count != null && <span className="tbar-n">{t.count}</span>}
-              <span className="tbar-ind" aria-hidden />
-            </span>
+            {t.icon && <Icon name={t.icon} />}
+            <span className="sn-tab-label">{t.label}</span>
+            {t.count != null && <span className="sn-tab-count">{t.count}</span>}
           </button>
         )
       })}

@@ -361,6 +361,8 @@ export const playerStore = {
     if (state.index < state.queue.length - 1) return go(state.index + 1, true)
     if (state.repeat === 'all' && state.queue.length) return go(0, true)
     set({ playing: false, position: 0 })
+    const last = state.queue[state.index]
+    if (last) queueEndListeners.forEach((l) => l(last, state.context))
   },
 
   /**
@@ -725,6 +727,13 @@ export const playerStore = {
 let lastCleared: string[] | null = null
 
 onAccountReset(() => playerStore.clear())
+
+/** The queue played to its end (no repeat): Autoplay keeps going from the last song. */
+const queueEndListeners = new Set<(lastId: string, context: PlayContext | null) => void>()
+export function onQueueEnd(l: (lastId: string, context: PlayContext | null) => void) {
+  queueEndListeners.add(l)
+  return () => queueEndListeners.delete(l)
+}
 
 export function onPlayerNotice(l: (n: PlayerNotice) => void) {
   noticeListeners.add(l)
