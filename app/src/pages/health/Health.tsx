@@ -1,26 +1,22 @@
 /**
- * Library health (Material 3 Expressive redesign).
- * Uses the exact Material list (.dt-list / .dt-row) from listening stats, album, and playlist pages.
+ * Library health (DS HealthPage): six checks on your own library, each fixed right in its row or ignored on
+ * this device. The checks and the fixes are the app's own (state/health.ts); this page only lays them out:
  *
- * One tab per kind of problem, with numbered track rows, cover thumbnails, playback integration,
- * metadata, audio quality badges, and inline fix panels:
+ *   Covers      Find cover (Cover Art Archive + iTunes, pick one) · Choose a file · Ignore
+ *   Lyrics      Look up (LRCLIB) per song, Look up all with a progress card · Instrumental, ignore
+ *   Genres      Set genre: chips from the artist's other albums / the most used in the library, or type one
+ *   Years       Look up (MusicBrainz, iTunes) → pick a year, or type one
+ *   Duplicates  Keep this one → the other copies are removed (Undo in the toast) · Keep all
+ *   Low quality Replace (Upload page) · Sounds fine, ignore
  *
- *   COVERS      Find cover (Cover Art Archive + iTunes, pick one) · Choose file · Ignore
- *   LYRICS      Fetch (LRCLIB) per song, Fetch all with progress banner · Ignore (instrumental)
- *   GENRE       Set genre: chips for artist's other albums / most used in library, or type one
- *   YEAR        Look up (MusicBrainz, iTunes) → chip for year, or type one
- *   DUPLICATES  Keep this one → other copies removed (Undo in toast) · Keep all
- *   LOW BITRATE Replace file (Upload page) · Ignore
- *
- * Fixes save immediately and update library catalogue.
+ * The counts follow the library live, so there is no "check again": a fix leaves the list as it saves.
  */
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { AlbumEq, Button, EmptyState, formatTime, IconButton, LinearProgress, QualityBadge, Segmented, Skeleton, qualityKind, qualityLabel, useToast, type SegOption, Alert } from '../../components/ui'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Art, Button, Chip, IconButton, QualityBadge, Skeleton, StickyTitle, formatTime, qualityKind, qualityLabel, useToast } from '../../components/ui'
 import { Icon, type IconName } from '../../design/icons'
-import { useCover } from '../../lib/covers'
 import { AuthError } from '../../lib/drive'
 import { removeFromLibraryOp } from '../../actions/ops'
-import { albumHref, artistHref, go, href } from '../../shell/routes'
+import { albumHref, go, href } from '../../shell/routes'
 import {
   cancelLyrics,
   coverCandidates,
@@ -47,395 +43,354 @@ import {
 import { useGenres } from '../../state/genres'
 import { useLibrary, type Album, type Catalogue, type Track } from '../../state/library'
 import { playerStore } from '../../state/player'
+import { useIsPhone } from '../../state/viewport'
 import { playList, useNowPlaying } from '../library/playback'
-import { fmtBytes, fmtN, monogram, plural } from '../../state/views'
-import { PageHeader } from '../PageHeader'
+import { fmtBytes, fmtN, plural } from '../../state/views'
 
-interface TabDef {
+interface KindDef {
   label: string
-  kicker: string
-  hint: string
   icon: IconName
+  title: string
+  /** "of 412 albums" */
+  of: 'albums' | 'songs' | 'dups'
+  hint: string
+  clear: [string, string]
 }
 
-const TAB_INFO: Record<IssueKind, TabDef> = {
+const KINDS: Record<IssueKind, KindDef> = {
   cover: {
     label: 'Covers',
-    icon: 'album',
-    kicker: 'Missing artwork',
-    hint: 'Albums without a cover image. Find matching high-resolution covers online or upload an image file.',
+    icon: 'image',
+    title: 'Missing artwork',
+    of: 'albums',
+    hint: 'Albums without a cover. Pick one of the matches found online, or choose an image file.',
+    clear: ['Every album has a cover', 'Nothing in your library is missing artwork.'],
   },
   lyrics: {
     label: 'Lyrics',
     icon: 'lyrics',
-    kicker: 'Missing lyrics',
-    hint: 'Songs without synced or plain lyrics. Automatically fetched from LRCLIB with timestamps.',
+    title: 'Missing lyrics',
+    of: 'songs',
+    hint: 'Songs with no lyrics in the file. Sonnar looks them up on LRCLIB, synced to the music where it can.',
+    clear: ['Every song has lyrics', 'Or is marked as instrumental.'],
   },
   genre: {
-    label: 'Genre',
-    icon: 'smart',
-    kicker: 'Missing genres',
-    hint: 'Albums without a genre. Apply genres from other releases by the artist, library favorites, or type your own.',
+    label: 'Genres',
+    icon: 'sell',
+    title: 'Missing genres',
+    of: 'albums',
+    hint: 'Albums without a genre, so they never show up in genre mixes, smart playlists or the DJ’s genre picks.',
+    clear: ['Every album has a genre', 'Genre mixes and smart playlists see all of your music.'],
   },
   year: {
-    label: 'Year',
-    icon: 'today',
-    kicker: 'Missing release year',
-    hint: 'Albums without a release year. Find release dates from MusicBrainz or type the year.',
+    label: 'Years',
+    icon: 'calendar_today',
+    title: 'Missing release year',
+    of: 'albums',
+    hint: 'Albums without a year, so they’re left out of decade mixes and sorting by year. Look it up on MusicBrainz or type it.',
+    clear: ['Every album has a year', 'Decade mixes and sorting by year include everything.'],
   },
   duplicate: {
     label: 'Duplicates',
-    icon: 'queue',
-    kicker: 'Duplicate songs',
-    hint: 'Tracks with identical ISRC or matching title, artist, and duration. Keep your preferred copy.',
+    icon: 'content_copy',
+    title: 'Duplicate songs',
+    of: 'dups',
+    hint: 'The same song more than once: same ISRC, or same title, artist and length. The best copy is marked; keep one or keep them all.',
+    clear: ['No duplicates', 'No song is in your library twice.'],
   },
   bitrate: {
-    label: 'Low bitrate',
-    icon: 'stats',
-    kicker: 'Low audio quality',
-    hint: `FLAC files under ${LOW_KBPS} kbit/s or under 44.1 kHz. Replace with high-resolution lossless sources.`,
+    label: 'Low quality',
+    icon: 'graphic_eq',
+    title: 'Low audio quality',
+    of: 'songs',
+    hint: `FLAC files under ${LOW_KBPS} kbit/s or under 44.1 kHz, often converted from an MP3. Upload a better copy, or ignore it if it’s just quiet music.`,
+    clear: ['Everything sounds as it should', `No FLAC under ${LOW_KBPS} kbit/s or 44.1 kHz.`],
   },
 }
 
 const PAGE = 100
-const errText = (e: unknown) =>
-  e instanceof AuthError ? 'Sign in with Google again, then retry.' : ((e as Error)?.message ?? 'Something went wrong.')
+const errText = (e: unknown) => (e instanceof AuthError ? 'Sign in again, then retry.' : ((e as Error)?.message ?? 'Something went wrong.'))
 
 export function Health() {
   const h = useHealth()
   const { data } = useLibrary()
-  const { job } = useHealthState()
+  const st = useHealthState()
+  const phone = useIsPhone()
   const [tab, setTab] = useState<IssueKind | null>(null)
 
   const counts = h ? issueCount(h) : null
   const total = counts ? ISSUE_KINDS.reduce((n, k) => n + counts[k], 0) : 0
+  const areas = counts ? ISSUE_KINDS.filter((k) => counts[k] > 0).length : 0
   const first = counts ? (ISSUE_KINDS.find((k) => counts[k] > 0) ?? 'cover') : 'cover'
-  const current = tab ?? first
-
-  const options: SegOption<IssueKind>[] = ISSUE_KINDS.map((k) => ({
-    value: k,
-    label: TAB_INFO[k].label,
-    meta: counts ? fmtN(counts[k]) : '…',
-  }))
-  const ignoredN = Object.values(useHealthState().ignored).reduce((n, l) => n + (l?.length ?? 0), 0)
-  const currentTab = TAB_INFO[current]
+  const kind = tab ?? first
+  const ignoredN = Object.values(st.ignored).reduce((n, l) => n + (l?.length ?? 0), 0)
+  const albumsN = data ? Object.keys(data.albums).length : 0
+  const songsN = data ? Object.keys(data.tracks).length : 0
+  const ofText = (k: IssueKind) => (KINDS[k].of === 'albums' ? `of ${fmtN(albumsN)} albums` : KINDS[k].of === 'songs' ? `of ${fmtN(songsN)} songs` : 'songs in two or more copies')
 
   return (
-    <div className="health">
-      <PageHeader
-        meta={
-          h
-            ? total > 0
-              ? `${plural(total, 'issue', 'issues')} to fix · ${plural(Object.values(counts!).filter((n) => n > 0).length, 'category', 'categories')}`
-              : 'All clear · Library in top shape'
-            : 'Analyzing library…'
-        }
-        title="Library health"
-        tools={
-          ignoredN > 0 ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="eye"
-              onClick={() => healthStore.clearIgnored()}
-            >
-              Show {fmtN(ignoredN)} ignored
+    <div className={`sn-lh ${phone ? 'is-phone' : ''}`}>
+      <StickyTitle title="Library health" sub={h ? (total ? `${fmtN(total)} to fix` : 'All clear') : undefined} />
+      <header className="sn-lh-head">
+        <div className="sn-lh-head-text">
+          <span className="sn-lh-k">Settings · Library</span>
+          <h1>Library health</h1>
+          <p>
+            {!h ? (
+              'Checking your library…'
+            ) : total ? (
+              <span>
+                <b>{plural(total, 'thing', 'things')} to fix</b> in {plural(areas, 'area', 'areas')} · updates as your library changes
+              </span>
+            ) : (
+              <>
+                <Icon name="check_circle" className="ok" />
+                All clear · updates as your library changes
+              </>
+            )}
+          </p>
+        </div>
+        {ignoredN > 0 && (
+          <div className="sn-lh-head-acts">
+            <Button variant="text" size="sm" icon="visibility" onClick={() => healthStore.clearIgnored()}>
+              {phone ? `${fmtN(ignoredN)} ignored` : `Show ${fmtN(ignoredN)} ignored`}
             </Button>
-          ) : undefined
-        }
-      />
-
-      <div className="hl-tabs-wrap">
-        <div className="hl-tabs">
-          <Segmented label="Kind of problem" value={current} options={options} onChange={setTab} />
-        </div>
-      </div>
-
-      <div className="hl-kicker-card">
-        <div className="hl-kicker-icon" aria-hidden>
-          <Icon name={currentTab.icon} size={22} />
-        </div>
-        <div className="hl-kicker-copy">
-          <h2 className="hl-kicker-title">{currentTab.kicker}</h2>
-          <p className="hl-kicker-hint">{currentTab.hint}</p>
-        </div>
-        {counts && counts[current] > 0 && (
-          <div className="hl-kicker-badge">
-            {plural(counts[current], 'item', 'items')}
           </div>
         )}
+      </header>
+
+      <div className="sn-lh-tiles" role="tablist" aria-label="Checks">
+        {ISSUE_KINDS.map((k) => {
+          const n = counts?.[k] ?? 0
+          return (
+            <button key={k} type="button" role="tab" aria-selected={kind === k} className={`sn-lh-tile ${kind === k ? 'is-on' : ''} ${counts && !n ? 'is-clear' : ''}`} onClick={() => setTab(k)}>
+              <span className="ic">
+                <Icon name={counts && !n ? 'check' : KINDS[k].icon} />
+              </span>
+              <b className="n">{!counts ? '…' : n ? fmtN(n) : phone ? '0' : 'Clear'}</b>
+              <span className="t">{KINDS[k].label}</span>
+              {!phone && <span className="s">{n ? ofText(k) : 'Nothing to fix'}</span>}
+            </button>
+          )
+        })}
       </div>
 
       {!h || !data ? (
-        <div className="hl-skel" aria-hidden>
+        <div className="sn-lh-list" aria-hidden>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} width="100%" height={64} radius={8} />
           ))}
         </div>
       ) : (
-        <Body kind={current} h={h} c={data} />
-      )}
-
-      {job.running && current !== 'lyrics' && (
-        <Alert tone="info" icon="lyrics" className="hl-bg-banner">
-          Looking up lyrics in the background · {fmtN(job.done)} of {fmtN(job.total)}
-        </Alert>
+        <Section kind={kind} h={h} c={data} phone={phone} />
       )}
     </div>
   )
 }
 
-function Body({ kind, h, c }: { kind: IssueKind; h: HealthData; c: Catalogue }) {
+function Section({ kind, h, c, phone }: { kind: IssueKind; h: HealthData; c: Catalogue; phone: boolean }) {
   const [shown, setShown] = useState(PAGE)
-  const { lyricState } = useHealthState()
+  const { lyricState, job } = useHealthState()
   useEffect(() => setShown(PAGE), [kind])
-  const n = issueCount(h)[kind]
-  if (!n && !(kind === 'lyrics' && h.lyricsNotFound.length)) {
-    return (
-      <div className="hl-empty">
-        <EmptyState icon="checkCircle" title={EMPTY[kind].title} body={EMPTY[kind].body} />
-      </div>
-    )
-  }
+  const K = KINDS[kind]
+  // a song leaves the list the moment its lyrics are found (they are written to Drive in batches a few
+  // seconds later); songs LRCLIB doesn't know move to their own group below
+  const todo = useMemo(() => h.lyrics.filter((t) => lyricState[t.id] !== 'found'), [h.lyrics, lyricState])
+  const n = kind === 'lyrics' ? todo.length : issueCount(h)[kind]
+  const notFound = kind === 'lyrics' ? h.lyricsNotFound.filter((t) => lyricState[t.id] !== 'found') : []
 
   const more = (len: number) =>
     len > shown ? (
-      <div className="hl-more">
-        <Button variant="secondary" size="sm" icon="chevD" onClick={() => setShown((s) => s + PAGE)}>
-          Show {Math.min(PAGE, len - shown)} more
-        </Button>
-        <span className="hl-more-count">
-          {fmtN(shown)} of {fmtN(len)}
-        </span>
-      </div>
+      <Button variant="outlined" size="sm" icon="expand_more" onClick={() => setShown((s) => s + PAGE)}>
+        Show {Math.min(PAGE, len - shown)} more · {fmtN(shown)} of {fmtN(len)}
+      </Button>
     ) : null
 
+  let rows: ReactNode
   switch (kind) {
     case 'cover':
-      return (
+      rows = (
         <>
-          <div className="dt-list has-cover hl-list" role="list">
-            {h.covers.slice(0, shown).map((a, i) => (
-              <CoverRow key={a.id} index={i} album={a} c={c} />
-            ))}
-          </div>
+          {h.covers.slice(0, shown).map((a) => (
+            <CoverRow key={a.id} album={a} c={c} phone={phone} />
+          ))}
           {more(h.covers.length)}
         </>
       )
+      break
     case 'year':
-      return (
+      rows = (
         <>
-          <div className="dt-list has-cover hl-list" role="list">
-            {h.years.slice(0, shown).map((a, i) => (
-              <YearRow key={a.id} index={i} album={a} c={c} />
-            ))}
-          </div>
+          {h.years.slice(0, shown).map((a) => (
+            <YearRow key={a.id} album={a} c={c} />
+          ))}
           {more(h.years.length)}
         </>
       )
+      break
     case 'genre':
-      return (
+      rows = (
         <>
-          <div className="dt-list has-cover hl-list" role="list">
-            {h.genres.slice(0, shown).map((a, i) => (
-              <GenreRow key={a.id} index={i} album={a} c={c} />
-            ))}
-          </div>
+          {h.genres.slice(0, shown).map((a) => (
+            <GenreRow key={a.id} album={a} c={c} phone={phone} />
+          ))}
           {more(h.genres.length)}
         </>
       )
-    case 'lyrics': {
-      // a song leaves the list the moment its lyrics are found (they are written to Drive in batches
-      // a few seconds later); songs LRCLIB doesn't know move to their own group below
-      const todo = h.lyrics.filter((t) => lyricState[t.id] !== 'found')
-      return (
+      break
+    case 'lyrics':
+      rows = (
         <>
-          <LyricsBar songs={todo} />
-          {todo.length > 0 && (
-            <div className="dt-list has-cover hl-list" role="list">
-              {todo.slice(0, shown).map((t, i) => (
-                <LyricsRow key={t.id} index={i} track={t} c={c} />
-              ))}
-            </div>
-          )}
+          {todo.slice(0, shown).map((t) => (
+            <LyricsRow key={t.id} track={t} c={c} phone={phone} />
+          ))}
           {more(todo.length)}
-          <NotFoundGroup songs={h.lyricsNotFound.filter((t) => lyricState[t.id] !== 'found')} c={c} />
         </>
       )
-    }
+      break
     case 'duplicate':
-      return (
+      rows = (
         <>
-          <div className="hl-dup-container" role="list">
-            {h.duplicates.slice(0, shown).map((g) => (
-              <DupCard key={g.id} group={g} c={c} />
-            ))}
-          </div>
+          {h.duplicates.slice(0, shown).map((g) => (
+            <DupCard key={g.id} group={g} c={c} phone={phone} />
+          ))}
           {more(h.duplicates.length)}
         </>
       )
+      break
     case 'bitrate':
-      return (
+      rows = (
         <>
-          <div className="dt-list has-cover hl-list" role="list">
-            {h.bitrate.slice(0, shown).map((b, i) => (
-              <BitrateRow key={b.track.id} index={i} track={b.track} why={b.why} c={c} />
-            ))}
-          </div>
+          {h.bitrate.slice(0, shown).map((b) => (
+            <BitrateRow key={b.track.id} track={b.track} why={b.why} c={c} phone={phone} />
+          ))}
           {more(h.bitrate.length)}
         </>
       )
+      break
   }
-}
 
-const EMPTY: Record<IssueKind, { title: string; body: string }> = {
-  cover: { title: 'Every album has cover artwork', body: 'No albums in your library are missing artwork.' },
-  lyrics: { title: 'Every song has lyrics', body: 'All tracks have synced or plain lyrics.' },
-  genre: { title: 'Every album has a genre', body: 'All albums in your library have genres assigned.' },
-  year: { title: 'Every album has a year', body: 'No albums in your library are missing release years.' },
-  duplicate: { title: 'No likely duplicates', body: 'No duplicate songs found by ISRC or title and duration.' },
-  bitrate: { title: 'No low-bitrate files', body: `All FLAC tracks meet high quality standards (>= ${LOW_KBPS} kbit/s, >= 44.1 kHz).` },
+  const bulk =
+    kind === 'lyrics' && todo.length > 0 && !job.running ? (
+      <Button variant="outlined" size="sm" icon="travel_explore" onClick={() => void fetchLyrics(todo.map((t) => t.id))}>
+        {phone ? 'Look up all' : `Look up all · ${fmtN(todo.length)}`}
+      </Button>
+    ) : null
+
+  return (
+    <section className="sn-lh-sec">
+      {n > 0 && (
+        <div className="sn-lh-sec-head">
+          <div>
+            <h2>{K.title}</h2>
+            <p>{K.hint}</p>
+          </div>
+          {bulk}
+        </div>
+      )}
+      {kind === 'lyrics' && <LyricsJob />}
+      <div className="sn-lh-list">
+        {n > 0 ? (
+          rows
+        ) : (
+          <div className="sn-lh-empty">
+            <span className="ic">
+              <Icon name="check" />
+            </span>
+            <b>{K.clear[0]}</b>
+            <span>{K.clear[1]}</span>
+          </div>
+        )}
+      </div>
+      {kind === 'lyrics' && <NotFoundGroup songs={notFound} c={c} phone={phone} />}
+    </section>
+  )
 }
 
 /* ── Pieces ─────────────────────────────────────────── */
 
-function Art({ album, name }: { album?: Album; name: string }) {
-  const url = useCover(album?.cover)
-  return url ? (
-    <img src={url} alt="" loading="lazy" decoding="async" />
-  ) : (
-    <span className="hl-mono">{monogram(name)}</span>
-  )
-}
-
-interface RowProps {
-  n: number
-  art: ReactNode
-  title: ReactNode
-  sub: ReactNode
-  status?: ReactNode
-  duration?: ReactNode
-  actions: ReactNode
-  panel?: ReactNode
-  expanded?: boolean
-  isPlaying?: boolean
-  nowPlaying?: boolean
-  onPlay?: () => void
-}
-
-function Row({
-  n,
-  art,
-  title,
-  sub,
-  status,
-  duration,
-  actions,
-  panel,
-  expanded,
-  isPlaying,
-  nowPlaying,
-  onPlay,
-}: RowProps) {
-  const play = (e: MouseEvent) => {
-    e.stopPropagation()
-    if (!onPlay) return
-    onPlay()
-  }
-
+function NoCover() {
   return (
-    <div
-      className={`dt-row ${expanded ? 'is-open' : ''} ${isPlaying ? 'is-current' : ''}`}
-      role="row"
-      onClick={(e) => {
-        if ((e.target as HTMLElement).closest('a, button, input, form')) return
-        if (onPlay) onPlay()
-      }}
-    >
-      <div className="hl-row-main">
-        <div className="dt-num">
-          {isPlaying ? (
-            <AlbumEq color="var(--brand)" height={14} on={nowPlaying} />
-          ) : (
-            <span className="dt-n">{n}</span>
-          )}
-          {onPlay && (
-            <button
-              type="button"
-              className="dt-play"
-              tabIndex={-1}
-              aria-label={isPlaying && nowPlaying ? 'Pause' : 'Play'}
-              onClick={play}
-            >
-              <Icon name={isPlaying && nowPlaying ? 'pauseF' : 'playF'} />
-            </button>
-          )}
-        </div>
-        <span className="dt-cover" aria-hidden>
-          {art}
-        </span>
-        <div className="dt-text">
-          <div className="dt-t">{title}</div>
-          <div className="dt-s">{sub}</div>
-        </div>
-        {status && <div className="hl-row-stat">{status}</div>}
-        {duration && <div className="dt-dur">{duration}</div>}
-        <div className="hl-actions">{actions}</div>
-      </div>
-      {panel && <div className="hl-panel">{panel}</div>}
+    <div className="sn-art sn-lh-nocover">
+      <Icon name="image" />
     </div>
   )
 }
 
-const albumLink = (a: Album) => (
-  <a className="hl-link-title" href={albumHref(a.id)}>
-    {a.title}
-  </a>
-)
+function Spin() {
+  return <Icon name="progress_activity" className="sn-lh-spin" />
+}
 
-const albumSub = (a: Album, c: Catalogue) => {
-  const n = Object.values(c.tracks).filter((t) => t.albumId === a.id).length
+/** One row (DS HlRow): art, what it is, why it's here, the fix, ignore. `fix` shows below the row. */
+function Row({ art, title, sub, status, action, ignore, fix, onPlay }: { art: ReactNode; title: ReactNode; sub: ReactNode; status?: ReactNode; action?: ReactNode; ignore?: ReactNode; fix?: ReactNode; onPlay?: () => void }) {
   return (
-    <>
-      <a href={artistHref(a.artistId)} className="hl-plain">
-        {a.artist}
-      </a>
-      <span className="hl-dot-sep">·</span>
-      <span>{plural(n, 'song', 'songs')}</span>
-      {a.year ? (
-        <>
-          <span className="hl-dot-sep">·</span>
-          <span>{a.year}</span>
-        </>
-      ) : null}
-    </>
+    <div className={`sn-lh-row ${fix ? 'is-open' : ''}`}>
+      <div
+        className="sn-lh-row-main"
+        onClick={(e) => {
+          if (!onPlay || (e.target as HTMLElement).closest('a, button, input, form')) return
+          onPlay()
+        }}
+      >
+        {art}
+        <div className="sn-lh-row-text">
+          <b>{title}</b>
+          <span>{sub}</span>
+        </div>
+        {status && <div className="sn-lh-row-status">{status}</div>}
+        <div className="sn-lh-row-acts">
+          {action}
+          {ignore}
+        </div>
+      </div>
+      {fix && <div className="sn-lh-fix">{fix}</div>}
+    </div>
   )
 }
 
-function IgnoreBtn({ kind, id, label = 'Ignore' }: { kind: IssueKind; id: string; label?: string }) {
+function Ignore({ kind, id, label = 'Ignore on this device' }: { kind: IssueKind; id: string; label?: string }) {
   const toast = useToast()
   return (
     <IconButton
-      icon="x"
+      icon="visibility_off"
       size="sm"
+      bare
       label={label}
+      title={label}
       onClick={() => {
         healthStore.ignore(kind, [id])
-        toast.show({
-          icon: 'x',
-          mutedIcon: true,
-          text: 'Hidden from this list.',
-          meta: 'This device only',
-          action: { label: 'Undo', onClick: () => healthStore.unignore(kind, [id]) },
-        })
+        toast.show({ icon: 'visibility_off', text: 'Ignored on this device', action: { label: 'Undo', onClick: () => healthStore.unignore(kind, [id]) } })
       }}
     />
   )
 }
 
+const albumSub = (a: Album, c: Catalogue) => {
+  const n = Object.values(c.tracks).filter((t) => t.albumId === a.id).length
+  return [a.artist, a.year ?? 'No year', plural(n, 'song', 'songs')].join(' · ')
+}
+
+const Note = ({ children, error }: { children: ReactNode; error?: boolean }) => (
+  <div className={`sn-lh-fix-head ${error ? 'is-error' : ''}`}>
+    <span>{children}</span>
+  </div>
+)
+
+function useTrackPlay(track: Track) {
+  const now = useNowPlaying()
+  const isPlaying = now.id === track.id
+  return {
+    isPlaying,
+    play: () => {
+      if (isPlaying) playerStore.toggle()
+      else playList([track.id], { kind: 'library', id: `health-${track.id}`, label: track.title })
+    },
+  }
+}
+
 /* ── Covers ─────────────────────────────────────────── */
 
-function CoverRow({ index, album, c }: { index: number; album: Album; c: Catalogue }) {
+function CoverRow({ album, c, phone }: { album: Album; c: Catalogue; phone: boolean }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -456,108 +411,80 @@ function CoverRow({ index, album, c }: { index: number; album: Album; c: Catalog
       setCands(await coverCandidates(album))
     } catch {
       setCands([])
-      setError('Could not reach MusicBrainz — check your network connection.')
+      setError('Couldn’t reach MusicBrainz. Check your connection.')
     }
   }
-
   const save = async (src: Blob | string[], what: string) => {
     setBusy(true)
     setError(null)
     try {
       await setAlbumCover(album.id, src)
-      toast.show({ icon: 'check', text: `Cover saved for ${album.title}.`, meta: what })
+      toast.show({ icon: 'check', text: `Cover saved for “${album.title}”`, meta: what })
     } catch (e) {
       setError(errText(e))
       setBusy(false)
     }
   }
-
   const shownCands = (cands ?? []).filter((x) => !bad.has(x.id))
 
   return (
     <Row
-      n={index + 1}
-      art={<Art album={album} name={album.artist} />}
-      title={albumLink(album)}
+      art={<NoCover />}
+      title={<a href={albumHref(album.id)}>{album.title}</a>}
       sub={albumSub(album, c)}
-      expanded={open}
-      actions={
-        <>
-          <Button
-            variant={open ? 'primary' : 'secondary'}
-            size="sm"
-            icon="search"
-            disabled={busy}
-            onClick={() => void find()}
-          >
-            {open ? 'Hide matches' : 'Find cover'}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon="upload"
-            disabled={busy}
-            onClick={() => file.current?.click()}
-          >
-            Choose file
-          </Button>
-          <input
-            ref={file}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (f) void save(f, 'from your file')
-            }}
-          />
-          <IgnoreBtn kind="cover" id={album.id} />
-        </>
+      action={
+        <Button variant={open ? 'text' : 'outlined'} size="sm" icon={open ? undefined : 'image_search'} disabled={busy} onClick={() => void find()}>
+          {open ? 'Close' : phone ? 'Find' : 'Find cover'}
+        </Button>
       }
-      panel={
+      ignore={<Ignore kind="cover" id={album.id} />}
+      fix={
         open && (
           <>
+            <div className="sn-lh-fix-head">
+              <span>{cands === null ? 'Looking for covers…' : shownCands.length ? `${plural(shownCands.length, 'match', 'matches')} for “${album.title}”` : error ? '' : 'No match found online. Choose an image file instead.'}</span>
+              <Button variant="text" size="sm" icon="upload_file" disabled={busy} onClick={() => file.current?.click()}>
+                Choose a file
+              </Button>
+              <input
+                ref={file}
+                type="file"
+                accept="image/*"
+                hidden
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  e.target.value = ''
+                  if (f) void save(f, 'From your file')
+                }}
+              />
+            </div>
             {cands === null ? (
-              <div className="hl-cands">
+              <div className="sn-lh-covers">
                 {[0, 1, 2].map((i) => (
-                  <Skeleton key={i} width={112} height={112} radius={14} />
+                  <Skeleton key={i} width="100%" height={150} radius={6} />
                 ))}
               </div>
-            ) : shownCands.length ? (
-              <div className="hl-cands">
-                {shownCands.map((x) => (
-                  <button
-                    key={x.id}
-                    type="button"
-                    className="hl-cand"
-                    disabled={busy}
-                    onClick={() => void save(x.full, x.source)}
-                    title={`${x.source} · ${x.caption}`}
-                  >
-                    <img src={x.thumb} alt="" onError={() => setBad((s) => new Set(s).add(x.id))} />
-                    <span className="hl-cand-badge">{x.source}</span>
-                  </button>
-                ))}
-              </div>
-            ) : error ? null : (
-              <div className="hl-note">
-                <Icon name="info" size={16} />
-                <span>No match found online. Choose an image file instead.</span>
-              </div>
+            ) : (
+              shownCands.length > 0 && (
+                <div className="sn-lh-covers">
+                  {shownCands.map((x, i) => (
+                    <button key={x.id} type="button" className={`sn-lh-cover ${i === 0 ? 'is-best' : ''}`} disabled={busy} onClick={() => void save(x.full, x.source)} title={x.caption}>
+                      <span className="sn-art">
+                        <img src={x.thumb} alt="" onError={() => setBad((s) => new Set(s).add(x.id))} />
+                      </span>
+                      <b>{x.source}</b>
+                      <span>{x.caption}</span>
+                    </button>
+                  ))}
+                </div>
+              )
             )}
             {busy && (
-              <div className="hl-note">
-                <Icon name="autorenew" size={16} className="hl-spin" />
-                <span>Saving the cover…</span>
-              </div>
+              <Note>
+                <Spin /> Saving the cover…
+              </Note>
             )}
-            {error && (
-              <div className="hl-note is-error">
-                <Icon name="alert" size={16} />
-                <span>{error}</span>
-              </div>
-            )}
+            {error && <Note error>{error}</Note>}
           </>
         )
       }
@@ -567,7 +494,7 @@ function CoverRow({ index, album, c }: { index: number; album: Album; c: Catalog
 
 /* ── Year ───────────────────────────────────────────── */
 
-function YearRow({ index, album, c }: { index: number; album: Album; c: Catalogue }) {
+function YearRow({ album, c }: { album: Album; c: Catalogue }) {
   const toast = useToast()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -587,101 +514,67 @@ function YearRow({ index, album, c }: { index: number; album: Album; c: Catalogu
       setSugg(await yearSuggestions(album))
     } catch {
       setSugg([])
-      setError('Could not reach MusicBrainz — type the year instead.')
+      setError('Couldn’t reach MusicBrainz. Type the year instead.')
     }
   }
-
   const save = async (year: number) => {
     setBusy(true)
     setError(null)
     try {
       const prev = await setAlbumYear(album.id, year)
-      toast.show({
-        icon: 'check',
-        text: `${album.title} is from ${year}.`,
-        action: { label: 'Undo', onClick: () => void setAlbumYear(album.id, prev ?? null).catch(() => undefined) },
-      })
+      toast.show({ icon: 'check', text: `Year ${year} saved for “${album.title}”`, action: { label: 'Undo', onClick: () => void setAlbumYear(album.id, prev ?? null).catch(() => undefined) } })
     } catch (e) {
       setError(errText(e))
       setBusy(false)
     }
   }
-
   const typedYear = Number(typed)
   const valid = /^\d{4}$/.test(typed) && typedYear >= 1900 && typedYear <= new Date().getFullYear() + 1
 
   return (
     <Row
-      n={index + 1}
-      art={<Art album={album} name={album.artist} />}
-      title={albumLink(album)}
+      art={<Art fileId={album.cover} />}
+      title={<a href={albumHref(album.id)}>{album.title}</a>}
       sub={albumSub(album, c)}
-      expanded={open}
-      actions={
-        <>
-          <Button
-            variant={open ? 'primary' : 'secondary'}
-            size="sm"
-            icon="today"
-            disabled={busy}
-            onClick={() => void look()}
-          >
-            {open ? 'Hide' : 'Look up'}
-          </Button>
-          <IgnoreBtn kind="year" id={album.id} />
-        </>
+      action={
+        <Button variant={open ? 'text' : 'outlined'} size="sm" icon={open ? undefined : 'travel_explore'} disabled={busy} onClick={() => void look()}>
+          {open ? 'Close' : 'Look up'}
+        </Button>
       }
-      panel={
+      ignore={<Ignore kind="year" id={album.id} />}
+      fix={
         open && (
           <>
-            <div className="hl-chips">
-              {sugg === null && <Skeleton width={140} height={36} radius={999} />}
-              {sugg?.map((s) => (
-                <button
-                  key={s.year}
-                  type="button"
-                  className="hl-chip"
-                  disabled={busy}
-                  onClick={() => void save(s.year)}
-                  title={s.title}
-                >
-                  <b>{s.year}</b>
-                  <span className="hl-chip-source">{s.source}</span>
-                </button>
-              ))}
-              <form
-                className="hl-inline-form"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (valid) void save(typedYear)
-                }}
-              >
-                <input
-                  className="hl-input sm-num"
-                  inputMode="numeric"
-                  maxLength={4}
-                  placeholder="YYYY"
-                  aria-label="Year"
-                  value={typed}
-                  onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))}
-                />
-                <Button variant="secondary" size="sm" type="submit" disabled={!valid || busy}>
-                  Save
-                </Button>
-              </form>
-            </div>
-            {sugg && !sugg.length && !error && (
-              <div className="hl-note">
-                <Icon name="info" size={16} />
-                <span>Nothing found online for this title. Type the year above.</span>
+            <Note>{sugg === null ? 'Looking it up…' : sugg.length ? 'Found online' : error ? '' : 'Nothing found online for this title. Type the year.'}</Note>
+            {sugg === null && <Skeleton width={320} height={48} radius={8} />}
+            {sugg && sugg.length > 0 && (
+              <div className="sn-lh-years">
+                {sugg.map((s) => (
+                  <button key={`${s.year}-${s.source}`} type="button" className="sn-lh-year" disabled={busy} onClick={() => void save(s.year)}>
+                    <b>{s.year}</b>
+                    <span>
+                      <span className="t">{s.title || album.title}</span>
+                      <span>{s.source}</span>
+                    </span>
+                    <Icon name="chevron_right" />
+                  </button>
+                ))}
               </div>
             )}
-            {error && (
-              <div className="hl-note is-error">
-                <Icon name="alert" size={16} />
-                <span>{error}</span>
-              </div>
-            )}
+            <form
+              className="sn-lh-type"
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (valid) void save(typedYear)
+              }}
+            >
+              <span>Or type it</span>
+              <input className="sn-lh-input" inputMode="numeric" maxLength={4} placeholder="Year" aria-label="Year" value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))} />
+              <Button variant="primary" size="sm" type="submit" disabled={!valid || busy}>
+                Save
+              </Button>
+            </form>
+            {error && <Note error>{error}</Note>}
           </>
         )
       }
@@ -691,117 +584,72 @@ function YearRow({ index, album, c }: { index: number; album: Album; c: Catalogu
 
 /* ── Genre ──────────────────────────────────────────── */
 
-function GenreRow({ index, album, c }: { index: number; album: Album; c: Catalogue }) {
+function GenreRow({ album, c, phone }: { album: Album; c: Catalogue; phone: boolean }) {
   const toast = useToast()
   const { doc } = useGenres()
   const [open, setOpen] = useState(false)
   const [pick, setPick] = useState<string[]>([])
   const [typed, setTyped] = useState('')
   const sugg = useMemo(() => (open ? genreSuggestions(c, doc, album) : null), [open, c, doc, album])
-
-  const toggle = (g: string) =>
-    setPick((p) =>
-      p.some((x) => x.toLowerCase() === g.toLowerCase())
-        ? p.filter((x) => x.toLowerCase() !== g.toLowerCase())
-        : [...p, g],
-    )
-
+  const has = (g: string) => pick.some((x) => x.toLowerCase() === g.toLowerCase())
+  const toggle = (g: string) => setPick((p) => (has(g) ? p.filter((x) => x.toLowerCase() !== g.toLowerCase()) : [...p, g]))
   const save = (list: string[]) => {
     if (!list.length) return
     setAlbumGenres(album.id, list)
-    toast.show({
-      icon: 'check',
-      text: `${album.title}: ${list.join(', ')}.`,
-      meta: 'Genre saved',
-      action: { label: 'Undo', onClick: () => setAlbumGenres(album.id, []) },
-    })
+    toast.show({ icon: 'check', text: `Genre saved for “${album.title}”`, meta: list.join(', '), action: { label: 'Undo', onClick: () => setAlbumGenres(album.id, []) } })
   }
-
   const addTyped = () => {
     const g = typed.trim()
     if (!g) return
-    if (!pick.some((x) => x.toLowerCase() === g.toLowerCase())) setPick((p) => [...p, g])
+    if (!has(g)) setPick((p) => [...p, g])
     setTyped('')
   }
-
-  const chip = (g: string) => {
-    const on = pick.some((x) => x.toLowerCase() === g.toLowerCase())
-    return (
-      <button
-        key={g}
-        type="button"
-        className={`hl-chip ${on ? 'is-on' : ''}`}
-        aria-pressed={on}
-        onClick={() => toggle(g)}
-      >
-        {on && <Icon name="done" size={16} />}
-        <span>{g}</span>
-      </button>
-    )
-  }
+  const chip = (g: string) => (
+    <Chip key={g} check selected={has(g)} onClick={() => toggle(g)}>
+      {g}
+    </Chip>
+  )
+  const typedExtra = pick.filter((g) => !sugg?.fromArtist.includes(g) && !sugg?.common.includes(g))
 
   return (
     <Row
-      n={index + 1}
-      art={<Art album={album} name={album.artist} />}
-      title={albumLink(album)}
+      art={<Art fileId={album.cover} />}
+      title={<a href={albumHref(album.id)}>{album.title}</a>}
       sub={albumSub(album, c)}
-      expanded={open}
-      actions={
-        <>
-          <Button
-            variant={open ? 'primary' : 'secondary'}
-            size="sm"
-            icon="smart"
-            onClick={() => setOpen((o) => !o)}
-          >
-            {open ? 'Close' : 'Set genre'}
-          </Button>
-          <IgnoreBtn kind="genre" id={album.id} />
-        </>
+      action={
+        <Button variant={open ? 'text' : 'outlined'} size="sm" icon={open ? undefined : 'sell'} onClick={() => setOpen((o) => !o)}>
+          {open ? 'Close' : phone ? 'Set' : 'Set genre'}
+        </Button>
       }
-      panel={
-        open && sugg && (
+      ignore={<Ignore kind="genre" id={album.id} />}
+      fix={
+        open &&
+        sugg && (
           <>
             {sugg.fromArtist.length > 0 && (
-              <div className="hl-group">
-                <span className="hl-glabel">Other albums by {album.artist}</span>
-                <div className="hl-chips">{sugg.fromArtist.map(chip)}</div>
+              <div className="sn-lh-gsec">
+                <span className="sn-lh-k">On {album.artist}’s other albums</span>
+                <div className="sn-lh-chips">{sugg.fromArtist.map(chip)}</div>
               </div>
             )}
             {sugg.common.length > 0 && (
-              <div className="hl-group">
-                <span className="hl-glabel">Popular genres in your library</span>
-                <div className="hl-chips">{sugg.common.map(chip)}</div>
+              <div className="sn-lh-gsec">
+                <span className="sn-lh-k">Most used in your library</span>
+                <div className="sn-lh-chips">{[...sugg.common, ...typedExtra].map(chip)}</div>
               </div>
             )}
             <form
-              className="hl-inline-form"
+              className="sn-lh-type"
               onSubmit={(e) => {
                 e.preventDefault()
                 if (typed.trim()) addTyped()
                 else save(pick)
               }}
             >
-              <input
-                className="hl-input hl-input-wide"
-                placeholder="Type a genre…"
-                aria-label="Genre"
-                value={typed}
-                onChange={(e) => setTyped(e.target.value)}
-              />
-              <Button variant="ghost" size="sm" disabled={!typed.trim()} onClick={addTyped}>
-                Add
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                icon="done"
-                type="button"
-                disabled={!pick.length}
-                onClick={() => save(pick)}
-              >
-                Save{pick.length ? ` · ${pick.join(', ')}` : ''}
+              <input className="sn-lh-input sn-lh-input--wide" placeholder="Type another genre" aria-label="Genre" value={typed} onChange={(e) => setTyped(e.target.value)} onBlur={addTyped} />
+              <span className="sn-lh-picked">{pick.length ? `Saves as ${pick.join(', ')}` : 'Pick or type at least one'}</span>
+              <Button variant="primary" size="sm" disabled={!pick.length} onClick={() => save(pick)}>
+                Save
               </Button>
             </form>
           </>
@@ -813,358 +661,222 @@ function GenreRow({ index, album, c }: { index: number; album: Album; c: Catalog
 
 /* ── Lyrics ─────────────────────────────────────────── */
 
-function LyricsBar({ songs }: { songs: Track[] }) {
+function LyricsJob() {
   const { job } = useHealthState()
-  const pct = job.total ? Math.min(1, job.done / job.total) : 0
-  const left = songs.length
-  const tail = [
-    job.missed ? `${fmtN(job.missed)} not on LRCLIB` : '',
-    job.failed ? `${fmtN(job.failed)} couldn't be reached` : '',
-  ].filter(Boolean)
-
+  const tail = [job.missed ? `${fmtN(job.missed)} not on LRCLIB` : '', job.failed ? `${fmtN(job.failed)} couldn’t be reached` : ''].filter(Boolean)
+  let title: string
+  let sub: string
+  let icon: ReactNode = <Icon name="check_circle" className="ok" />
+  if (job.running) {
+    title = 'Looking up lyrics on LRCLIB'
+    sub = `${fmtN(job.done)} of ${plural(job.total, 'song', 'songs')} · ${fmtN(job.found)} found so far · keeps going if you leave this page`
+    icon = <Spin />
+  } else if (job.offline) {
+    title = 'LRCLIB isn’t answering'
+    sub = 'Several requests in a row failed. Try again in a moment.'
+    icon = <Icon name="cloud_off" />
+  } else if (job.error) {
+    title = 'Lyrics found, but they couldn’t be saved'
+    sub = job.error
+    icon = <Icon name="error" />
+  } else if (job.total && job.done) {
+    title = 'Done looking up lyrics'
+    sub = [job.saved ? `${fmtN(job.saved)} found` : 'No new lyrics found', ...tail].join(' · ')
+  } else return null
   return (
-    <div className="hl-bar">
-      <div className="hl-bar-icon" aria-hidden>
-        <Icon name="lyrics" size={24} />
-      </div>
-      <div className="hl-bar-text">
-        {job.running ? (
-          <>
-            <div className="hl-bar-title">Fetching lyrics from LRCLIB</div>
-            <div className="hl-bar-sub">
-              {fmtN(job.done)} of {fmtN(job.total)} · {fmtN(job.found)} found
-              {tail.length ? ` · ${tail.join(' · ')}` : ''}
-            </div>
-          </>
-        ) : job.offline ? (
-          <>
-            <div className="hl-bar-title">LRCLIB is not responding</div>
-            <div className="hl-bar-sub">Several requests in a row failed · Try again in a moment</div>
-          </>
-        ) : job.error ? (
-          <>
-            <div className="hl-bar-title">Lyrics found, but could not save</div>
-            <div className="hl-bar-sub">{job.error}</div>
-          </>
-        ) : job.total && job.done ? (
-          <>
-            <div className="hl-bar-title">
-              {job.saved ? `Lyrics saved for ${plural(job.saved, 'song', 'songs')}` : 'No new lyrics found'}
-            </div>
-            <div className="hl-bar-sub">{tail.length ? tail.join(' · ') : 'All done'}</div>
-          </>
-        ) : (
-          <>
-            <div className="hl-bar-title">
-              {left ? `${plural(left, 'song', 'songs')} to look up` : 'Every song has been looked up'}
-            </div>
-            <div className="hl-bar-sub">Synced (LRC) lyrics when available, otherwise plain text lyrics</div>
-          </>
-        )}
-      </div>
-      <div className="hl-bar-actions">
-        {job.running ? (
-          <Button variant="secondary" size="sm" onClick={cancelLyrics}>
+    <div className="sn-lh-job">
+      <div className="sn-lh-job-top">
+        {icon}
+        <div>
+          <b>{title}</b>
+          <span>{sub}</span>
+        </div>
+        {job.running && (
+          <Button variant="text" size="sm" onClick={cancelLyrics}>
             Stop
           </Button>
-        ) : (
-          <Button
-            variant="primary"
-            size="sm"
-            icon="lyrics"
-            disabled={!left}
-            onClick={() => void fetchLyrics(songs.map((t) => t.id))}
-          >
-            Fetch all
-          </Button>
         )}
       </div>
-      {job.running && <LinearProgress className="hl-bar-track" value={pct} />}
-    </div>
-  )
-}
-
-/** Songs LRCLIB had nothing for: kept out of the to-do list, folded by default. */
-function NotFoundGroup({ songs, c }: { songs: Track[]; c: Catalogue }) {
-  const [open, setOpen] = useState(false)
-  const { job } = useHealthState()
-  if (!songs.length) return null
-  return (
-    <div className="hl-nf">
-      <div className="hl-nf-head">
-        <button type="button" className={`hl-nf-toggle ${open ? 'is-open' : ''}`} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <Icon name="chevD" size={20} />
-          <span className="hl-nf-title">Not on LRCLIB</span>
-          <span className="hl-nf-count">{fmtN(songs.length)}</span>
-        </button>
-        <span className="hl-nf-hint">LRCLIB has no lyrics for these yet · Retry later, or hide the instrumentals</span>
-        <Button
-          variant="secondary"
-          size="sm"
-          icon="refresh"
-          disabled={job.running}
-          onClick={() => void fetchLyrics(songs.map((t) => t.id), { force: true })}
-        >
-          Retry all
-        </Button>
-      </div>
-      {open && (
-        <div className="dt-list has-cover hl-list" role="list">
-          {songs.map((t, i) => (
-            <LyricsRow key={t.id} index={i} track={t} c={c} />
-          ))}
-        </div>
+      {job.running && (
+        <span className="sn-lh-job-bar">
+          <i style={{ width: `${job.total ? Math.min(100, (job.done / job.total) * 100) : 0}%` }} />
+        </span>
       )}
     </div>
   )
 }
 
-function LyricsRow({ index, track, c }: { index: number; track: Track; c: Catalogue }) {
+/** Songs LRCLIB had nothing for: kept out of the to-do list, folded by default. */
+function NotFoundGroup({ songs, c, phone }: { songs: Track[]; c: Catalogue; phone: boolean }) {
+  const [open, setOpen] = useState(false)
+  const { job } = useHealthState()
+  if (!songs.length) return null
+  return (
+    <>
+      <button type="button" className="sn-lh-nf" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <Icon name="search_off" />
+        <div>
+          <b>Not on LRCLIB · {plural(songs.length, 'song', 'songs')}</b>
+          <span>Looked up already. Retry later, add lyrics to the file, or ignore the instrumentals.</span>
+        </div>
+        <Icon name={open ? 'expand_less' : 'expand_more'} />
+      </button>
+      {open && (
+        <>
+          <div>
+            <Button variant="outlined" size="sm" icon="refresh" disabled={job.running} onClick={() => void fetchLyrics(songs.map((t) => t.id), { force: true })}>
+              Retry all
+            </Button>
+          </div>
+          <div className="sn-lh-list">
+            {songs.map((t) => (
+              <LyricsRow key={t.id} track={t} c={c} phone={phone} />
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  )
+}
+
+function LyricsRow({ track, c, phone }: { track: Track; c: Catalogue; phone: boolean }) {
   const { lyricState, misses } = useHealthState()
   const album = c.albums[track.albumId]
   const s = lyricState[track.id]
   const missed = !!misses[track.id]
-  const now = useNowPlaying()
-  const isPlaying = now.id === track.id
-
-  const statusPill =
+  const { isPlaying, play } = useTrackPlay(track)
+  const word = s === 'looking' ? 'Looking it up…' : s === 'none' || (missed && !s) ? 'Not on LRCLIB' : s === 'failed' ? 'Couldn’t reach LRCLIB' : s === 'error' ? 'Couldn’t save' : null
+  const status =
     s === 'looking' ? (
-      <span className="hl-status-pill is-active">
-        <span className="hl-pulse-dot" /> Searching…
+      <span className="sn-lh-pill">
+        <Spin />
+        Looking
       </span>
-    ) : s === 'none' || (missed && !s) ? (
-      <span className="hl-status-pill is-muted">Not on LRCLIB</span>
-    ) : s === 'failed' ? (
-      <span className="hl-status-pill is-error">Couldn't reach LRCLIB</span>
-    ) : s === 'error' ? (
-      <span className="hl-status-pill is-error">Save failed</span>
+    ) : word ? (
+      <span className="sn-lh-pill is-muted">{word}</span>
     ) : undefined
-
+  const retry = missed || s === 'failed' || s === 'error'
   return (
     <Row
-      n={index + 1}
-      art={<Art album={album} name={track.artist} />}
+      art={<Art fileId={album?.cover} hover="play" playing={isPlaying} />}
       title={track.title}
-      sub={
-        <>
-          <span>{track.artist}</span>
-          {album ? (
-            <>
-              <span className="hl-dot-sep">·</span>
-              <a className="hl-plain" href={albumHref(track.albumId)}>
-                {album.title}
-              </a>
-            </>
-          ) : null}
-        </>
+      sub={phone && word ? word : [track.artist, album?.title].filter(Boolean).join(' · ')}
+      status={phone ? undefined : status}
+      onPlay={play}
+      action={
+        <Button variant="outlined" size="sm" disabled={s === 'looking'} onClick={() => void fetchLyrics([track.id], { force: true })}>
+          {retry ? 'Retry' : phone ? 'Find' : 'Look up'}
+        </Button>
       }
-      status={statusPill}
-      duration={track.duration ? formatTime(track.duration) : '—'}
-      isPlaying={isPlaying}
-      nowPlaying={now.playing}
-      onPlay={() => {
-        if (isPlaying) playerStore.toggle()
-        else playList([track.id], { kind: 'library', id: `health-${track.id}`, label: track.title })
-      }}
-      actions={
-        <>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={missed || s === 'failed' || s === 'error' ? 'refresh' : 'lyrics'}
-            disabled={s === 'looking'}
-            onClick={() => void fetchLyrics([track.id], { force: true })}
-          >
-            {missed || s === 'failed' || s === 'error' ? 'Retry' : 'Fetch'}
-          </Button>
-          <IgnoreBtn kind="lyrics" id={track.id} label="Instrumental / ignore" />
-        </>
-      }
+      ignore={<Ignore kind="lyrics" id={track.id} label="Instrumental · ignore" />}
     />
   )
 }
 
 /* ── Duplicates ─────────────────────────────────────── */
 
-function DupCard({ group, c }: { group: DupGroup; c: Catalogue }) {
+function DupCard({ group, c, phone }: { group: DupGroup; c: Catalogue; phone: boolean }) {
   const toast = useToast()
   const now = useNowPlaying()
   const tracks = group.trackIds.map((id) => c.tracks[id]).filter(Boolean)
   if (tracks.length < 2) return null
-  const keep = (id: string) =>
-    void removeFromLibraryOp(toast, { kind: 'track', trackIds: tracks.filter((t) => t.id !== id).map((t) => t.id) })
+  const keep = (id: string) => void removeFromLibraryOp(toast, { kind: 'track', trackIds: tracks.filter((t) => t.id !== id).map((t) => t.id) })
+  const why = group.why === 'isrc' ? 'Same ISRC' : phone ? 'Same title and artist' : 'Same title, artist and length'
 
   return (
-    <div className="hl-dup-group">
-      <div className="hl-dup-head">
-        <div className="hl-dup-head-left">
-          <span className="hl-dup-tag">
-            <Icon name="queue" size={16} />
-            <span>{group.why === 'isrc' ? 'Matching ISRC' : 'Matching title & artist'}</span>
-          </span>
-          <span className="hl-dup-count">{plural(tracks.length, 'version', 'versions')}</span>
-        </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => healthStore.ignore('duplicate', [group.id])}
-        >
-          Keep all
+    <div className="sn-lh-dup">
+      <div className="sn-lh-dup-head">
+        <span className="sn-lh-pill">
+          <Icon name="content_copy" />
+          {why}
+        </span>
+        {!phone && <span className="sn-lh-k">{tracks.length} copies</span>}
+        <span className="sp" />
+        <Button variant="text" size="sm" onClick={() => healthStore.ignore('duplicate', [group.id])}>
+          {tracks.length > 2 ? 'Keep all' : 'Keep both'}
         </Button>
       </div>
-      <div className="dt-list has-cover hl-dup-list">
-        {tracks.map((t, i) => {
-          const album = c.albums[t.albumId]
-          const k = kbpsOf(t)
-          const isPlaying = now.id === t.id
-          return (
-            <div
-              key={t.id}
-              className={`dt-row hl-dup-row ${isPlaying ? 'is-current' : ''} ${i === 0 ? 'is-best' : ''}`}
-              role="row"
-              onClick={(e) => {
-                if ((e.target as HTMLElement).closest('a, button')) return
-                if (isPlaying) playerStore.toggle()
-                else playList([t.id], { kind: 'library', id: `dup-${t.id}`, label: t.title })
-              }}
-            >
-              <div className="dt-num">
-                {isPlaying ? (
-                  <AlbumEq color="var(--brand)" height={14} on={now.playing} />
-                ) : (
-                  <span className="dt-n">{i + 1}</span>
+      {tracks.map((t, i) => {
+        const album = c.albums[t.albumId]
+        const k = kbpsOf(t)
+        const isPlaying = now.id === t.id
+        const play = () => (isPlaying ? playerStore.toggle() : playList([t.id], { kind: 'library', id: `dup-${t.id}`, label: t.title }))
+        const facts = [t.flac?.bitDepth ? `${t.flac.bitDepth}-bit` : null, t.flac?.sampleRate ? `${t.flac.sampleRate / 1000} kHz` : null, k ? `${fmtN(k)} kbit/s` : null, t.flac?.size ? fmtBytes(t.flac.size) : null, hasLyrics(t) ? 'Lyrics' : null].filter(Boolean).join(' · ')
+        return (
+          <div key={t.id} className={`sn-lh-dup-row ${i === 0 ? 'is-best' : ''}`} onClick={(e) => !(e.target as HTMLElement).closest('a, button') && play()}>
+            <Art fileId={album?.cover} hover="play" playing={isPlaying} />
+            <div className="sn-lh-row-text">
+              <b>
+                {t.title}
+                {i === 0 && (
+                  <span className="sn-lh-best">
+                    <Icon name="verified" />
+                    Best copy
+                  </span>
                 )}
-                <button
-                  type="button"
-                  className="dt-play"
-                  tabIndex={-1}
-                  aria-label={isPlaying && now.playing ? 'Pause' : 'Play'}
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (isPlaying) playerStore.toggle()
-                    else playList([t.id], { kind: 'library', id: `dup-${t.id}`, label: t.title })
-                  }}
-                >
-                  <Icon name={isPlaying && now.playing ? 'pauseF' : 'playF'} />
-                </button>
-              </div>
-              <span className="dt-cover" aria-hidden>
-                <Art album={album} name={t.artist} />
-              </span>
-              <div className="dt-text">
-                <div className="dt-t">
-                  {t.title}
-                  {i === 0 && (
-                    <span className="hl-best-badge">
-                      <Icon name="done" size={14} />
-                      <span>Best copy</span>
-                    </span>
-                  )}
-                </div>
-                <div className="dt-s">
-                  <span>{t.artist}</span>
-                  <span className="hl-dot-sep">·</span>
-                  <a className="hl-plain" href={albumHref(t.albumId)}>
-                    {album?.title ?? 'Unknown album'}
-                  </a>
-                  {album?.year ? (
-                    <>
-                      <span className="hl-dot-sep">·</span>
-                      <span>{album.year}</span>
-                    </>
-                  ) : null}
-                </div>
-              </div>
-              <div className="hl-row-stat hl-dup-facts">
-                <QualityBadge kind={qualityKind('flac', t.flac?.bitDepth, t.flac?.sampleRate)}>
-                  {qualityLabel('flac', { bitDepth: t.flac?.bitDepth, sampleRate: t.flac?.sampleRate })}
-                </QualityBadge>
-                <span className="hl-dup-fact-meta">
-                  {k ? `${k} kbit/s · ` : ''}
-                  {fmtBytes(t.flac?.size ?? 0)}
-                  {hasLyrics(t) && ' · Lyrics'}
-                </span>
-              </div>
-              <div className="dt-dur">{t.duration ? formatTime(t.duration) : '—'}</div>
-              <div className="hl-actions">
-                <Button
-                  variant={i === 0 ? 'primary' : 'secondary'}
-                  size="sm"
-                  onClick={() => keep(t.id)}
-                >
-                  Keep this one
-                </Button>
-              </div>
+              </b>
+              <span>{[album?.title ?? 'Unknown album', album?.year].filter(Boolean).join(' · ')}</span>
             </div>
-          )
-        })}
-      </div>
+            {!phone && (
+              <div className="sn-lh-dup-facts">
+                <QualityBadge kind={qualityKind('flac', t.flac?.bitDepth, t.flac?.sampleRate)}>{qualityLabel('flac', { bitDepth: t.flac?.bitDepth, sampleRate: t.flac?.sampleRate })}</QualityBadge>
+                <span>{facts}</span>
+              </div>
+            )}
+            {!phone && <span className="sn-lh-dur">{t.duration ? formatTime(t.duration) : '—'}</span>}
+            <Button variant={i === 0 ? 'primary' : 'outlined'} size="sm" onClick={() => keep(t.id)}>
+              {phone ? 'Keep' : 'Keep this one'}
+            </Button>
+          </div>
+        )
+      })}
     </div>
   )
 }
 
-/* ── Low bitrate ────────────────────────────────────── */
+/* ── Low quality ────────────────────────────────────── */
 
-function BitrateRow({ index, track, why, c }: { index: number; track: Track; why: string; c: Catalogue }) {
+function BitrateRow({ track, why, c, phone }: { track: Track; why: string; c: Catalogue; phone: boolean }) {
   const toast = useToast()
   const album = c.albums[track.albumId]
-  const now = useNowPlaying()
-  const isPlaying = now.id === track.id
-
+  const { isPlaying, play } = useTrackPlay(track)
+  const k = kbpsOf(track)
+  const where = [track.artist, album?.title].filter(Boolean).join(' · ')
   return (
     <Row
-      n={index + 1}
-      art={<Art album={album} name={track.artist} />}
+      art={<Art fileId={album?.cover} hover="play" playing={isPlaying} />}
       title={track.title}
-      sub={
-        <>
-          <span>{track.artist}</span>
-          {album ? (
-            <>
-              <span className="hl-dot-sep">·</span>
-              <a className="hl-plain" href={albumHref(track.albumId)}>
-                {album.title}
-              </a>
-            </>
-          ) : null}
-        </>
-      }
+      sub={phone ? [k ? `${fmtN(k)} kbit/s` : null, why].filter(Boolean).join(' · ') : where}
+      onPlay={play}
       status={
-        <div className="hl-bitrate-status">
-          <QualityBadge kind={qualityKind('flac', track.flac?.bitDepth, track.flac?.sampleRate)}>
-            {qualityLabel('flac', { bitDepth: track.flac?.bitDepth, sampleRate: track.flac?.sampleRate })}
-          </QualityBadge>
-          <span className="hl-why-pill">{why}</span>
-        </div>
+        phone ? undefined : (
+          <div className="sn-lh-kbps">
+            <span className="sn-lh-meter">
+              <i style={{ width: `${Math.min(100, ((k ?? 0) / 1000) * 100)}%` }} />
+              <b style={{ left: `${(LOW_KBPS / 1000) * 100}%` }} />
+            </span>
+            <span>
+              {k ? <b>{fmtN(k)} kbit/s</b> : null}
+              {k ? ' · ' : ''}
+              {why}
+            </span>
+          </div>
+        )
       }
-      duration={track.duration ? formatTime(track.duration) : '—'}
-      isPlaying={isPlaying}
-      nowPlaying={now.playing}
-      onPlay={() => {
-        if (isPlaying) playerStore.toggle()
-        else playList([track.id], { kind: 'library', id: `health-${track.id}`, label: track.title })
-      }}
-      actions={
-        <>
-          <Button
-            variant="secondary"
-            size="sm"
-            icon="upload"
-            onClick={() => {
-              go(href('upload'))
-              toast.show({
-                icon: 'upload',
-                text: 'Drop a better file of this song.',
-                meta: 'Upload → “Replace” keeps plays, likes and playlists',
-                duration: 7000,
-              })
-            }}
-          >
-            Replace file
-          </Button>
-          <IgnoreBtn kind="bitrate" id={track.id} />
-        </>
+      action={
+        <Button
+          variant="outlined"
+          size="sm"
+          icon={phone ? undefined : 'upload'}
+          onClick={() => {
+            go(href('upload'))
+            toast.show({ icon: 'upload', text: `Drop a better copy of “${track.title}”`, meta: 'Replacing keeps your plays, likes and playlists', duration: 7000 })
+          }}
+        >
+          Replace
+        </Button>
       }
+      ignore={<Ignore kind="bitrate" id={track.id} label="Sounds fine · ignore" />}
     />
   )
 }

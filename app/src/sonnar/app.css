@@ -301,3 +301,12 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-phone-screen .sn-up-row { grid-template-columns: 20px 44px minmax(0, 1fr) auto; }
 .sn-phone-screen .sn-up-found { display: none; }
 .sn-phone-screen .sn-pagehead-actions .sn-dropstrip { display: none; }
+
+/* Library health: an error line in a fix, the cover match image */
+.sn-lh-fix-head.is-error { color: var(--danger); }
+.sn-lh-fix-head > span { display: inline-flex; align-items: center; gap: 6px; }
+.sn-lh-cover .sn-art { aspect-ratio: 1; overflow: hidden; }
+.sn-lh-cover .sn-art img { width: 100%; height: 100%; object-fit: cover; }
+.sn-lh-cover:disabled, .sn-lh-year:disabled { opacity: .5; cursor: default; }
+.sn-lh-row-text b a { color: inherit; text-decoration: none; }
+.sn-lh-row-text b a:hover { text-decoration: underline; }
