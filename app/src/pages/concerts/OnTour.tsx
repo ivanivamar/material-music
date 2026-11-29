@@ -27,7 +27,7 @@ import { DateBlock, StatusChip, TicketsIcon, TicketsPill, hueVars } from './part
 export const ON_TOUR_ID = 'on-tour'
 
 /** The artist's upcoming shows, split by the home circle. */
-function useArtistShows(artistId: string) {
+export function useArtistShows(artistId: string) {
   const { data } = useLibrary()
   const st = useConcerts()
   const rel = useReleases()

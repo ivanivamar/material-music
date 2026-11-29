@@ -510,3 +510,36 @@ export function NewCard({ label, subtitle, icon = 'add', onClick, width }: { lab
     </button>
   )
 }
+
+/** DS FeatureCard: one release told big, horizontally: cover, kicker, title, subtitle, an action. */
+export function FeatureCard({ art, kicker, title, subtitle, onOpen, action }: { art: ArtProps; kicker?: ReactNode; title: ReactNode; subtitle?: ReactNode; onOpen?: () => void; action?: ReactNode }) {
+  return (
+    <div className="sn-feature" role={onOpen ? 'link' : undefined} tabIndex={onOpen ? 0 : undefined} onClick={(e) => !(e.target as HTMLElement).closest('button') && onOpen?.()}>
+      <Art {...art} />
+      <div className="sn-feature-text">
+        {kicker != null && <span className="sn-feature-kicker">{kicker}</span>}
+        <span className="sn-feature-title">{title}</span>
+        {subtitle != null && <span className="sn-feature-sub">{subtitle}</span>}
+      </div>
+      {action}
+    </div>
+  )
+}
+
+/** DS EventRow: a concert as a row: date block, place and venue, a badge, an action. */
+export function EventRow({ month, day, title, subtitle, badge, action, onClick }: { month: string; day: string; title: ReactNode; subtitle?: ReactNode; badge?: ReactNode; action?: ReactNode; onClick?: () => void }) {
+  return (
+    <div className="sn-event" role={onClick ? 'link' : undefined} tabIndex={onClick ? 0 : undefined} onClick={onClick}>
+      <div className="sn-event-date">
+        <span className="m">{month}</span>
+        <span className="d">{day}</span>
+      </div>
+      <div className="sn-event-text">
+        <span className="sn-track-title">{title}</span>
+        {subtitle != null && <span className="sn-track-sub">{subtitle}</span>}
+      </div>
+      {badge != null && <span className="sn-event-badge">{badge}</span>}
+      {action}
+    </div>
+  )
+}
