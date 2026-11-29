@@ -206,7 +206,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     if (!updateReady) return
     const id = toast.show({
       icon: 'refresh',
-      text: 'A new version of PELAGIC is ready.',
+      text: 'A new version of Sonnar is ready.',
       meta: 'UPDATE',
       action: { label: 'Reload', onClick: () => appUpdate.apply() },
       duration: 0,
@@ -220,7 +220,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     if (!apk) return
     const id = toast.show({
       icon: 'download',
-      text: `PELAGIC ${apk.versionName} is available.`,
+      text: `Sonnar ${apk.versionName} is available.`,
       meta: 'ANDROID UPDATE',
       action: { label: 'Install', onClick: () => nativeUpdates.install() },
       duration: 0,

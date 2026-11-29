@@ -143,7 +143,7 @@ export function DjMark({ size, speaking = false, level = 0, idle = false, radius
       {size >= 200 && (
         <>
           <span className="djm-label t-mono" style={{ fontSize: labelSize }}>
-            PELAGIC DJ
+            Sonnar DJ
           </span>
           {speaking && (
             <span className="djm-speaking t-mono" style={{ fontSize: labelSize }}>

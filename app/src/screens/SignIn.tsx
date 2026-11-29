@@ -42,7 +42,7 @@ export function SignIn({ expired = false }: { expired?: boolean }) {
             <div className="signin-lockup">
               <PelagicMark size={156} />
               <div className="signin-titles">
-                <h1 className="signin-word">PELAGIC</h1>
+                <h1 className="signin-word">Sonnar</h1>
                 <p className="signin-tagline">Your own library, from far below the surface.</p>
               </div>
             </div>

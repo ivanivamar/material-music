@@ -1,0 +1,64 @@
+/* Sonnar — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --shell: #000000;
+  --canvas: #0a0a0b;
+  --surface-1: #161618;
+  --surface-2: #212124;
+  --surface-3: #2c2c30;
+  --player-bar: rgba(33, 33, 36, 0.92);
+  --topbar-scrolled: rgba(10, 10, 11, 0.88);
+  --ink: #ffffff;
+  --ink-secondary: #b3b3b3;
+  --ink-tertiary: #9a9a9e;
+  --ink-disabled: #5c5c60;
+  --inverse: #ffffff;
+  --on-inverse: #030303;
+  --accent: #c9c1ff;
+  --on-accent: #16122e;
+  --focus-ring: var(--accent);
+  --fill-1: rgba(255, 255, 255, 0.1);
+  --fill-2: rgba(255, 255, 255, 0.18);
+  --state-hover: rgba(255, 255, 255, 0.06);
+  --state-pressed: rgba(255, 255, 255, 0.12);
+  --hairline: rgba(255, 255, 255, 0.08);
+  --border: rgba(255, 255, 255, 0.2);
+  --track-rail: rgba(255, 255, 255, 0.2);
+  --track-buffer: rgba(255, 255, 255, 0.36);
+  --scrim: rgba(0, 0, 0, 0.6);
+  --art-scrim: rgba(0, 0, 0, 0.5);
+  --danger: #e6968c;
+  --success: #8fd4b0;
+  --q-flac16: rgb(143, 199, 230);
+  --q-flac24: rgb(198, 180, 242);
+  --q-opus: rgb(230, 196, 141);
+  --shadow-card: inset 0 0 0 1px #ffffff0f, 0 12px 40px -16px #000000a6;
+  --shadow-menu: 0 0 0 1px #ffffff14, 0 16px 40px -8px #000000e6;
+  --shadow-toast: 0 0 0 1px #ffffff14, 0 12px 32px -8px #000000e6;
+  --shadow-sheet: 0 -24px 48px -12px #000000e6;
+  --shadow-cover: 0 24px 48px -20px #000000;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-xl: 22px;
+  --radius-2xl: 24px;
+  --radius-full: 999px;
+  --size-sidebar: 272px;
+  --size-shell-gap: 10px;
+  --size-topbar: 64px;
+  --size-player: 72px;
+  --size-row: 56px;
+  --size-control: 36px;
+  --size-icon: 24px;
+  --font-sans: "Google Sans Flex", "Noto Sans JP", system-ui, sans-serif;
+  --font-icons: "Material Symbols Rounded";
+}

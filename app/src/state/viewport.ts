@@ -1,11 +1,11 @@
 /**
- * Phone layout switch. At ≤ 760px wide the app uses the Android layout from the handoff
+ * Phone layout switch. At ≤ 767px wide the app uses the Android layout from the handoff
  * (05 Android, 07 Android): bottom tabs, floating mini-player, one-column pages.
  * The same layout is what the Capacitor build will show.
  */
 import { useSyncExternalStore } from 'react'
 
-export const PHONE_QUERY = '(max-width: 760px)'
+export const PHONE_QUERY = '(max-width: 767px)'
 
 function subscribe(cb: () => void) {
   const mq = window.matchMedia(PHONE_QUERY)

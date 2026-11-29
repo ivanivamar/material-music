@@ -1,0 +1,34 @@
+/*
+ * The app's older token names, pointed at Sonnar values while screens move over to the sn- classes.
+ * Delete a line once nothing reads it.
+ */
+:root {
+  --bg-0: var(--shell);
+  --bg-0-alt: var(--shell);
+  --bg-1: var(--canvas);
+  --ink-primary: var(--ink);
+  --ink-ghost: var(--ink-disabled);
+  --line: var(--ink);
+  --menu: var(--surface-2);
+  --dialog: var(--surface-2);
+  --panel: var(--surface-1);
+  --screen: var(--canvas);
+  --surface-sel: var(--surface-2);
+  --surface-raised: var(--surface-2);
+  --brand: var(--ink);
+  --brand-hi: var(--ink);
+  --like: var(--accent);
+  --like-hi: var(--accent);
+  --dj: var(--accent);
+  --on-dj: var(--on-accent);
+  --font-mono: var(--font-sans);
+  --overlay-surface: var(--surface-2);
+  --menu-surface: var(--surface-2);
+  --menu-hover: var(--surface-3);
+  --menu-shadow: var(--shadow-menu);
+  --menu-edge: 0 0 0 1px #ffffff14;
+  --glass-bar: var(--player-bar);
+  --card-surface: var(--surface-1);
+  --card-surface-hover: var(--surface-2);
+  --card-surface-raised: var(--surface-2);
+}

@@ -7,9 +7,9 @@ import type { CapacitorConfig } from '@capacitor/cli'
  */
 const config: CapacitorConfig = {
   appId: 'com.ivan.materialmusic',
-  appName: 'PELAGIC',
+  appName: 'Sonnar',
   webDir: 'dist',
-  backgroundColor: '#141110',
+  backgroundColor: '#050505',
   plugins: {
     SystemBars: {
       // edge-to-edge: the page pads itself with env(safe-area-inset-*) (index.html has viewport-fit=cover)
@@ -17,10 +17,10 @@ const config: CapacitorConfig = {
       initialViewportFitValueHint: 'cover',
       style: 'DARK', // light status-bar icons on the dark UI
     },
-    // New Releases reminders (native/releaseNotify.ts): the PELAGIC mark in the status bar
+    // New Releases reminders (native/releaseNotify.ts): the Sonnar glyph in the status bar
     LocalNotifications: {
-      smallIcon: 'ic_wg_mark',
-      iconColor: '#E55745', // icon 8a play red
+      smallIcon: 'ic_stat_sonnar',
+      iconColor: '#C9C1FF', // Sonnar lilac
     },
   },
 }

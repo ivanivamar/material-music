@@ -1,6 +1,6 @@
 /**
  * DJ start view (design "DjV2", start state): the right column of the DJ screen while the DJ is off.
- * PELAGIC DJ · DJ · the white Start DJ pill (Endless, all types) · or one type: three cards
+ * Sonnar DJ · DJ · the white Start DJ pill (Endless, all types) · or one type: three cards
  * (Never played, New additions, Forgotten, with the songs each has) and the Genre box (pick one or
  * more, Start appears once one is picked).
  *
@@ -76,7 +76,7 @@ export function DjStart({ phone }: { phone: boolean }) {
 
   return (
     <div className="djv djv-start" key="start">
-      <div className="djv-k t-mono">PELAGIC DJ</div>
+      <div className="djv-k t-mono">Sonnar DJ</div>
       <h1 className="djv-dj">DJ</h1>
       <div className="djv-sub t-mono">{offline ? `${fmt(counts.total)} DOWNLOADED SONGS · A SHORT SPOKEN INTRO BEFORE EACH` : 'THEMED SESSIONS · A SHORT SPOKEN INTRO BEFORE EACH'}</div>
       {offline && (

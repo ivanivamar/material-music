@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pelagic mark for the widget: the Porthole icon (small variant), square, centred in whatever box it gets -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/ic_wg_porthole"
-    android:gravity="center" />
+<!-- Sonnar mark (brand/sonnar-mark.svg): lilac disc, ring, play and dot in the app's near-black -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp" android:height="64dp"
+    android:viewportWidth="64" android:viewportHeight="64">
+    <path android:fillColor="#C9C1FF" android:pathData="M32,1a31,31 0 1,0 0.01,0z" />
+    <path android:strokeColor="#0B0B0C" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M53.10,27.90A21.5,21.5 0 1,1 36.10,10.90" />
+    <group android:pivotX="32" android:pivotY="32" android:scaleX="0.92" android:scaleY="0.92" android:translateX="-2.3">
+        <path android:fillColor="#0B0B0C" android:pathData="M26.6,22.6C26.6,20.6 28.6,19.5 30.3,20.6L43.4,29.3C45,30.4 45,33.6 43.4,34.7L30.3,43.4C28.6,44.5 26.6,43.4 26.6,41.4Z" />
+    </group>
+    <path android:fillColor="#0B0B0C" android:pathData="M47.2,16.8m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
+</vector>

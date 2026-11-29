@@ -1,6 +1,6 @@
 /**
  * Desktop sidebar (Material redesign, HomeMaterial.dc.html): brand row (Ink-on-coral mark,
- * PELAGIC, library source), Browse nav (46px rows; the active one sits on a raised pill that slides
+ * Sonnar, library source), Browse nav (46px rows; the active one sits on a raised pill that slides
  * from row to row, with a short bar in the now-playing hue), count badge, Playlists (44px rows, 28px covers, drop targets, drag to reorder) and the
  * account chip at the bottom (avatar, name, last sync; opens the account menu).
  */
@@ -52,10 +52,10 @@ export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; 
 
   return (
     <aside className="sb">
-      <a className="sb-brand" href={href('home')} aria-label="PELAGIC home">
-        <PelagicMark size={40} tile className="sb-mark" />
+      <a className="sb-brand" href={href('home')} aria-label="Sonnar home">
+        <PelagicMark size={40} className="sb-mark" />
         <span className="sb-brand-text">
-          <span className="sb-word">PELAGIC</span>
+          <span className="sb-word">Sonnar</span>
           <span className="sb-src">{linked ? 'Local library' : 'Google Drive'}</span>
         </span>
       </a>

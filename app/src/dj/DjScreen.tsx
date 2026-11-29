@@ -167,7 +167,7 @@ export function DjScreen({ phone, onClose }: { phone: boolean; onClose: () => vo
           <Icon name="chevD" />
           CLOSE
         </button>
-        <div className="djs-head-l t-mono">{mode === 'start' ? 'PELAGIC DJ' : mode === 'intro' ? 'DJ · SPEAKING' : 'DJ · ON AIR'}</div>
+        <div className="djs-head-l t-mono">{mode === 'start' ? 'Sonnar DJ' : mode === 'intro' ? 'DJ · SPEAKING' : 'DJ · ON AIR'}</div>
         <div className="djs-head-r">
           <IconButton
             ref={panelRef}

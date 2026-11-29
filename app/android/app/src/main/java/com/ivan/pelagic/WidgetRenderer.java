@@ -260,7 +260,7 @@ final class WidgetRenderer {
             v.setOnClickPendingIntent(android.R.id.background, resume);
         } else if (r.cols == 2 && r.rows == 1) {
             v = new RemoteViews(r.ctx.getPackageName(), R.layout.widget_idle_compact);
-            v.setTextViewText(R.id.wg_title, album != null ? album : "Pelagic");
+            v.setTextViewText(R.id.wg_title, album != null ? album : "Sonnar");
             v.setTextViewText(R.id.wg_sub, album != null ? "Tap to resume" : "Tap to open");
             v.setOnClickPendingIntent(R.id.wg_play, resume);
             v.setOnClickPendingIntent(android.R.id.background, PelagicWidget.openApp(r.ctx, null));
@@ -274,7 +274,7 @@ final class WidgetRenderer {
         } else if (r.rows == 1) {
             v = new RemoteViews(r.ctx.getPackageName(), R.layout.widget_idle_bar);
             v.setTextViewText(R.id.wg_title, "Nothing playing");
-            v.setTextViewText(R.id.wg_sub, album != null ? "Resume " + album : "Tap to open Pelagic");
+            v.setTextViewText(R.id.wg_sub, album != null ? "Resume " + album : "Tap to open Sonnar");
             v.setViewVisibility(R.id.wg_dj, r.w >= 320 ? View.VISIBLE : View.GONE);
             v.setOnClickPendingIntent(R.id.wg_dj, app(r, "dj"));
             v.setOnClickPendingIntent(R.id.wg_play, resume);

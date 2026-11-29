@@ -342,7 +342,7 @@ function AccountSection() {
             </Act>
           </>
         }
-        below={c.box('Sign out? PELAGIC forgets this library on this device until you sign in again.', 'Sign out', () => {
+        below={c.box('Sign out? Sonnar forgets this library on this device until you sign in again.', 'Sign out', () => {
           sessionStore.signOut()
           toast.show({ icon: 'check', text: 'Signed out.' })
         })}
@@ -697,7 +697,7 @@ function DownloadsSection() {
                   <span className="st-sbar-other" style={{ width: pct(other) }} />
                 </div>
                 <div className="st-store-line">
-                  <span>PELAGIC {used ? fmtBytes(used) : '0 MB'}</span>
+                  <span>Sonnar {used ? fmtBytes(used) : '0 MB'}</span>
                   <span>{fmtBytes(n.free)} FREE</span>
                 </div>
               </div>
@@ -948,7 +948,7 @@ function AboutSection() {
     <SectionGroup label="About">
       <Row
         label="Version"
-        hint={pwa.updateReady ? 'A new version is ready' : apk.available ? `PELAGIC ${apk.available.versionName} is available` : undefined}
+        hint={pwa.updateReady ? 'A new version is ready' : apk.available ? `Sonnar ${apk.available.versionName} is available` : undefined}
         dot={pwa.updateReady || !!apk.available}
         control={
           pwa.updateReady ? (
@@ -962,7 +962,7 @@ function AboutSection() {
       />
       {pwa.canInstall && !pwa.installed && !isNative && (
         <Row
-          label="Install PELAGIC as an app"
+          label="Install Sonnar as an app"
           hint="Opens in its own window"
           control={<Act onClick={() => void appUpdate.install()}>Install</Act>}
         />

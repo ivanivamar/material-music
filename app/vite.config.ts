@@ -45,9 +45,12 @@ function pelagicServiceWorker(): Plugin {
           f === 'index.html' ||
           f === 'manifest.webmanifest' ||
           f === 'favicon.svg' ||
+          f === 'favicon.ico' ||
+          f.startsWith('brand/') ||
           f.startsWith('icons/') ||
           /^assets\/.+\.(js|css)$/.test(f) ||
           /^assets\/.+-latin(-ext)?-\d+-normal-.+\.woff2$/.test(f) ||
+          /^assets\/material-symbols-rounded-latin-fill-normal-.+\.woff2$/.test(f) ||
           /^fonts\/.+\.woff2$/.test(f),
       )
       const hash = createHash('sha256')

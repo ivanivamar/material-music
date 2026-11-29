@@ -34,7 +34,7 @@ export function Foundations() {
   return (
     <div className="fd">
       <header className="fd-head">
-        <div className="t-mono">PELAGIC / foundations</div>
+        <div className="t-mono">Sonnar / foundations</div>
         <div className="t-page">Tokens, type, icons and textures.</div>
       </header>
 
@@ -43,8 +43,8 @@ export function Foundations() {
         <div className="fd-row fd-logo">
           <Lockup size={150} />
           <div className="fd-tiles">
-            <div className="fd-appicon fd-appicon-lg"><PortholeMark size={44} tile /></div>
-            <div className="fd-appicon"><PortholeMark size={20} tile /></div>
+            <div className="fd-appicon fd-appicon-lg"><PortholeMark size={44} /></div>
+            <div className="fd-appicon"><PortholeMark size={20} /></div>
           </div>
         </div>
       </section>

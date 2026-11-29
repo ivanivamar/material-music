@@ -109,7 +109,7 @@ export function markPng(): Promise<string | null> {
           ctx.fillStyle = '#8A8A8E'
           ctx.font = `${Math.round(px * 0.026)}px "IBM Plex Mono", monospace`
           ctx.letterSpacing = '0.42em'
-          ctx.fillText('PELAGIC DJ', px * 0.07, px * 0.94)
+          ctx.fillText('Sonnar DJ', px * 0.07, px * 0.94)
           resolve(canvas.toDataURL('image/png'))
         } catch {
           resolve(null)

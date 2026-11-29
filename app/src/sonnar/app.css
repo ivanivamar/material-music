@@ -1,0 +1,32 @@
+/*
+ * Sonnar in the app: what the design system's CSS (tokens.css + sonnar.css, copied from the DS bundle)
+ * needs from this codebase, and the app's own additions on top of it.
+ */
+
+/* fonts are self-hosted (@fontsource), so the PWA and the Android app work offline */
+:root {
+  --font-sans: 'Google Sans Flex Variable', 'Google Sans Flex', 'Noto Sans JP', system-ui, sans-serif;
+  --font-icons: 'Material Symbols Rounded Variable', 'Material Symbols Rounded';
+  --font-jp: 'Noto Sans JP', var(--font-sans);
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body { background: var(--shell); overscroll-behavior: none; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+::selection { background: color-mix(in oklab, var(--accent) 40%, transparent); color: #fff; }
+
+/* touch: no tap flash, no long-press callout on controls */
+a, button, [role='button'], [role='menuitem'], label, summary, img {
+  -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; touch-action: manipulation;
+}
+a, button, [role='button'], [role='menuitem'], img { -webkit-user-select: none; user-select: none; }
+
+.sn-icon.ms { vertical-align: middle; }
+.sn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion='full']) .sn-eq i { animation: none !important; }
+}
+html[data-motion='reduced'] .sn-eq i { animation: none !important; }

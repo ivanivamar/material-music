@@ -192,7 +192,7 @@ export function LibraryError() {
         </div>
         <div className="scr-copy">
           <h1 className="scr-title">Couldn’t reach your library</h1>
-          <p className="scr-body">PELAGIC couldn’t read library.json from Google Drive.</p>
+          <p className="scr-body">Sonnar couldn’t read library.json from Google Drive.</p>
         </div>
         <AccountPill />
         <div className="scr-btns">
