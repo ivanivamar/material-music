@@ -9,7 +9,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { createPortal } from 'react-dom'
-import { Icon } from '../../design/icons'
+import { Icon, type IconName } from '../../design/icons'
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'size'>
 type AreaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value'>
@@ -72,6 +72,8 @@ export function Dropdown<T extends string | number>({
   compact,
   className,
   disabled,
+  icon,
+  title,
 }: {
   value: T
   options: DropOption<T>[]
@@ -82,6 +84,10 @@ export function Dropdown<T extends string | number>({
   compact?: boolean
   className?: string
   disabled?: boolean
+  /** compact: the glyph before the value (sort) */
+  icon?: IconName
+  /** a label over the options ("Sort by") */
+  title?: string
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -189,6 +195,7 @@ export function Dropdown<T extends string | number>({
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
       >
+        {compact && icon && <Icon name={icon} />}
         <span className="sn-dd-label">{curOpt?.label ?? ''}</span>
         <Icon name="expand_more" className="sn-btn-end sn-dd-chev" />
       </button>
@@ -203,6 +210,7 @@ export function Dropdown<T extends string | number>({
             style={{ left: pos.left, minWidth: pos.width, maxHeight: pos.max, ...(pos.up ? { bottom: window.innerHeight - pos.top } : { top: pos.top }) }}
           >
             <div className="sn-dd-scroll">
+              {title && <div className="sn-menu-label">{title}</div>}
               {options.map((o, i) => (
                 <div
                   key={String(o.value)}

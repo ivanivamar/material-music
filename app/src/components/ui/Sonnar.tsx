@@ -495,3 +495,18 @@ export function SideHeader({
     </div>
   )
 }
+
+/** DS NewSmartCard: a dashed "new" tile in a grid or shelf (New playlist, New smart playlist). */
+export function NewCard({ label, subtitle, icon = 'add', onClick, width }: { label: string; subtitle?: string; icon?: IconName; onClick: () => void; width?: number }) {
+  return (
+    <button type="button" className="sn-card sn-card--new" style={width ? { width } : undefined} onClick={onClick}>
+      <span className="sn-card-new-art">
+        <Icon name={icon} />
+      </span>
+      <span className="sn-card-text">
+        <span className="sn-card-title">{label}</span>
+        {subtitle && <span className="sn-card-meta">{subtitle}</span>}
+      </span>
+    </button>
+  )
+}
