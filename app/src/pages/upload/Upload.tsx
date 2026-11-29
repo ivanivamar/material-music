@@ -1,21 +1,15 @@
 /**
- * Upload — Batch (design_handoff_upload_batch, step 24).
- *
- * Header: live summary kicker + "Upload", and a compact "drop more" strip on the right.
- * Left: the release list (select-all, filter pills, Upload / Pause all / Resume), rows, and a footer with
- * the overall progress and a status line. Right: the inspector (one release, or several when 2+ are
- * ticked). Dragging files anywhere over the page shows a full drop overlay. Nothing in the batch →
- * empty state with one big drop zone.
- * Below 980px (and on the phone) everything stacks in one column and the page scrolls.
+ * Upload (DS Upload boards): the page header with the batch line and a "drop more" strip; the release list
+ * beside the inspector (DS UploadBatch). Dragging files anywhere over the page shows the drop overlay.
+ * Nothing in the batch → one big drop zone. Below 980px (and on the phone) everything stacks in one column.
  */
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from 'react'
-import { Button, useToast } from '../../components/ui'
+import { Button, PageHeader, StickyTitle, useToast } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import { useLibrary } from '../../state/library'
 import { addFiles, useUpload, type DroppedFile } from '../../state/upload'
 import { batchView } from '../../state/uploadViews'
 import { plural } from '../../state/views'
-import { PageHeader } from '../PageHeader'
 import { Inspector } from './Inspector'
 import { ReleaseList } from './ReleaseList'
 
@@ -28,33 +22,38 @@ export function Upload() {
   const view = batchView(s, cat)
 
   return (
-    <div className={`ub ${empty ? 'is-empty' : ''}`} {...drag.handlers}>
+    <div className={`sn-up-page ${empty ? 'is-empty' : ''}`} {...drag.handlers}>
       {empty ? (
         <EmptyState reading={s.reading} onFolders={pick.folders} onFiles={pick.files} />
       ) : (
         <>
+          <StickyTitle title="Upload" sub={view.head}>
+            <Button variant="outlined" size="sm" icon="create_new_folder" onClick={pick.folders}>
+              Choose folders
+            </Button>
+          </StickyTitle>
           <PageHeader
-            meta={view.head}
             title="Upload"
-            tools={
-              <div className="ub-strip">
-                <span className="ub-strip-ic" aria-hidden>
+            sub={view.head}
+            actions={
+              <div className="sn-dropstrip">
+                <span className="ic">
                   <Icon name="upload" />
                 </span>
-                <span className="ub-strip-text">Drop more folders or files. They join this batch.</span>
-                <Button variant="secondary" size="sm" className="ub-strip-btn" onClick={pick.folders}>
+                <span className="t">Drop more folders or files to add them to this batch</span>
+                <Button variant="outlined" size="sm" onClick={pick.folders}>
                   Choose folders
                 </Button>
               </div>
             }
           />
           {s.opus === false && (
-            <div className="ub-alert" role="status">
-              <Icon name="alert" />
+            <div className="sn-banner" role="status">
+              <Icon name="error" />
               <span>This browser can’t encode Opus, so tracks go up as FLAC only and the phone streams the FLAC. Chrome or Edge make the Opus copies.</span>
             </div>
           )}
-          <div className="ub-body">
+          <div className="sn-up-body">
             <ReleaseList s={s} cat={cat} view={view} />
             <Inspector s={s} cat={cat} onPickMissing={pick.missing} />
           </div>
@@ -71,24 +70,22 @@ export function Upload() {
 function EmptyState({ reading, onFolders, onFiles }: { reading: number; onFolders: () => void; onFiles: () => void }) {
   return (
     <>
-      <PageHeader meta="FLAC · TAGS AND COVER ART READ FROM THE FILES" title="Upload" />
-      <div className="ub-zone">
-        <div className="ub-tile" aria-hidden>
+      <PageHeader title="Upload" sub="FLAC · tags and cover art are read from the files" />
+      <div className="sn-dropzone">
+        <div className="sn-drop-tile">
           <Icon name="upload" />
         </div>
-        <div className="ub-zone-text">
-          <h2 className="ub-zone-title">Drop albums, EPs and singles</h2>
-          <p className="ub-zone-sub">Drop as many folders or files as you like. They’re sorted into releases using their tags, and releases with no problems are added to your library automatically.</p>
-        </div>
-        <div className="ub-zone-btns">
-          <Button className="ub-btn-44" onClick={onFolders}>
+        <h2>Drop albums, EPs and singles</h2>
+        <p>Drop as many folders or files as you like. They’re sorted into releases by their tags, and releases with no problems are added to your library on their own.</p>
+        <div className="sn-dropzone-actions">
+          <Button variant="primary" icon="create_new_folder" onClick={onFolders}>
             Choose folders
           </Button>
-          <Button variant="secondary" className="ub-btn-44" onClick={onFiles}>
+          <Button variant="outlined" icon="audio_file" onClick={onFiles}>
             Choose files
           </Button>
         </div>
-        <div className="ub-zone-hint">{reading > 0 ? `READING ${plural(reading, 'FILE')}…` : 'ONE FOLDER PER RELEASE WORKS BEST · LOOSE FILES ARE GROUPED BY TAGS'}</div>
+        <span className="sn-dropzone-hint">{reading > 0 ? `Reading ${plural(reading, 'file', 'files')}…` : 'One folder per release works best. Loose files are grouped by their tags.'}</span>
       </div>
     </>
   )
@@ -111,13 +108,13 @@ function dropText({ folders, files }: DragInfo): string {
 
 function DropOverlay({ info }: { info: DragInfo }) {
   return (
-    <div className="ub-overlay" aria-hidden>
-      <div className="ub-overlay-box">
-        <div className="ub-tile ub-tile-lit">
+    <div className="sn-drop-overlay" aria-hidden>
+      <div className="sn-drop-overlay-box">
+        <div className="sn-drop-tile is-lit">
           <Icon name="upload" />
         </div>
-        <div className="ub-overlay-title">{dropText(info)}</div>
-        <div className="ub-overlay-sub">They’ll be sorted into releases and added to the batch below.</div>
+        <div className="t">{dropText(info)}</div>
+        <div className="s">They’ll be sorted into releases and added to the batch.</div>
       </div>
     </div>
   )
@@ -214,7 +211,7 @@ function usePickers() {
 
   const add = (files: DroppedFile[], into?: string) => {
     void addFiles(files, into).then((r) => {
-      if (!r.added && files.length) toast.show({ icon: 'alert', mutedIcon: true, text: into ? 'That file couldn’t be added.' : 'Nothing to add from that drop.', meta: 'FLAC FILES ONLY' })
+      if (!r.added && files.length) toast.show({ icon: 'alert', mutedIcon: true, text: into ? 'That file couldn’t be added.' : 'Nothing to add from that drop.', meta: 'FLAC files only' })
     })
   }
   const onPick = (e: FormEvent<HTMLInputElement>, into?: string) => {

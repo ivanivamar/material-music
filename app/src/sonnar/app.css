@@ -287,3 +287,17 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 /* Recap share dialog: the rendered story image */
 .sn-recap-img { width: 300px; height: auto; border-radius: 14px; box-shadow: var(--shadow-cover); }
 .sn-st-sechead-acts .sn-st-k { margin-right: var(--space-2); }
+
+/* Upload: the page column, the stacked layout below 980px, the tag form in the inspector */
+.sn-up-page { position: relative; display: flex; flex-direction: column; gap: var(--space-6); padding-bottom: var(--space-8); }
+.sn-up-page .sn-pagehead { margin-bottom: 0; }
+.sn-up-row.is-skipped .sn-art, .sn-up-row.is-skipped .sn-track-text { opacity: .45; }
+.sn-up-line.is-warn::after { background: oklch(86% .12 75); }
+.sn-up-edit { display: flex; flex-direction: column; gap: var(--space-3); }
+.sn-up-edit p { margin: 0; }
+.sn-up-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.sn-up-rows > .sn-empty-line { padding: var(--space-6); text-align: center; color: var(--ink-secondary); }
+@media (max-width: 980px) { .sn-up-body { grid-template-columns: minmax(0, 1fr); } .sn-up-insp { position: static; } }
+.sn-phone-screen .sn-up-row { grid-template-columns: 20px 44px minmax(0, 1fr) auto; }
+.sn-phone-screen .sn-up-found { display: none; }
+.sn-phone-screen .sn-pagehead-actions .sn-dropstrip { display: none; }

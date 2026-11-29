@@ -1,15 +1,14 @@
 /**
- * Batch Upload — right column: the inspector card.
+ * Batch upload, right column (DS UploadInspector).
  *
- * Single mode (0 or 1 ticked: the focused release): kicker + quality badge, cover / title / artist, the
- * issue card (missing tracks · already in your library · failed tracks) with its actions, the FILES grid
- * (uploaded / pending / missing), ALBUM ARTIST · SIZE · UPLOADED, then Edit tags and Skip this release.
- * Multi mode (2+ ticked): N RELEASES SELECTED · CLEAR, a cover stack, "N releases", the "n of these need
- * you" strip (REVIEW focuses the first), ALBUM ARTIST · FORMAT ("Mixed" when they differ), then Edit
- * shared tags and Skip selected.
+ * One release (0 or 1 ticked: the focused one): kind + quality badge, cover / title / artist / status, the
+ * issue (missing tracks · already in your library · failed tracks) with its actions, the files, album artist ·
+ * size · uploaded, then Edit tags and Skip this release. Several (2+ ticked): N releases selected · Clear, a
+ * cover stack, "n of these need you" (Review focuses the first), album artist · format ("Mixed" when they
+ * differ), then Edit shared tags and Skip selected.
  */
 import { useState, type FormEvent } from 'react'
-import { Button, QualityBadge } from '../../components/ui'
+import { Button, Facts, QualityBadge, TextField } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import type { Catalogue } from '../../state/library'
 import {
@@ -30,7 +29,7 @@ import { slotLabel } from '../../state/uploadIssues'
 import { issueCopy, issueOf, missingOf, releasePct, releaseQuality, statusOf, uploadable, type Issue } from '../../state/uploadViews'
 import { fmtBytes, plural } from '../../state/views'
 import { albumHref, go } from '../../shell/routes'
-import { Thumb } from './ReleaseList'
+import { Thumb, UploadStatus } from './ReleaseList'
 
 interface Props {
   s: UploadState
@@ -42,7 +41,7 @@ export function Inspector({ s, cat, onPickMissing }: Props) {
   const multi = s.checked.length >= 2
   const a = s.albums.find((x) => x.key === s.focus) ?? s.albums[0]
   return (
-    <aside className="ub-insp" aria-label={multi ? 'Selected releases' : 'Release'}>
+    <aside className="sn-up-insp" aria-label={multi ? 'Selected releases' : 'Release'}>
       {multi ? <Multi s={s} cat={cat} /> : a ? <Single key={a.key} a={a} s={s} cat={cat} onPickMissing={onPickMissing} /> : null}
     </aside>
   )
@@ -63,17 +62,16 @@ function Single({ a, s, cat, onPickMissing }: { a: UploadAlbum; s: UploadState; 
 
   return (
     <>
-      <div className="ub-insp-top">
-        <span className="ub-kicker">
-          {a.inLibrary && a.phase !== 'added' ? 'MATCHED ALBUM' : 'NEW ALBUM'} · {st.word}
-        </span>
+      <div className="sn-up-insp-kicker">
+        <span>{a.inLibrary && a.phase !== 'added' ? 'Matched album' : 'New album'}</span>
         <QualityBadge kind={q.kind}>{q.label}</QualityBadge>
       </div>
-      <div className="ub-insp-head">
-        <Thumb a={a} cat={cat} size="lg" />
-        <div className="ub-insp-names">
-          <div className="ub-insp-title">{a.title}</div>
-          <div className="ub-insp-artist">{a.artist}</div>
+      <div className="sn-up-insp-head">
+        <Thumb a={a} cat={cat} />
+        <div className="sn-up-insp-id">
+          <h2 className="sn-up-insp-title">{a.title}</h2>
+          <p className="sn-up-insp-sub">{a.artist}</p>
+          <UploadStatus st={st} />
         </div>
       </div>
 
@@ -83,35 +81,33 @@ function Single({ a, s, cat, onPickMissing }: { a: UploadAlbum; s: UploadState; 
         <EditTags a={a} s={s} onDone={() => setEditing(false)} />
       ) : (
         <>
-          <div className="ub-sec">
-            <div className="ub-sec-head">
-              <span>FILES</span>
-              <span className={m.found < total ? 'is-warn' : ''}>
-                {m.found} OF {total} FOUND
-              </span>
-            </div>
-            <FileGrid a={a} s={s} />
+          <div className="sn-up-label">
+            Files · {m.found} of {total} found
           </div>
+          <FileGrid a={a} s={s} />
 
-          <div className="ub-tags">
-            <TagRow k="ALBUM ARTIST" v={a.artist} />
-            <TagRow k="SIZE" v={fmtBytes(bytesOf(a, s))} />
-            <TagRow k="UPLOADED" v={`${Math.floor(releasePct(a, s))}%`} />
-          </div>
+          <Facts
+            layout="rows"
+            items={[
+              ['Album artist', a.artist],
+              ['Size', fmtBytes(bytesOf(a, s))],
+              ['Uploaded', `${Math.floor(releasePct(a, s))}%`],
+            ]}
+          />
 
-          <div className="ub-insp-btns">
+          <div className="sn-up-insp-actions">
             {a.phase === 'added' ? (
-              <Button variant="secondary" className="ub-btn-42" onClick={() => go(albumHref(a.albumId))}>
-                View album
+              <Button variant="outlined" icon="album" onClick={() => go(albumHref(a.albumId))}>
+                Open album
               </Button>
             ) : (
               <>
-                <Button variant="secondary" className="ub-btn-42" disabled={!canEdit} title={canEdit ? undefined : 'Tags can’t change once the release has started uploading'} onClick={() => setEditing(true)}>
+                <Button variant="outlined" icon="edit" disabled={!canEdit} title={canEdit ? undefined : 'Tags can’t change once the release has started uploading'} onClick={() => setEditing(true)}>
                   Edit tags
                 </Button>
-                <button type="button" className="ub-textbtn" disabled={a.phase !== 'pending'} onClick={() => setSkipped([a.key], !a.skipped)}>
+                <Button variant="text" disabled={a.phase !== 'pending'} onClick={() => setSkipped([a.key], !a.skipped)}>
                   {a.skipped ? 'Include again' : 'Skip this release'}
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -140,28 +136,26 @@ function IssueCard({ issue, a, onPickMissing }: { issue: Issue; a: UploadAlbum; 
     if (issue.anyUp) acts.push(['Add without them', () => addWithoutFailed(a.key)])
   }
   return (
-    <div className="ub-issue" role="alert">
-      <div className="ub-issue-msg">
-        <span className="ub-issue-ic" aria-hidden>
-          <Icon name="alert" />
-        </span>
-        <div className="ub-issue-text">
-          <div className="ub-issue-title">{copy.title}</div>
-          <div className="ub-issue-sub">{copy.text}</div>
+    <div className="sn-up-issue" role="alert">
+      <Icon name={issue.kind === 'failed' ? 'sync_problem' : 'error'} />
+      <div>
+        <strong>{copy.title}</strong>
+        <p>{copy.text}</p>
+        <div className="sn-up-issue-actions">
+          {acts.map(([label, fn], i) => (
+            <Button key={label} size="sm" variant={i === 0 ? 'primary' : 'outlined'} onClick={fn}>
+              {label}
+            </Button>
+          ))}
         </div>
-      </div>
-      <div className="ub-issue-acts">
-        {acts.map(([label, fn], i) => (
-          <Button key={label} size="sm" variant={i === 0 ? 'primary' : 'secondary'} className="ub-act" onClick={fn}>
-            {label}
-          </Button>
-        ))}
       </div>
     </div>
   )
 }
 
-type CellKind = 'up' | 'pending' | 'missing' | 'failed'
+type CellKind = 'up' | 'ok' | 'live' | 'missing' | 'failed'
+
+const WORD: Record<CellKind, string> = { ok: 'Ready', up: 'Uploaded', live: 'Uploading', missing: 'Missing', failed: 'Failed' }
 
 /** 01…N per disc: uploaded, pending, failed, or missing (dashed). */
 function FileGrid({ a, s }: { a: UploadAlbum; s: UploadState }) {
@@ -179,26 +173,17 @@ function FileGrid({ a, s }: { a: UploadAlbum; s: UploadState }) {
       const k = `${d}-${n}`
       const it = at.get(k)
       if (!it && !miss.has(k)) continue
-      cells.push({ key: k, label: slotLabel(d, n, multi), kind: !it ? 'missing' : it.state === 'uploaded' || it.state === 'done' ? 'up' : it.state === 'error' ? 'failed' : 'pending' })
+      cells.push({ key: k, label: slotLabel(d, n, multi), kind: !it ? 'missing' : it.state === 'uploaded' || it.state === 'done' ? 'up' : it.state === 'error' ? 'failed' : it.state === 'uploading' ? 'live' : 'ok' })
     }
   }
-  for (const it of its.filter((i) => !i.meta?.track)) cells.push({ key: `x${it.id}`, label: '··', kind: it.state === 'uploaded' || it.state === 'done' ? 'up' : 'pending' })
+  for (const it of its.filter((i) => !i.meta?.track)) cells.push({ key: `x${it.id}`, label: '··', kind: it.state === 'uploaded' || it.state === 'done' ? 'up' : 'ok' })
   return (
-    <div className="ub-cells">
+    <div className="sn-up-files">
       {cells.map((c) => (
-        <span key={c.key} className={`ub-cell is-${c.kind}`}>
-          {c.label}
+        <span key={c.key} className={`sn-up-file is-${c.kind}`} title={`${c.label} · ${WORD[c.kind]}`}>
+          {c.kind === 'up' ? <Icon name="check" /> : c.kind === 'missing' ? <Icon name="question_mark" /> : c.kind === 'failed' ? <Icon name="priority_high" /> : c.label}
         </span>
       ))}
-    </div>
-  )
-}
-
-function TagRow({ k, v, mixed }: { k: string; v: string; mixed?: boolean }) {
-  return (
-    <div className="ub-tag">
-      <span className="ub-tag-k">{k}</span>
-      <span className={`ub-tag-v ${mixed ? 'is-mixed' : ''}`}>{v}</span>
     </div>
   )
 }
@@ -221,37 +206,25 @@ function EditTags({ a, s, onDone }: { a: UploadAlbum; s: UploadState; onDone: ()
     onDone()
   }
   return (
-    <form className="ub-edit" onSubmit={save}>
-      <label className="ub-field">
-        <span>ALBUM ARTIST</span>
-        <input value={artist} onChange={(e) => setArtist(e.target.value)} autoFocus spellCheck={false} />
-      </label>
-      <label className="ub-field">
-        <span>ALBUM</span>
-        <input value={album} onChange={(e) => setAlbum(e.target.value)} spellCheck={false} />
-      </label>
-      <div className="ub-field-pair">
-        <label className={`ub-field ${yearOk ? '' : 'is-bad'}`}>
-          <span>YEAR</span>
-          <input value={year} onChange={(e) => setYear(e.target.value)} inputMode="numeric" maxLength={4} placeholder="—" />
-        </label>
-        <label className="ub-field">
-          <span>GENRE</span>
-          <input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder="—" />
-        </label>
+    <form className="sn-up-edit" onSubmit={save}>
+      <TextField label="Album artist" value={artist} onChange={setArtist} inputProps={{ autoFocus: true, spellCheck: false }} />
+      <TextField label="Album" value={album} onChange={setAlbum} inputProps={{ spellCheck: false }} />
+      <div className="sn-up-pair">
+        <TextField label="Year" value={year} onChange={setYear} error={!yearOk} inputProps={{ inputMode: 'numeric', maxLength: 4 }} />
+        <TextField label="Genre" value={genre} onChange={setGenre} />
       </div>
-      <p className="ub-note">Changes go into your library and the Opus copies. The FLAC files keep the tags they have.</p>
-      <div className="ub-insp-btns">
-        <Button type="submit" className="ub-btn-42" disabled={!yearOk || !artist.trim() || !album.trim()}>
+      <p className="sn-t-caption sn-t-muted">Changes go into your library and the Opus copies. The FLAC files keep the tags they have.</p>
+      <div className="sn-up-insp-actions">
+        <Button type="submit" variant="primary" disabled={!yearOk || !artist.trim() || !album.trim()}>
           Save
         </Button>
-        <Button variant="secondary" className="ub-btn-42" onClick={onDone}>
+        <Button variant="text" onClick={onDone}>
           Cancel
         </Button>
         {Object.keys(a.edits).length > 0 && (
-          <button type="button" className="ub-textbtn ub-mono-btn" onClick={() => void reset()}>
-            USE FILE TAGS
-          </button>
+          <Button variant="text" onClick={() => void reset()}>
+            Use the file tags
+          </Button>
         )}
       </div>
     </form>
@@ -272,53 +245,57 @@ function Multi({ s, cat }: { s: UploadState; cat: Catalogue | null }) {
 
   return (
     <>
-      <div className="ub-insp-top">
-        <span className="ub-kicker">{sel.length} RELEASES SELECTED</span>
-        <button type="button" className="ub-clear" onClick={() => setChecked([])}>
-          CLEAR
+      <div className="sn-up-insp-kicker">
+        <span>{sel.length} releases selected</span>
+        <button type="button" className="sn-link-btn" onClick={() => setChecked([])}>
+          Clear
         </button>
       </div>
-      <div className="ub-insp-head">
-        <div className="ub-stack" aria-hidden>
-          {sel.slice(0, 5).map((a) => (
-            <span key={a.key} className="ub-stack-item">
-              <Thumb a={a} cat={cat} size="sm" label="" />
-            </span>
-          ))}
-        </div>
-        <div className="ub-insp-names ub-stack-names">
-          <div className="ub-insp-title">{sel.length} releases</div>
-          <div className="ub-insp-artist">
-            {plural(tracks, 'track', 'tracks')} · {fmtBytes(bytes)}
-          </div>
-        </div>
+      <div className="sn-up-stack" aria-hidden>
+        {sel.slice(0, 4).map((a, i) => (
+          <span key={a.key} style={{ zIndex: 4 - i, display: 'contents' }}>
+            <Thumb a={a} cat={cat} />
+          </span>
+        ))}
+      </div>
+      <div>
+        <h2 className="sn-up-insp-title">{sel.length} releases</h2>
+        <p className="sn-up-insp-sub">
+          {plural(tracks, 'track', 'tracks')} · {fmtBytes(bytes)}
+        </p>
       </div>
 
       {needs.length > 0 && (
-        <button type="button" className="ub-needstrip" onClick={() => setFocus(needs[0].key)}>
-          <span className="ub-issue-ic" aria-hidden>
-            <Icon name="alert" />
-          </span>
-          <span className="ub-grow">{needs.length === 1 ? '1 of these needs you' : `${needs.length} of these need you`}</span>
-          <span className="ub-needstrip-k">REVIEW</span>
-        </button>
+        <div className="sn-up-issue">
+          <Icon name="error" />
+          <div>
+            <strong>{needs.length === 1 ? '1 of these needs you.' : `${needs.length} of these need you.`}</strong>
+            <div className="sn-up-issue-actions">
+              <Button variant="outlined" size="sm" onClick={() => setFocus(needs[0].key)}>
+                Review
+              </Button>
+            </div>
+          </div>
+        </div>
       )}
 
       {editing ? (
         <EditShared sel={sel} s={s} onDone={() => setEditing(false)} />
       ) : (
         <>
-          <div className="ub-tags">
-            <TagRow k="ALBUM ARTIST" v={artists.size === 1 ? [...artists][0] : 'Mixed'} mixed={artists.size !== 1} />
-            <TagRow k="FORMAT" v={formats.size === 1 ? [...formats][0] : 'Mixed'} mixed={formats.size !== 1} />
-          </div>
-          <div className="ub-insp-btns">
-            <Button variant="secondary" className="ub-btn-42" disabled={!sel.some((a) => editable(a, s))} onClick={() => setEditing(true)}>
+          <Facts
+            layout="rows"
+            items={[
+              ['Album artist', artists.size === 1 ? [...artists][0] : 'Mixed'],
+              ['Format', formats.size === 1 ? [...formats][0] : 'Mixed'],
+            ]}
+          />
+          <div className="sn-up-insp-actions">
+            <Button variant="outlined" icon="edit" disabled={!sel.some((a) => editable(a, s))} onClick={() => setEditing(true)}>
               Edit shared tags
             </Button>
-            <button
-              type="button"
-              className="ub-textbtn"
+            <Button
+              variant="text"
               disabled={!sel.some((a) => a.phase === 'pending' && !a.skipped)}
               onClick={() => {
                 setSkipped(
@@ -329,7 +306,7 @@ function Multi({ s, cat }: { s: UploadState; cat: Catalogue | null }) {
               }}
             >
               Skip selected
-            </button>
+            </Button>
           </div>
         </>
       )}
@@ -362,30 +339,21 @@ function EditShared({ sel, s, onDone }: { sel: UploadAlbum[]; s: UploadState; on
     onDone()
   }
   return (
-    <form className="ub-edit" onSubmit={save}>
-      <label className="ub-field">
-        <span>ALBUM ARTIST</span>
-        <input value={artist} onChange={(e) => setArtist(e.target.value)} placeholder={artist0 === undefined ? 'Mixed' : '—'} autoFocus spellCheck={false} />
-      </label>
-      <div className="ub-field-pair">
-        <label className={`ub-field ${yearOk ? '' : 'is-bad'}`}>
-          <span>YEAR</span>
-          <input value={year} onChange={(e) => setYear(e.target.value)} inputMode="numeric" maxLength={4} placeholder={year0 === undefined ? 'Mixed' : '—'} />
-        </label>
-        <label className="ub-field">
-          <span>GENRE</span>
-          <input value={genre} onChange={(e) => setGenre(e.target.value)} placeholder={genre0 === undefined ? 'Mixed' : '—'} />
-        </label>
+    <form className="sn-up-edit" onSubmit={save}>
+      <TextField label="Album artist" value={artist} onChange={setArtist} inputProps={{ placeholder: artist0 === undefined ? 'Mixed' : '—', autoFocus: true, spellCheck: false }} />
+      <div className="sn-up-pair">
+        <TextField label="Year" value={year} onChange={setYear} error={!yearOk} inputProps={{ inputMode: 'numeric', maxLength: 4, placeholder: year0 === undefined ? 'Mixed' : '—' }} />
+        <TextField label="Genre" value={genre} onChange={setGenre} inputProps={{ placeholder: genre0 === undefined ? 'Mixed' : '—' }} />
       </div>
-      <p className="ub-note">
+      <p className="sn-t-caption sn-t-muted">
         Empty fields stay as they are. Album titles stay per release.
         {locked > 0 && ` ${plural(locked, 'release', 'releases')} already uploading ${locked === 1 ? 'keeps its' : 'keep their'} tags.`}
       </p>
-      <div className="ub-insp-btns">
-        <Button type="submit" className="ub-btn-42" disabled={!yearOk}>
+      <div className="sn-up-insp-actions">
+        <Button type="submit" variant="primary" disabled={!yearOk}>
           Save
         </Button>
-        <Button variant="secondary" className="ub-btn-42" onClick={onDone}>
+        <Button variant="text" onClick={onDone}>
           Cancel
         </Button>
       </div>

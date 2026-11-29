@@ -1,13 +1,11 @@
 /**
- * Batch Upload — left column: toolbar (select-all, filter pills, Upload / Pause all / Resume), the release
- * rows and the footer (overall progress + status line).
+ * Batch upload, left column (DS UploadBatch list): select-all, filter chips with counts, Upload / Pause all /
+ * Resume, the release rows and a footer with the overall progress.
  *
- * Row: checkbox · 44px cover · title / artist · tracks found/total · progress line · status.
- * Click a row = focus it (clears the ticks); click its checkbox = tick it (focus unchanged).
+ * Row (DS UploadRow): checkbox · cover · title / artist · tracks found · status · a progress line along the
+ * bottom. Click a row = focus it (clears the ticks); click its checkbox = tick it (focus unchanged).
  */
-import type { MouseEvent } from 'react'
-import { Button } from '../../components/ui'
-import { useCover } from '../../lib/covers'
+import { Art, Button, Checkbox, Chip } from '../../components/ui'
 import type { Catalogue } from '../../state/library'
 import { clearFinished, pause, resume, setChecked, setFilter, setFocus, start, toggleChecked, type UploadAlbum, type UploadFilter, type UploadState } from '../../state/upload'
 import { inFilter, isActive, issueOf, missingOf, releasePct, statusOf, type BatchView, type RowStatus } from '../../state/uploadViews'
@@ -27,50 +25,45 @@ export function ReleaseList({ s, cat, view }: { s: UploadState; cat: Catalogue |
   const allOn = shown.length > 0 && shown.every((a) => checked.has(a.key))
   const some = shown.some((a) => checked.has(a.key))
   const focus = s.albums.some((a) => a.key === s.focus) ? s.focus : (s.albums[0]?.key ?? null)
+  const skipped = [s.skipped > 0 && `${plural(s.skipped, 'file', 'files')} skipped (not FLAC)`, s.unreadable > 0 && `${plural(s.unreadable, 'file', 'files')} unreadable`].filter(Boolean).join(' · ')
 
   return (
-    <section className="ub-list" aria-label="Releases">
-      <div className="ub-toolbar">
-        <Checkbox state={allOn ? true : some ? 'mixed' : false} label="Select all shown" onClick={() => setChecked(allOn ? [] : shown.map((a) => a.key))} />
-        <div className="ub-pills" role="group" aria-label="Filter">
+    <section className="sn-up-list" aria-label="Releases">
+      <div className="sn-up-toolbar">
+        <Checkbox checked={allOn} indeterminate={!allOn && some} label="Select all shown" onChange={() => setChecked(allOn ? [] : shown.map((a) => a.key))} />
+        <div className="sn-chips" role="group" aria-label="Filter">
           {FILTERS.map(([k, label]) => (
-            <button key={k} type="button" className={`ub-pill ${k === 'need' && view.counts.need > 0 ? 'is-warn' : ''}`} aria-pressed={s.filter === k} onClick={() => setFilter(k)}>
-              {label}
-              <span className="ub-pill-n">{view.counts[k]}</span>
-            </button>
+            <Chip key={k} selected={s.filter === k} className={k === 'need' && view.counts.need > 0 ? 'sn-chip--warn' : undefined} onClick={() => setFilter(k)}>
+              {label} {view.counts[k]}
+            </Chip>
           ))}
         </div>
-        <span className="ub-grow" />
-        <BatchButton view={view} />
       </div>
 
-      <div className="ub-rows" role="list">
+      <div className="sn-up-rows" role="list">
         {shown.map((a) => (
           <Row key={a.key} a={a} s={s} cat={cat} focused={!multi && a.key === focus} checked={checked.has(a.key)} />
         ))}
-        {!shown.length && <div className="ub-rows-none">Nothing here right now.</div>}
+        {!shown.length && <div className="sn-empty-line">Nothing here right now.</div>}
       </div>
 
-      <div className="ub-foot">
-        <div className="ub-foot-bar" aria-hidden>
-          <span style={{ width: `${view.pct}%` }} />
+      <footer className="sn-up-foot">
+        <div className="sn-up-foot-text">
+          <div className="sn-up-foot-line" role="status">
+            <strong>{view.footLead}</strong>
+            <span>{[view.footTail, skipped].filter(Boolean).join(' · ')}</span>
+          </div>
+          <div className="sn-up-foot-bar" aria-hidden>
+            <i style={{ width: `${view.pct}%` }} />
+          </div>
         </div>
-        <div className="ub-foot-line">
-          <span className="ub-foot-meta" role="status">
-            {view.foot}
-          </span>
-          {(s.skipped > 0 || s.unreadable > 0) && (
-            <span className="ub-foot-skip">
-              {[s.skipped > 0 && `${plural(s.skipped, 'FILE')} SKIPPED · NOT FLAC`, s.unreadable > 0 && `${plural(s.unreadable, 'FILE')} UNREADABLE`].filter(Boolean).join(' · ')}
-            </span>
-          )}
-          {view.counts.added > 0 && (
-            <button type="button" className="ub-foot-clear" onClick={clearFinished}>
-              CLEAR FINISHED
-            </button>
-          )}
-        </div>
-      </div>
+        {view.counts.added > 0 && (
+          <Button variant="text" size="sm" onClick={clearFinished}>
+            Clear finished
+          </Button>
+        )}
+        <BatchButton view={view} />
+      </footer>
     </section>
   )
 }
@@ -78,45 +71,32 @@ export function ReleaseList({ s, cat, view }: { s: UploadState; cat: Catalogue |
 function BatchButton({ view }: { view: BatchView }) {
   if (view.button === 'upload')
     return (
-      <Button size="sm" icon="upload" className="ub-batch" onClick={start} disabled={!view.canUpload}>
+      <Button variant="primary" size="sm" icon="upload" onClick={start} disabled={!view.canUpload}>
         Upload
       </Button>
     )
   if (view.button === 'pause')
     return (
-      <Button size="sm" variant="secondary" icon="pauseF" className="ub-batch" onClick={pause}>
+      <Button variant="outlined" size="sm" icon="pause" onClick={pause}>
         Pause all
       </Button>
     )
   return (
-    <Button size="sm" variant="secondary" icon="playF" className="ub-batch" onClick={resume}>
+    <Button variant="outlined" size="sm" icon="play_arrow" onClick={resume}>
       Resume
     </Button>
   )
 }
 
-export function Checkbox({ state, label, onClick }: { state: boolean | 'mixed'; label: string; onClick: (e: MouseEvent) => void }) {
-  return (
-    <button type="button" role="checkbox" aria-checked={state} aria-label={label} className="ub-check" onClick={onClick}>
-      {state === true ? '✓' : state === 'mixed' ? '–' : ''}
-    </button>
-  )
+/** The cover: the dropped art, else the library's cover. */
+export function Thumb({ a, cat }: { a: UploadAlbum; cat: Catalogue | null }) {
+  return <Art src={a.coverUrl} fileId={a.coverUrl ? null : cat?.albums[a.albumId]?.cover} />
 }
 
-/** 44px cover: the dropped art, else the library's cover, else a striped placeholder. */
-export function Thumb({ a, cat, size = 'sm', label = 'NO ART' }: { a: UploadAlbum; cat: Catalogue | null; size?: 'sm' | 'lg'; label?: string }) {
-  const lib = useCover(a.coverUrl ? null : cat?.albums[a.albumId]?.cover)
-  const art = a.coverUrl ?? lib
-  return art ? <img className={`ub-thumb ub-thumb-${size}`} src={art} alt="" /> : <span className={`ub-thumb ub-thumb-${size} ub-thumb-none`}>{label}</span>
-}
+const TONE: Record<RowStatus['tone'], string> = { warn: 'warn', live: 'live', ready: 'live', added: 'added', queued: 'queued', skip: 'queued' }
 
-export function StatusDot({ st }: { st: RowStatus }) {
-  return (
-    <span className={`ub-st is-${st.tone}`}>
-      <span className="ub-st-dot" aria-hidden />
-      {st.label}
-    </span>
-  )
+export function UploadStatus({ st }: { st: RowStatus }) {
+  return <span className={`sn-up-status sn-up-status--${TONE[st.tone]}`}>{st.label}</span>
 }
 
 function Row({ a, s, cat, focused, checked }: { a: UploadAlbum; s: UploadState; cat: Catalogue | null; focused: boolean; checked: boolean }) {
@@ -130,7 +110,7 @@ function Row({ a, s, cat, focused, checked }: { a: UploadAlbum; s: UploadState; 
     <div
       role="listitem"
       tabIndex={0}
-      className={`ub-row ${focused ? 'is-focus' : ''} ${checked ? 'is-checked' : ''} ${a.skipped ? 'is-skipped' : ''}`}
+      className={`sn-up-row ${focused ? 'is-focused' : ''} ${checked ? 'is-checked' : ''} ${a.phase === 'added' ? 'is-added' : ''} ${a.skipped ? 'is-skipped' : ''}`}
       aria-current={focused || undefined}
       onClick={() => setFocus(a.key)}
       onKeyDown={(e) => {
@@ -139,26 +119,17 @@ function Row({ a, s, cat, focused, checked }: { a: UploadAlbum; s: UploadState; 
         setFocus(a.key)
       }}
     >
-      <Checkbox
-        state={checked}
-        label={`Select ${a.title}`}
-        onClick={(e) => {
-          e.stopPropagation()
-          toggleChecked(a.key)
-        }}
-      />
+      <Checkbox checked={checked} label={`Select ${a.title}`} onChange={() => toggleChecked(a.key)} />
       <Thumb a={a} cat={cat} />
-      <span className="ub-row-names">
-        <span className="ub-row-title">{a.title}</span>
-        <span className="ub-row-sub">{a.artist}</span>
+      <div className="sn-track-text">
+        <span className="sn-track-title">{a.title}</span>
+        <span className="sn-track-sub">{a.artist}</span>
+      </div>
+      <span className={`sn-up-found ${m.found < total ? 'is-short' : ''}`}>
+        {m.found} of {plural(total, 'track', 'tracks')}
       </span>
-      <span className={`ub-row-tracks ${m.found < total ? 'is-warn' : ''}`}>
-        {m.found}/{total}
-      </span>
-      <span className="ub-row-line" aria-hidden>
-        <span className={`${issue ? 'is-warn' : ''} ${live ? 'is-live' : ''}`} style={{ width: `${a.skipped ? 0 : pct}%` }} />
-      </span>
-      <StatusDot st={st} />
+      <UploadStatus st={st} />
+      {(live || pct > 0) && !a.skipped && <span className={`sn-up-line ${issue ? 'is-warn' : ''}`} style={{ '--pct': `${pct}%` } as React.CSSProperties} />}
     </div>
   )
 }
