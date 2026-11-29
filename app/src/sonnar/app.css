@@ -335,3 +335,14 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-rl-cover.is-seen { opacity: .55; }
 .sn-rl-link { all: unset; box-sizing: border-box; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto 20px; align-items: center; gap: var(--space-2); min-height: 44px; cursor: pointer; }
 .sn-rl-link:hover { background: var(--state-hover); }
+
+/* Alert: the inline "needs you" banner (Alert.tsx), the Concerts alert look for every page */
+.sn-alert { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 16px; border-radius: var(--radius-md); background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hairline); }
+.sn-alert > .sn-icon { color: var(--ink-secondary); }
+.sn-alert > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sn-alert b { font: 500 14px/20px var(--font-sans); }
+.sn-alert span { font: 400 13px/18px var(--font-sans); color: var(--ink-secondary); }
+.sn-alert.is-warn { background: oklch(86% .12 75 / .1); box-shadow: inset 0 0 0 1px oklch(86% .12 75 / .25); }
+.sn-alert.is-warn > .sn-icon { color: oklch(86% .12 75); }
+.sn-alert.is-danger { background: color-mix(in oklab, var(--danger) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--danger) 30%, transparent); }
+.sn-alert.is-danger > .sn-icon { color: var(--danger); }

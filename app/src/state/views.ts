@@ -232,3 +232,7 @@ export function fmtLength(sec: number): string {
   if (m < 60) return `${m} ${m === 1 ? 'minute' : 'minutes'}`
   return `${Math.floor(m / 60)} hr ${m % 60} min`
 }
+
+const MON_RE = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\b/g
+/** "2 DAYS AGO" / "OCT 2026" → "2 days ago" / "Oct 2026". */
+export const softDate = (s: string) => s.toLowerCase().replace(MON_RE, (m) => m.charAt(0).toUpperCase() + m.slice(1))

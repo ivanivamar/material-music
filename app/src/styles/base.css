@@ -31,11 +31,6 @@ button { font: inherit; color: inherit; }
 ::selection { background: rgba(255, 255, 255, .22); color: #fff; }
 
 /* ── Type helpers ─────────────────────────────────────── */
-.t-hero    { font-size: var(--fs-hero); font-weight: 400; letter-spacing: var(--ls-hero); line-height: .95; }
-.t-page    { font-size: var(--fs-page); font-weight: 400; letter-spacing: var(--ls-page); line-height: 1.1; }
-.t-section { font-size: var(--fs-section); font-weight: 400; letter-spacing: -0.015em; line-height: 1.15; }
-.t-body    { font-size: var(--fs-body); }
-.t-secondary { font-size: var(--fs-secondary); color: var(--ink-secondary); }
 .t-mono {
   font-family: var(--font-mono);
   font-size: var(--fs-mono);
@@ -43,8 +38,6 @@ button { font: inherit; color: inherit; }
   text-transform: uppercase;
   color: var(--ink-tertiary);
 }
-.t-jp { font-family: var(--font-jp); }
-.t-wordmark { letter-spacing: var(--ls-wordmark); padding-left: var(--ls-wordmark); text-transform: uppercase; font-weight: 400; }
 
 /* ── Keyframes shared across the app ──────────────────── */
 @keyframes pg-sway {
@@ -72,10 +65,8 @@ button { font: inherit; color: inherit; }
  */
 @media (prefers-reduced-motion: reduce) {
   html:not([data-motion='full']) .pg-anim { animation: none !important; transition: none !important; }
-  html:not([data-motion='full']) .pg-snow { display: none !important; }
 }
 html[data-motion='reduced'] .pg-anim { animation: none !important; transition: none !important; }
-html[data-motion='reduced'] .pg-snow { display: none !important; }
 
 /* ── Pelagic visual foundation ───────────────────────── */
 @property --h { syntax: '<number>'; inherits: true; initial-value: 38; }
@@ -104,21 +95,9 @@ a:hover { color: var(--line); }
 @keyframes pm-wave { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 24px 0; mask-position: 24px 0; } }
 @keyframes pm-shimmer { 0% { background-position: 150% 0; } 100% { background-position: -50% 0; } }
 
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-motion='full']) .mm-anim { animation: none !important; }
-}
-html[data-motion='reduced'] .mm-anim { animation: none !important; }
-html[data-motion='reduced'] .mm-shape { transition: none !important; }
-
 /* visually hidden, still read by screen readers (live regions in the player and lyrics) */
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Pelagic mark on its app-icon tile (Logo.tsx PelagicMark tile) */
-.pm-tile {
-  display: inline-grid; place-items: center; flex: none;
-  background: radial-gradient(circle at 50% 30%, oklch(0.3 0.08 215), #050608 80%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 6px 16px -8px oklch(0.5 0.12 215);
-}
 
 /* card press: the cover dips and springs back (ripple.ts adds the class to a card's cover) */
 @keyframes mm-press { 0% { scale: 1; } 28% { scale: .95; } 100% { scale: 1; } }

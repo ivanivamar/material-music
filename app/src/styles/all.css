@@ -12,7 +12,6 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './base.css';
-@import '../components/ui/card.css';
 @import '../components/ui/overlay.css';
 @import '../components/like.css';
 @import '../nowplaying/lyrics.css';

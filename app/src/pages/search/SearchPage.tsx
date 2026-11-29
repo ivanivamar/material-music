@@ -21,7 +21,7 @@ import { useLikedIndex } from '../../state/likes'
 import { useContextState, playList, albumTrackIds, artistTrackIds } from '../library/playback'
 import { playPlaylist } from '../../actions/ops'
 import { LibCard } from '../library/LibCard'
-import { albumItem, artistItem, playlistItem } from '../library/libgrid'
+import { albumItem, artistItem, playlistItem } from '../library/items'
 import { playTracks, useSearchResults } from './results'
 
 const KINDS: { value: SearchFilter; label: string }[] = [

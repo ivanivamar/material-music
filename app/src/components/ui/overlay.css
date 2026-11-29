@@ -83,11 +83,6 @@
 .mn-item.is-on { font-weight: 600; }
 .mn-item.is-on .mn-item-ck { opacity: 1; }
 .mn-item.is-danger, .mn-item.is-danger .ms { color: var(--danger); }
-.mn-head { padding: var(--space-1) var(--space-4) var(--space-3); margin-bottom: var(--space-2); display: flex; flex-direction: column; gap: 2px; box-shadow: inset 0 -1px var(--hairline); flex: none; min-width: 0; }
-.mn-head-t { font: 500 14px/20px var(--font-sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-head-s { font: 400 13px/18px var(--font-sans); color: var(--ink-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-head-m { font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); margin-top: 2px; }
-.mn-foot { padding: var(--space-2) var(--space-4) var(--space-1); margin-top: var(--space-2); box-shadow: inset 0 1px var(--hairline); font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); flex: none; }
 .mn-sep { height: 1px; margin: var(--space-2) 0; background: var(--hairline); flex: none; }
 .mn-label { padding: var(--space-2) var(--space-4) var(--space-1); font: 500 12px/16px var(--font-sans); color: var(--ink-tertiary); flex: none; }
 

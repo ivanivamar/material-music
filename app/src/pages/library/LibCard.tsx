@@ -15,7 +15,7 @@ import { RELEASE_LABEL, albumInfos } from '../../state/views'
 import { usePlayingContext } from '../home/cards'
 import { coverOfPlaylist } from '../playlists/PlaylistCover'
 import { albumTrackIds, artistTrackIds, playList } from './playback'
-import type { LibItem } from './libgrid'
+import type { LibItem } from './items'
 
 export function LibCard({ c, item, title, sub, withKind = true }: { c: Catalogue; item: LibItem; title?: ReactNode; sub?: ReactNode; withKind?: boolean }) {
   const kind = item.type === 'album' ? 'album' : item.type === 'artist' ? 'artist' : 'playlist'

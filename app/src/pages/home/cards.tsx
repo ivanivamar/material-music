@@ -219,7 +219,7 @@ export function NewSmartCard({ size }: { size?: number }) {
 
 export function SmartInvite() {
   return (
-    <div className="card card-lg sn-invite">
+    <div className="sn-invite">
       <span className="sn-empty-ic">
         <Icon name="auto_awesome" filled />
       </span>

@@ -20,7 +20,7 @@ import { ALBUM_SORTS, albumInfos, allAlbums, allTracks, artistInfos, artistsByNa
 import { playList } from './playback'
 import { useIsPhone } from '../../state/viewport'
 import { useLikedIndex } from '../../state/likes'
-import { albumItem, artistItem, playlistItem, sortItems, type LibItem } from './libgrid'
+import { albumItem, artistItem, playlistItem, sortItems, type LibItem } from './items'
 import { LibCard } from './LibCard'
 import { LibrarySongs } from './SongsList'
 
