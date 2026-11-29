@@ -261,3 +261,5 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-set-value.is-static .sn-icon { display: none; }
 .sn-btn.is-danger { background: var(--danger); color: var(--on-inverse); }
 .sn-btn.is-danger-text { color: var(--danger); }
+.sn-dl-foot { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.sn-dl-row.is-done { cursor: pointer; }

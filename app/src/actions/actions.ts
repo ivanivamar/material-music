@@ -26,6 +26,8 @@ export type ActionTarget =
   | { kind: 'player'; trackId: string }
   /** a made-for-you mix */
   | { kind: 'mix'; mixId: string }
+  /** an album stored on the phone (Downloads) */
+  | { kind: 'download'; albumId: string }
 
 export interface MenuAt {
   x: number

@@ -18,7 +18,7 @@ import { Icon, type IconName } from '../design/icons'
 import { registerBack } from '../native/backButton'
 import { albumTrackIds, artistTrackIds, playList } from '../pages/library/playback'
 import { albumHref, artistHref, go, href } from '../shell/routes'
-import { downloadsStore, playlistOffline, trackOffline, useDownloads } from '../state/downloads'
+import { downloadsStore, playlistOffline, qualityOf, trackOffline, useDownloads } from '../state/downloads'
 import { useLibrary, type Catalogue } from '../state/library'
 import { downloadM3u, playlistInfo, playlistsWith } from '../state/playlistViews'
 import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
@@ -190,6 +190,31 @@ function describe(
         { icon: 'new_releases', label: 'Releases', run: () => go(href('new')) },
         '-',
         { icon: 'info', label: 'About', run: () => go(artistHref(t.artistId)) },
+      ],
+    }
+  }
+  if (t.kind === 'download') {
+    const album = c.albums[t.albumId]
+    if (!album) return null
+    const ids = () => albumTrackIds(c, album.id)
+    const ctx = { kind: 'album' as const, id: album.id, label: album.title }
+    const q = qualityOf(dl.prefs, album.id)
+    return {
+      head: { title: album.title, sub: `${album.artist} · on this phone`, art: { fileId: album.cover } },
+      trackIds: ids,
+      quick: [
+        { icon: 'play_arrow', label: 'Play', run: () => playList(ids(), ctx) },
+        { icon: 'shuffle', label: 'Shuffle', run: () => playList(ids(), ctx, { shuffle: true }) },
+        { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
+      ],
+      items: [
+        { icon: 'album', label: 'Go to album', run: () => go(albumHref(album.id)) },
+        { icon: 'person', label: 'Go to artist', run: () => go(artistHref(album.artistId)) },
+        '-',
+        { icon: q === 'flac' ? 'check' : 'high_quality', label: 'Same as the original (FLAC)', run: () => downloadsStore.setAlbumQuality(album.id, 'flac') },
+        { icon: q === 'opus' ? 'check' : 'data_saver_on', label: 'Smaller (Opus 160)', run: () => downloadsStore.setAlbumQuality(album.id, 'opus') },
+        '-',
+        { icon: 'delete', label: 'Remove download', danger: true, run: () => downloadsStore.removeAlbum(album.id) },
       ],
     }
   }
