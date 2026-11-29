@@ -8,6 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, Dialog, TextField, useToast } from '../components/ui'
+import { Icon } from '../design/icons'
 import { useCover } from '../lib/covers'
 import { CoverMosaic, PlaylistCover } from '../pages/playlists/PlaylistCover'
 import { useLibrary } from '../state/library'
@@ -59,18 +60,22 @@ export function NewPlaylistDialog({ trackIds, hint, open, name: initial }: { tra
           create()
         }}
       >
-        <div className="dlg-new-row">
-          <CoverMosaic className="dlg-new-cover" covers={covers} icon="playlist" />
-          <div className="dlg-new-field">
-            <TextField label="Name" value={name} onChange={setName} supporting={trackIds.length ? hint : 'Empty for now · add songs from any album'} inputProps={{ autoFocus: true, maxLength: 120, enterKeyHint: 'done' }} />
+        <div className="sn-newpl">
+          <CoverMosaic className="sn-newpl-cover" covers={covers} icon="queue_music" />
+          <div className="sn-newpl-fields">
+            <TextField label="Name" value={name} onChange={setName} inputProps={{ autoFocus: true, maxLength: 120, enterKeyHint: 'done', placeholder: 'Give it a name' }} />
           </div>
         </div>
+        <div className="sn-newpl-adding">
+          <Icon name={trackIds.length ? 'playlist_add' : 'queue_music'} />
+          <span>{trackIds.length ? <>Adds <b>{hint}</b></> : 'Starts empty. Add songs from any album, or drag them here.'}</span>
+        </div>
         <div className="dlg-buttons">
-          <Button variant="ghost" onClick={() => actions.closeDialog()}>
+          <Button variant="text" onClick={() => actions.closeDialog()}>
             Cancel
           </Button>
-          <Button type="submit" variant="brand" disabled={!name.trim()}>
-            Create
+          <Button type="submit" variant="primary" icon="add" disabled={!name.trim()}>
+            {trackIds.length ? 'Create and add' : 'Create'}
           </Button>
         </div>
       </form>

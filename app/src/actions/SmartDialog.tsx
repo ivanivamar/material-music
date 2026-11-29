@@ -1,19 +1,10 @@
 /**
- * New smart playlist / Edit rules (step 20). Same dialog shell as New / Edit playlist (actions/Dialogs.tsx):
- *
- *   NEW SMART PLAYLIST                                         ×
- *   [Recently added] [Never played] [Not played in a year] …     ← starting points (new only)
- *   [mosaic]  [ Name it                    ]
- *             128 SONGS · 9 H 12 MIN                             ← live, from this device's data
- *   MATCH [All | Any] OF THESE RULES
- *   [Date added ▾] [is in the last ▾] [30] [days ▾]          ×
- *   + Add rule
- *   SORT BY [Recently added ▾]        [ ] LIMIT TO [50] SONGS
- *                                             Cancel  [Create]
+ * New smart playlist / Edit rules (DS SmartPlaylistDialog): starting points, the name, the rules (all / any),
+ * the order and an optional limit, beside a live preview of what matches right now. Every control is the kit's
+ * (Dropdown box, NumberBox, InputBox, Segmented, Toggle, Chip, Button, IconButton).
  */
 import { useMemo, useState } from 'react'
-import { Chip, IconButton, Button, Dropdown, Segmented, TextField, useToast } from '../components/ui'
-import { Icon } from '../design/icons'
+import { Art, Button, Chip, Dropdown, IconButton, InputBox, NumberBox, Segmented, TextField, Toggle, useToast } from '../components/ui'
 import { CoverMosaic } from '../pages/playlists/PlaylistCover'
 import { useGenres } from '../state/genres'
 import { GenreCombo } from './GenreCombo'
@@ -105,8 +96,10 @@ export function SmartDialog({ playlistId }: { playlistId?: string }) {
   }
 
   const count = result?.ids.length ?? 0
+  const countText = count ? `${plural(count, 'song', 'songs')}${seconds ? ` · ${fmtTotal(seconds)}` : ''}` : 'No songs match'
+  const firstTracks = (result?.ids ?? []).slice(0, 4).map((id) => data?.tracks[id]).filter(Boolean)
   return (
-    <Shell label={editing ? `Rules · ${editing.name}` : 'New smart playlist'} onClose={() => actions.closeDialog()} wide width={680}>
+    <Shell label={editing ? `Rules · ${editing.name}` : 'New smart playlist'} onClose={() => actions.closeDialog()} wide width={860}>
       <form
         className="dlg-new sm"
         onSubmit={(e) => {
@@ -115,7 +108,7 @@ export function SmartDialog({ playlistId }: { playlistId?: string }) {
         }}
       >
         {!editing && (
-          <div className="sm-presets" role="radiogroup" aria-label="Start from">
+          <div className="sn-sm-starts" role="radiogroup" aria-label="Start from">
             {PRESETS.map((p) => (
               <Chip key={p.key} role="radio" check={false} selected={preset === p.key} onClick={() => pickPreset(p.key)}>
                 {p.name}
@@ -132,98 +125,120 @@ export function SmartDialog({ playlistId }: { playlistId?: string }) {
                 setAutoName(false)
               }}
             >
-              Custom
+              Start blank
             </Chip>
           </div>
         )}
 
-        <div className="dlg-new-row">
-          <CoverMosaic className="dlg-new-cover" covers={covers} icon="smart" />
-          <div className="dlg-new-field">
-            {editing ? (
-              <div className="sm-name">{editing.name}</div>
-            ) : (
-<TextField
-                label="Name"
-                value={name}
-                onChange={(v) => {
-                  setName(v)
-                  setAutoName(false)
-                }}
-                inputProps={{ maxLength: 120, enterKeyHint: 'done' }}
-              />
-            )}
-            <div className="dlg-hint sm-count" aria-live="polite">
-              {count ? `${plural(count, 'song', 'songs')}${seconds ? ` · ${fmtTotal(seconds)}` : ''} · right now` : 'No songs match right now'}
+        <div className="sn-sm-grid">
+          <div className="sn-sm-main">
+            <div className="sn-sm-name">
+              <CoverMosaic covers={covers} icon="auto_awesome" />
+              {editing ? (
+                <div className="sm-name">{editing.name}</div>
+              ) : (
+                <TextField
+                  label="Name"
+                  value={name}
+                  onChange={(v) => {
+                    setName(v)
+                    setAutoName(false)
+                  }}
+                  inputProps={{ maxLength: 120, enterKeyHint: 'done', placeholder: 'Name it' }}
+                />
+              )}
             </div>
-          </div>
-        </div>
 
-        <div className="sm-block">
-          <div className="sm-match">
-            <span className="dlg-hint">Songs must match</span>
-            <Segmented
-              label="Match"
-              value={draft.match}
-              options={[
-                { value: 'all', label: 'All' },
-                { value: 'any', label: 'Any' },
-              ]}
-              onChange={(v) => setDraft((d) => ({ ...d, match: v }))}
-            />
-            <span className="dlg-hint">of these rules</span>
+            <section className="sn-sm-block">
+              <div className="sn-sm-match">
+                <span>Songs that match</span>
+                <Segmented
+                  label="Match"
+                  size={32}
+                  checks={false}
+                  value={draft.match}
+                  options={[
+                    { value: 'all', label: 'all' },
+                    { value: 'any', label: 'any' },
+                  ]}
+                  onChange={(v) => setDraft((d) => ({ ...d, match: v }))}
+                />
+                <span>{draft.rules.length === 1 ? 'of this rule' : 'of these rules'}</span>
+              </div>
+              <div className="sn-sm-rules">
+                {draft.rules.map((r) => (
+                  <RuleRow key={r.id} r={r} f={facets} onChange={(x) => setRule(r.id, x)} onRemove={() => dropRule(r.id)} />
+                ))}
+                {!draft.rules.length && <div className="sn-sm-none">No rules: every song in your library.</div>}
+              </div>
+              {pass && draft.rules.some((r) => r.field === 'genre') && (
+                <span className="sn-t-caption sn-t-faint">
+                  Filling in genres from MusicBrainz · {pass.done} of {pass.total} artists
+                </span>
+              )}
+              <Button variant="outlined" size="sm" icon="add" onClick={addRule}>
+                Add rule
+              </Button>
+            </section>
+
+            <section className="sn-sm-block sn-sm-order">
+              <div className="sn-sm-line">
+                <span>Order</span>
+                <Select
+                  value={draft.sort.by}
+                  options={SORTS}
+                  label="Order"
+                  className="sn-sm-sort"
+                  onChange={(by: SortBy) => setDraft((d) => ({ ...d, sort: by === 'playsIn' ? { by, amount: d.sort.amount ?? 1, unit: d.sort.unit ?? 'months' } : { by } }))}
+                />
+                {draft.sort.by === 'playsIn' && (
+                  <Period amount={draft.sort.amount ?? 1} unit={draft.sort.unit ?? 'months'} onChange={(amount, unit) => setDraft((d) => ({ ...d, sort: { ...d.sort, amount, unit } }))} />
+                )}
+              </div>
+              <div className="sn-sm-line">
+                <span>Limit to</span>
+                <NumberBox
+                  label="Number of songs"
+                  min={1}
+                  value={draft.limit ?? 50}
+                  disabled={draft.limit === null}
+                  onChange={(n) => setDraft((d) => ({ ...d, limit: n }))}
+                />
+                <span className={`sn-sm-unitlabel ${draft.limit === null ? 'is-off' : ''}`}>songs</span>
+                <span className="grow" />
+                <Toggle checked={draft.limit !== null} onChange={(v) => setDraft((d) => ({ ...d, limit: v ? (d.limit ?? 50) : null }))} label="Limit the number of songs" />
+              </div>
+            </section>
           </div>
-          <div className="sm-rules">
-            {draft.rules.map((r) => (
-              <RuleRow key={r.id} r={r} f={facets} onChange={(x) => setRule(r.id, x)} onRemove={() => dropRule(r.id)} />
-            ))}
-            {!draft.rules.length && <div className="sm-none">No rules: every song in your library.</div>}
-          </div>
-          {pass && draft.rules.some((r) => r.field === 'genre') && (
-            <div className="dlg-hint">
-              FILLING IN GENRES FROM MUSICBRAINZ · {pass.done}/{pass.total} ARTISTS
+
+          <aside className="sn-sm-preview" aria-live="polite">
+            <div className="sn-sm-preview-head">
+              <span className="sn-sm-live">
+                <i />
+                Right now
+              </span>
+              <b>{countText}</b>
             </div>
-          )}
-          <Button variant="tonal" className="sm-add" onClick={addRule}>
-            <Icon name="plus" /> Add rule
-          </Button>
-        </div>
-
-        <div className="sm-block sm-order">
-          <label className="sm-sort">
-            <span className="dlg-hint">Sort by</span>
-            <Select
-              value={draft.sort.by}
-              options={SORTS}
-              label="Sort by"
-              onChange={(by: SortBy) => setDraft((d) => ({ ...d, sort: by === 'playsIn' ? { by, amount: d.sort.amount ?? 1, unit: d.sort.unit ?? 'months' } : { by } }))}
-            />
-            {draft.sort.by === 'playsIn' && (
-              <Period amount={draft.sort.amount ?? 1} unit={draft.sort.unit ?? 'months'} onChange={(amount, unit) => setDraft((d) => ({ ...d, sort: { ...d.sort, amount, unit } }))} />
-            )}
-          </label>
-          <label className="sm-limit">
-            <input type="checkbox" checked={draft.limit !== null} onChange={(e) => setDraft((d) => ({ ...d, limit: e.target.checked ? 50 : null }))} />
-            <span className="dlg-hint">Limit to</span>
-            <input
-              className="dlg-input sm-num"
-              type="number"
-              min={1}
-              max={9999}
-              inputMode="numeric"
-              disabled={draft.limit === null}
-              value={draft.limit ?? 50}
-              onChange={(e) => setDraft((d) => ({ ...d, limit: Math.max(1, Math.min(9999, Number(e.target.value) || 1)) }))}
-            />
-            <span className="dlg-hint">songs</span>
-          </label>
+            <div className="sn-sm-preview-list">
+              {firstTracks.map((t) => (
+                <div key={t!.id} className="sn-sm-prev-row">
+                  <Art fileId={data?.albums[t!.albumId]?.cover} />
+                  <div>
+                    <b>{t!.title}</b>
+                    <span>{t!.artist}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <span className="sn-sm-preview-more">Updates itself as your library changes</span>
+          </aside>
         </div>
 
         <div className="dlg-buttons">
-          <Button variant="ghost" onClick={() => actions.closeDialog()}>
+          <Button variant="text" onClick={() => actions.closeDialog()}>
             Cancel
           </Button>
-          <Button type="submit" variant="brand" disabled={!ok}>
+          <Button type="submit" variant="primary" icon={editing ? 'check' : 'add'} disabled={!ok}>
             {editing ? 'Save' : 'Create'}
           </Button>
         </div>
@@ -232,32 +247,21 @@ export function SmartDialog({ playlistId }: { playlistId?: string }) {
   )
 }
 
-/* ── Pieces ─────────────────────────────────────────── */
+/* ── Pieces: the kit Dropdown (box), NumberBox and InputBox ── */
 
-function Select<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
-  return <Dropdown compact value={value} options={options} onChange={onChange} label={label} className="sm-dd" />
+function Select<T extends string | number>({ value, options, onChange, label, className }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; className?: string }) {
+  return <Dropdown box value={value} options={options} onChange={onChange} label={label} className={className} />
 }
 
 function Num({ value, onChange, min = 0, label }: { value: number; onChange: (n: number) => void; min?: number; label: string }) {
-  return (
-    <input
-      className="dlg-input sm-num"
-      type="number"
-      aria-label={label}
-      min={min}
-      max={9999}
-      inputMode="numeric"
-      value={value}
-      onChange={(e) => onChange(Math.max(min, Math.min(9999, Math.round(Number(e.target.value) || 0))))}
-    />
-  )
+  return <NumberBox value={value} onChange={onChange} min={min} label={label} />
 }
 
 function Period({ amount, unit, onChange }: { amount: number; unit: Unit; onChange: (amount: number, unit: Unit) => void }) {
   return (
     <>
       <Num value={amount} min={1} label="How many" onChange={(n) => onChange(n, unit)} />
-      <Select value={unit} label="Unit" options={UNITS.map((u) => ({ value: u.value, label: amount === 1 ? u.one : u.many }))} onChange={(u) => onChange(amount, u)} />
+      <Select value={unit} label="Unit" className="sn-sm-unit" options={UNITS.map((u) => ({ value: u.value, label: amount === 1 ? u.one : u.many }))} onChange={(u) => onChange(amount, u)} />
     </>
   )
 }
@@ -272,7 +276,7 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
     case 'lastPlayed':
       rest = (
         <>
-          <Select value={r.op} options={TIME_OPS} label="Condition" onChange={(op) => onChange({ ...r, op })} />
+          <Select value={r.op} options={TIME_OPS} label="Condition" className="sn-sm-op" onChange={(op) => onChange({ ...r, op })} />
           <Period amount={r.amount} unit={r.unit} onChange={(amount, unit) => onChange({ ...r, amount, unit })} />
         </>
       )
@@ -280,9 +284,9 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
     case 'plays':
       rest = (
         <>
-          <Select value={r.op} options={COUNT_OPS} label="Condition" onChange={(op) => onChange({ ...r, op })} />
+          <Select value={r.op} options={COUNT_OPS} label="Condition" className="sn-sm-op" onChange={(op) => onChange({ ...r, op })} />
           <Num value={r.value} label="Plays" onChange={(value) => onChange({ ...r, value })} />
-          <span className="sm-word">{r.value === 1 ? 'play' : 'plays'}</span>
+          <span className="sn-sm-unitlabel">{r.value === 1 ? 'play' : 'plays'}</span>
         </>
       )
       break
@@ -290,7 +294,7 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
       rest = (
         <>
           <Period amount={r.amount} unit={r.unit} onChange={(amount, unit) => onChange({ ...r, amount, unit })} />
-          <Select value={r.op} options={COUNT_OPS} label="Condition" onChange={(op) => onChange({ ...r, op })} />
+          <Select value={r.op} options={COUNT_OPS} label="Condition" className="sn-sm-op" onChange={(op) => onChange({ ...r, op })} />
           <Num value={r.value} label="Plays" onChange={(value) => onChange({ ...r, value })} />
         </>
       )
@@ -298,10 +302,11 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
     case 'decade':
       rest = (
         <>
-          <Select value={r.op} options={DECADE_OPS} label="Condition" onChange={(op) => onChange({ ...r, op })} />
+          <Select value={r.op} options={DECADE_OPS} label="Condition" className="sn-sm-op" onChange={(op) => onChange({ ...r, op })} />
           <Select
             value={r.value}
             label="Decade"
+            className="sn-sm-val"
             options={[...new Set([...decades, r.value])].sort((a, b) => b - a).map((d) => ({ value: d, label: `${d}s` }))}
             onChange={(value) => onChange({ ...r, value })}
           />
@@ -311,7 +316,7 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
     case 'year':
       rest = (
         <>
-          <Select value={r.op} options={YEAR_OPS} label="Condition" onChange={(op) => onChange({ ...r, op })} />
+          <Select value={r.op} options={YEAR_OPS} label="Condition" className="sn-sm-op" onChange={(op) => onChange({ ...r, op })} />
           <Num value={r.value} min={1900} label="Year" onChange={(value) => onChange({ ...r, value })} />
         </>
       )
@@ -319,11 +324,11 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
     default:
       rest = (
         <>
-          <Select value={r.op} options={TEXT_OPS} label="Condition" onChange={(op) => onChange({ ...r, op })} />
+          <Select value={r.op} options={TEXT_OPS} label="Condition" className="sn-sm-op" onChange={(op) => onChange({ ...r, op })} />
           {r.field === 'genre' ? (
             <GenreCombo
-              className="sm-combo"
-              inputClassName="dlg-input sm-text"
+              className="sn-sm-val"
+              inputClassName="sn-input"
               value={r.value}
               genres={genres}
               counts={f?.genreSongs}
@@ -333,12 +338,12 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
               inputProps={{ 'aria-label': 'Genre', placeholder: 'Genre' }}
             />
           ) : (
-            <input
-              className="dlg-input sm-text"
+            <InputBox
+              className="sn-sm-val"
               value={r.value}
-              aria-label="Value"
-              placeholder={r.field === 'artist' ? 'Artist name' : r.field === 'album' ? 'Album title' : 'Song title'}
-              onChange={(e) => onChange({ ...r, value: e.target.value })}
+              label="Value"
+              inputProps={{ placeholder: r.field === 'artist' ? 'Artist name' : r.field === 'album' ? 'Album title' : 'Song title' }}
+              onChange={(value) => onChange({ ...r, value })}
             />
           )}
         </>
@@ -346,17 +351,18 @@ function RuleRow({ r, f, onChange, onRemove }: { r: Rule; f: Facets | null; onCh
   }
 
   return (
-    <div className="sm-rule">
+    <div className="sn-sm-rule">
       <Select
         value={r.field}
         options={FIELDS}
         label="Field"
+        className="sn-sm-field"
         onChange={(field: Field) => {
           if (field !== r.field) onChange({ ...defaultRule(field, f), id: r.id })
         }}
       />
       {rest}
-      <IconButton icon="x" label="Remove rule" className="sm-x" onClick={onRemove} />
+      <IconButton icon="close" label="Remove rule" size="sm" className="sn-sm-del" onClick={onRemove} />
     </div>
   )
 }

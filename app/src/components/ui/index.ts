@@ -30,5 +30,5 @@ export { Menu, MenuItem, MenuSeparator, MenuLabel, type MenuAnchor, type MenuPla
 export { Tabs, type TabItem } from './Tabs'
 export { Badge, badgeClass, type BadgeTone } from './Badge'
 export { Alert, type AlertTone } from './Alert'
-export { TextField, Dropdown, type DropOption } from './Fields'
+export { TextField, InputBox, NumberBox, Dropdown, type DropOption } from './Fields'
 export { Art, artistArt, SideHeader, NewCard, FeatureCard, EventRow, MixCover, Glow, MediaCard, ArtistCard, QuickRow, Shelf, PageHeader, SectionTitle, StickyTitle, Facts, Empty, Checkbox, type ArtProps, type MediaCardProps, type ShelfLayout } from './Sonnar'

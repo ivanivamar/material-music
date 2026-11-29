@@ -57,6 +57,56 @@ export function TextField({
   )
 }
 
+/** A 40px input for rows (rule values, search-in-list): no floating label, so it needs an aria-label. */
+export function InputBox({ value, onChange, label, className, inputProps }: { value: string; onChange: (v: string) => void; label: string; className?: string; inputProps?: InputProps }) {
+  return <input className={['sn-input', className].filter(Boolean).join(' ')} value={value} aria-label={label} onChange={(e) => onChange(e.target.value)} {...inputProps} />
+}
+
+/**
+ * A 40px number input without the browser's spinner: digits only while typing, clamped to min..max when
+ * it loses focus (an empty field goes back to the last good value).
+ */
+export function NumberBox({ value, onChange, label, min = 0, max = 9999, disabled, className }: { value: number; onChange: (n: number) => void; label: string; min?: number; max?: number; disabled?: boolean; className?: string }) {
+  const [text, setText] = useState(String(value))
+  const [focused, setFocused] = useState(false)
+  const shown = focused ? text : String(value)
+  const commit = (t: string) => {
+    const n = Number(t)
+    if (t !== '' && Number.isFinite(n)) onChange(Math.max(min, Math.min(max, Math.round(n))))
+  }
+  return (
+    <input
+      className={['sn-input is-num', className].filter(Boolean).join(' ')}
+      inputMode="numeric"
+      aria-label={label}
+      disabled={disabled}
+      value={shown}
+      onFocus={() => {
+        setText(String(value))
+        setFocused(true)
+      }}
+      onChange={(e) => {
+        const t = e.target.value.replace(/\D/g, '').slice(0, String(max).length)
+        setText(t)
+        const n = Number(t)
+        if (t !== '' && n >= min && n <= max) onChange(n)
+      }}
+      onBlur={() => {
+        commit(text)
+        setFocused(false)
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          e.preventDefault()
+          const n = Math.max(min, Math.min(max, value + (e.key === 'ArrowUp' ? 1 : -1)))
+          onChange(n)
+          setText(String(n))
+        }
+      }}
+    />
+  )
+}
+
 export interface DropOption<T> {
   value: T
   label: string
@@ -70,6 +120,7 @@ export function Dropdown<T extends string | number>({
   onChange,
   label,
   compact,
+  box,
   className,
   disabled,
   icon,
@@ -80,8 +131,10 @@ export function Dropdown<T extends string | number>({
   onChange: (v: T) => void
   /** floating label (full size) or aria-label (compact) */
   label: string
-  /** 40px field for rows (no floating label) */
+  /** a text button (sort, row menus): the glyph, the value and a chevron */
   compact?: boolean
+  /** a 40px filled box for rows (rule fields): no floating label, the label is the aria-label */
+  box?: boolean
   className?: string
   disabled?: boolean
   /** compact: the glyph before the value (sort) */
@@ -106,7 +159,7 @@ export function Dropdown<T extends string | number>({
     const above = r.top - 12
     const want = Math.min(options.length * 48 + 16, 320)
     const up = below < Math.min(want, 200) && above > below
-    setPos({ left: r.left, top: up ? r.top - 4 : r.bottom + 4, width: Math.max(r.width, 160), up, max: Math.max(120, Math.min(320, up ? above : below)) })
+    setPos((p) => ({ left: p?.left ?? r.left, top: up ? r.top - 4 : r.bottom + 4, width: Math.max(r.width, 160), up, max: Math.max(120, Math.min(320, up ? above : below)) }))
   }
   const show = () => {
     if (disabled) return
@@ -125,6 +178,18 @@ export function Dropdown<T extends string | number>({
     if (!open) return
     menu.current?.querySelector<HTMLElement>('.sn-dd-item.is-hover')?.scrollIntoView({ block: 'nearest' })
   }, [open, active])
+  // keep the menu on screen: once it has its width, line it up with the button's left edge, or its right
+  // edge when that would run off the right side, then keep a margin from both sides of the window
+  useLayoutEffect(() => {
+    if (!open || !pos || !menu.current || !btn.current) return
+    const M = 12
+    const w = menu.current.offsetWidth
+    const r = btn.current.getBoundingClientRect()
+    const vw = document.documentElement.clientWidth
+    let left = r.left + w > vw - M ? r.right - w : r.left
+    left = Math.round(Math.max(M, Math.min(left, vw - w - M)))
+    if (left !== pos.left) setPos({ ...pos, left })
+  }, [open, pos])
   useEffect(() => {
     if (!open) return
     const close = (e: Event) => {
@@ -179,8 +244,8 @@ export function Dropdown<T extends string | number>({
   }
 
   return (
-    <div className={['sn-dd', compact ? '' : 'sn-dd--box sn-tf', open && 'is-open', disabled && 'is-disabled', className].filter(Boolean).join(' ')}>
-      {!compact && <span className="sn-tf-label" id={`${id}-label`}>{label}</span>}
+    <div className={['sn-dd', compact ? '' : box ? 'sn-dd--box is-row' : 'sn-dd--box sn-tf', open && 'is-open', disabled && 'is-disabled', className].filter(Boolean).join(' ')}>
+      {!compact && !box && <span className="sn-tf-label" id={`${id}-label`}>{label}</span>}
       <button
         ref={btn}
         type="button"
@@ -189,8 +254,8 @@ export function Dropdown<T extends string | number>({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        aria-label={compact ? label : undefined}
-        aria-labelledby={compact ? undefined : `${id}-label`}
+        aria-label={compact || box ? label : undefined}
+        aria-labelledby={compact || box ? undefined : `${id}-label`}
         disabled={disabled}
         onClick={() => (open ? setOpen(false) : show())}
         onKeyDown={onKey}
