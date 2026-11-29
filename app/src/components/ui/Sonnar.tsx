@@ -216,6 +216,7 @@ export function QuickRow({
   onPlay,
   onOpen,
   onMore,
+  action,
 }: {
   title: ReactNode
   subtitle?: ReactNode
@@ -225,6 +226,8 @@ export function QuickRow({
   onPlay: () => void
   onOpen?: () => void
   onMore?: (e: MouseEvent) => void
+  /** a button at the end (a 30 s preview ring) */
+  action?: ReactNode
 }) {
   return (
     <div
@@ -267,6 +270,7 @@ export function QuickRow({
         </span>
         {subtitle != null && <span className="sn-track-sub">{subtitle}</span>}
       </div>
+      {action}
       {onMore && <IconButton icon="more_vert" label="More options" size="sm" more onClick={(e) => (e.stopPropagation(), onMore(e))} />}
     </div>
   )

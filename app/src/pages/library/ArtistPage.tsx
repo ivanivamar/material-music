@@ -10,7 +10,7 @@
  * The phone stacks the same pieces in that order.
  */
 import { useEffect, useMemo, useState } from 'react'
-import { Art, ArtistCard, Button, EventRow, FeatureCard, IconButton, MediaCard, QuickRow, SectionTitle, Shelf, StickyTitle, Empty, artistArt, formatTime, useToast } from '../../components/ui'
+import { Art, Button, Skeleton, EventRow, FeatureCard, IconButton, MediaCard, QuickRow, SectionTitle, Shelf, StickyTitle, Empty, artistArt, formatTime, useToast } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import { LikeButton } from '../../components/LikeButton'
 import { actions, trackDrag } from '../../actions/actions'
@@ -33,7 +33,9 @@ import { useLikedIndex } from '../../state/likes'
 import { radioStore } from '../../state/radio'
 import { stopPreview, togglePreview, usePreview } from '../../state/preview'
 import { useArtistReleases, useFollowToggle } from './ArtistExtras'
-import { useArtistGaps, useRelatedCands } from '../../state/artistExtras'
+import { dzReleaseClip, dzReleases, dzTop, useArtistGaps, useLoad, useRelatedCands, type RelatedCand } from '../../state/artistExtras'
+import type { DzReleases } from '../../lib/deezer'
+import { PreviewRing } from '../../components/list/PreviewRing'
 import { useOnline } from '../../state/downloads'
 import { coverUrl } from '../../lib/musicbrainz'
 import { playRelease, useReleaseActions } from '../releases/parts'
@@ -120,7 +122,7 @@ function OnTourSide({ artistId }: { artistId: string }) {
   )
 }
 
-/** Popular songs you don't have, 30 s previews (Deezer). */
+/** Popular songs you don't have, 30 s previews (Deezer): the ring plays the clip and shows its progress. */
 function Gaps({ c, artist }: { c: Catalogue; artist: Artist }) {
   const [ref, near] = useNearViewport<HTMLDivElement>()
   const online = useOnline()
@@ -133,37 +135,102 @@ function Gaps({ c, artist }: { c: Catalogue; artist: Artist }) {
         {gaps.value.slice(0, 8).map((t) => {
           const key = `dz:${t.id}`
           const on = pv.key === key
-          return <QuickRow key={t.id} title={t.t} subtitle={`Song · ${t.al.t}`} art={{ src: t.al.c, placeholder: 'music_note' }} current={on} playing={on} onPlay={() => (t.p ? togglePreview(key, t.p) : undefined)} />
+          return (
+            <QuickRow
+              key={t.id}
+              title={t.t}
+              subtitle={`Song · ${t.al.t}`}
+              art={{ src: t.al.c, placeholder: 'music_note' }}
+              current={on}
+              playing={on}
+              onPlay={() => (t.p ? togglePreview(key, t.p) : undefined)}
+              action={<PreviewRing id={key} load={() => Promise.resolve(t.p ? { key, url: t.p } : null)} label={`Preview ${t.t}`} size={36} />}
+            />
+          )
         })}
       </Shelf>
     </div>
   )
 }
 
+const DZ_TYPE: Record<string, string> = { album: 'Album', ep: 'EP', single: 'Single', compile: 'Compilation' }
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const shortMonth = (date: string) => {
+  const m = Number(date.split('-')[1])
+  return m ? MON[m - 1] : date.slice(0, 4)
+}
+
+/** Related artists outside the library: follow / not interested, and their recent releases (else top songs) to preview. */
 function Fans({ c, artist }: { c: Catalogue; artist: Artist }) {
   const [ref, near] = useNearViewport<HTMLDivElement>()
   const online = useOnline()
   const { doc } = useReleases()
   const cands = useRelatedCands(c, artist.id, doc, near && online)
-  const fol = useFollowToggle()
   if (!online || !cands || !cands.length) return <div ref={ref} aria-hidden />
   return (
     <div ref={ref}>
-      <Shelf title="Fans also like" strap="Not in your library">
+      <Shelf title="Fans also like" strap="Not in your library · 30 s previews">
         {cands.map((x) => (
-          <ArtistCard
-            key={x.id}
-            name={x.name}
-            subtitle={`Like ${artist.name}`}
-            art={{ round: true, placeholder: 'person' }}
-            action={
-              <button type="button" className={`sn-btn sn-btn--outlined sn-btn--sm sn-follow ${x.followed ? 'is-on' : ''}`} aria-pressed={x.followed} onClick={(e) => (e.stopPropagation(), fol.follow(x, [], !x.followed))}>
-                {x.followed ? 'Following' : 'Follow'}
-              </button>
-            }
-          />
+          <FanCard key={x.id} cand={x} like={artist.name} />
         ))}
       </Shelf>
+    </div>
+  )
+}
+
+function FanCard({ cand, like }: { cand: RelatedCand; like: string }) {
+  const rel = useLoad<DzReleases>(`rel:${cand.id}`, () => dzReleases(cand.id))
+  const r = rel.state === 'ok' ? rel.value : null
+  const recent = r?.releases.slice(0, 3) ?? []
+  const top = useLoad(rel.state === 'none' || (r && !recent.length) ? `top3:${cand.id}` : null, () => dzTop(cand.id, 3))
+  const fol = useFollowToggle()
+  return (
+    <div className="sn-fan">
+      <div className="sn-fan-head">
+        <Art src={r?.picture} round placeholder="person" />
+        <div className="sn-fan-who">
+          <b>{cand.name}</b>
+          <span>Like {like}</span>
+        </div>
+        <IconButton icon={cand.followed ? 'check' : 'person_add'} label={cand.followed ? `Following ${cand.name}` : `Follow ${cand.name}`} pressed={cand.followed} size="sm" onClick={() => fol.follow(cand, r?.titles ?? [], !cand.followed)} />
+        <IconButton icon="close" label={`Not interested in ${cand.name}`} size="sm" bare onClick={() => fol.mute(cand)} />
+      </div>
+      {rel.state === 'loading' ? (
+        <div className="sn-fan-rels" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} width="100%" height={88} radius={8} />
+          ))}
+        </div>
+      ) : recent.length ? (
+        <>
+          <span className="sn-t-label sn-t-faint">Recent releases</span>
+          <div className="sn-fan-rels">
+            {recent.map((x) => (
+              <div key={x.id} className="sn-fan-rel">
+                <Art src={x.cover} placeholder="album">
+                  <PreviewRing id={`dzrel:${x.id}`} load={() => dzReleaseClip({ id: cand.id, name: cand.name }, x)} label={`Preview ${x.t}`} size={32} solid className="sn-fan-pv" />
+                </Art>
+                <span className="t">{x.t}</span>
+                <span className="s">
+                  {DZ_TYPE[x.type] ?? 'Album'} · {shortMonth(x.date)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : top.state === 'ok' && top.value.tracks.length ? (
+        <>
+          <span className="sn-t-label sn-t-faint">Top songs</span>
+          <div className="sn-fan-songs">
+            {top.value.tracks.slice(0, 3).map((t) => (
+              <div key={t.id} className="sn-fan-song">
+                <PreviewRing id={`dz:${t.id}`} load={() => Promise.resolve(t.p ? { key: `dz:${t.id}`, url: t.p } : null)} label={`Preview ${t.t}`} size={32} />
+                <span>{t.t}</span>
+              </div>
+            ))}
+          </div>
+        </>
+      ) : null}
     </div>
   )
 }

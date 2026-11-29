@@ -4,7 +4,7 @@
  * (play exactly centred). Right: the time (or the device it plays on), the device picker, Up next, lyrics,
  * Ask Sonnar (a dot while the DJ is on), more and the chevron. The seek bar runs along its top edge.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { Art, IconButton, QualityBadge, Slider, formatTime, qualityKind, qualityLabel } from '../components/ui'
 import { Icon } from '../design/icons'
 import { useLibrary, type Track } from '../state/library'
@@ -20,6 +20,8 @@ import { useSettings } from '../state/settings'
 import { actions } from '../actions/actions'
 import { DevicePicker } from '../sync/DevicePicker'
 import { useSync } from '../sync/playerSync'
+import { ArtistLink } from '../components/ArtistPicker'
+import { albumHref, go } from './routes'
 
 /** The seek line along the bar's top edge; the only part that follows the position. */
 export function BarSeek({ duration, idle }: { duration: number; idle: boolean }) {
@@ -91,6 +93,37 @@ export function DevicesAnchor() {
   )
 }
 
+/** Navigate from the player: the full player closes first (its history entry), the bar just follows the link. */
+const follow = (e: MouseEvent, to: string) => {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  e.stopPropagation()
+  if (nowPlayingStore.get().open) nowPlayingStore.closeAndGo(to)
+  else go(to)
+}
+
+/** "Artist • Album" for the playing song, both links; several artists open the artist picker. */
+export function NowSubLinks({ track, album, placement = 'top-start' }: { track: Track; album?: { id: string; title: string }; placement?: 'top-start' | 'bottom-start' }) {
+  return (
+    <>
+      <ArtistLink track={track} className="sn-player-link" placement={placement} onNavigate={(to) => (nowPlayingStore.get().open ? nowPlayingStore.closeAndGo(to) : go(to))}>
+        {track.artist}
+      </ArtistLink>
+      {album && (
+        <>
+          {' • '}
+          <a className="sn-player-link" href={albumHref(album.id)} onClick={(e) => follow(e, albumHref(album.id))}>
+            {album.title}
+          </a>
+        </>
+      )}
+    </>
+  )
+}
+
+/** Clicks on the bar's empty space and text (not its buttons, links or the seek bar) open the full player. */
+const opensPlayer = (e: MouseEvent) => !(e.target as HTMLElement).closest('button, a, input, [role="slider"], .sn-seek, .sn-like')
+
 export function PlayerBar() {
   const p = usePlayer()
   const { data } = useLibrary()
@@ -112,7 +145,7 @@ export function PlayerBar() {
   const title = intro ? (dj.session?.title ?? 'DJ') : track?.title
 
   return (
-    <footer className={`sn-player ${empty ? 'is-empty' : ''} ${open ? 'is-open' : ''}`} aria-label="Player">
+    <footer className={`sn-player ${empty ? 'is-empty' : ''} ${open ? 'is-open' : ''}`} aria-label="Player" onClick={(e) => !empty && opensPlayer(e) && nowPlayingStore.toggleOpen()}>
       <BarSeek duration={duration} idle={empty} />
       <div className="sn-player-left">
         {empty ? (
@@ -129,9 +162,16 @@ export function PlayerBar() {
           <div className="sn-player-track">
             <button type="button" className="sn-player-open" onClick={() => nowPlayingStore.toggleOpen()} aria-label={open ? 'Close full player' : 'Open full player'}>
               <Art fileId={album?.cover} mix={intro ? { hue: 290, icon: 'auto_awesome' } : null} />
-              <span className="sn-player-text">
+            </button>
+            <span className="sn-player-text">
                 <span className="sn-player-title">
-                  <span className="sn-player-title-t">{title}</span>
+                  {track && !intro ? (
+                    <a className="sn-player-title-t sn-player-link" href={albumHref(track.albumId)} onClick={(e) => follow(e, albumHref(track.albumId))}>
+                      {title}
+                    </a>
+                  ) : (
+                    <span className="sn-player-title-t">{title}</span>
+                  )}
                   {track && !intro &&
                     (opus ? (
                       <QualityBadge kind="opus">{qualityLabel('opus')}</QualityBadge>
@@ -139,9 +179,8 @@ export function PlayerBar() {
                       <QualityBadge kind={qualityKind('flac', track.flac?.bitDepth, track.flac?.sampleRate)}>{qualityLabel('flac', { bitDepth: track.flac?.bitDepth, sampleRate: track.flac?.sampleRate })}</QualityBadge>
                     ))}
                 </span>
-                <span className="sn-player-sub">{intro ? 'Your DJ' : [track?.artist, album?.title].filter(Boolean).join(' • ')}</span>
+                <span className="sn-player-sub">{intro || !track ? 'Your DJ' : <NowSubLinks track={track} album={album} />}</span>
               </span>
-            </button>
           </div>
         )}
         {track && !intro && <LikeButton trackId={track.id} size="md" />}

@@ -25,6 +25,7 @@ import { PlayerPanel } from './PlayerPanel'
 import { useFixedOrder, usePlayPause } from './parts'
 import { contextLine, useCurrent, useDuration } from './player'
 import { useSwipeDown } from './swipe'
+import { NowSubLinks } from '../shell/PlayerBar'
 
 /** the blurred, saturated copy of the cover behind the player */
 function Ambience({ cover }: { cover: string | null }) {
@@ -122,7 +123,7 @@ export function FullPlayerPhone() {
                 <span>{title}</span>
                 {track && !intro && <QualityBadge kind={qualityKind('flac', track.flac?.bitDepth, track.flac?.sampleRate)}>{qualityLabel('flac', { bitDepth: track.flac?.bitDepth, sampleRate: track.flac?.sampleRate })}</QualityBadge>}
               </h2>
-              <p className="sn-full-sub">{intro ? 'Your DJ' : [track?.artist, album?.title].filter(Boolean).join(' • ')}</p>
+              <p className="sn-full-sub">{intro || !track ? 'Your DJ' : <NowSubLinks track={track} album={album} placement="bottom-start" />}</p>
             </div>
             <IconButton icon="auto_awesome" label={`Ask Sonnar${dj.on ? ' · DJ on' : ''}`} className={`sn-player-ask ${dj.on ? 'has-dj' : ''}`} onClick={() => askStore.open()} />
             {track && !intro && <LikeButton trackId={track.id} size="md" />}
