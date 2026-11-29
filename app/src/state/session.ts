@@ -2,10 +2,12 @@
  * Google sign-in (Google Identity Services, token model — no backend).
  *
  * Browser (PC): when the site has its token helper (`/api/auth`, part of the Firebase `api` function in
- * firebase/functions, which holds the OAuth client secret), sign-in uses the authorization-code flow: the helper swaps
- * the code for tokens and keeps the refresh token in an HttpOnly cookie, and the app silently gets a
- * new 1-hour access token from `/api/auth/refresh` 5 min before the old one runs out, on wake-up and
- * when the connection comes back — so you sign in once, not every hour. Without the helper (local
+ * firebase/functions, which holds the OAuth client secret), sign-in is a redirect: the page goes to
+ * `/api/auth/start` → Google → `/api/auth/callback`, the helper swaps the code for tokens and keeps the
+ * refresh token in an HttpOnly cookie, and sends the browser back to `/?auth_done=1` (state/authRedirect.ts).
+ * The app then gets its 1-hour access token from `/api/auth/refresh`, and silently a new one 5 min before
+ * it runs out, on wake-up, when the connection comes back and on a 401 — so you sign in once, not every
+ * hour. (Nov 29, 2026: replaces the popup code flow, which stopped returning its result on the live site.) Without the helper (local
  * `npm run dev`, or the Firebase secret not set) it falls back to the token model: a ~1 hour
  * token and no refresh, so the session becomes `expired` and one click on "Sign in again" renews it.
  *
@@ -22,6 +24,7 @@
 import { useSyncExternalStore } from 'react'
 import { DRIVE_SCOPE, GOOGLE_CLIENT_ID } from '../config'
 import { isNative, PelagicNative } from '../native/bridge'
+import { authErrorText, readAuthReturn, startUrl } from './authRedirect'
 
 export interface Account {
   email: string
@@ -131,16 +134,6 @@ function helperAvailable(): Promise<boolean> {
   return helperProbe
 }
 
-/** Does the helper already hold a refresh token for this browser (cookie)? */
-async function helperHasSession(): Promise<boolean> {
-  try {
-    const r = await fetch(`${AUTH_API}status`, { credentials: 'same-origin', cache: 'no-store' })
-    return r.ok && !!((await r.json()) as { session?: boolean }).session
-  } catch {
-    return false
-  }
-}
-
 class HelperError extends Error {
   status: number
   constructor(status: number, message: string) {
@@ -149,7 +142,7 @@ class HelperError extends Error {
   }
 }
 
-async function helper<T>(action: 'exchange' | 'refresh' | 'logout', body?: unknown): Promise<T> {
+async function helper<T>(action: 'refresh' | 'logout', body?: unknown): Promise<T> {
   const res = await fetch(AUTH_API + action, {
     method: 'POST',
     credentials: 'same-origin',
@@ -193,9 +186,6 @@ function popupError(err: google.accounts.oauth2.ClientConfigError): string {
       ? 'The browser blocked the Google window. Allow pop-ups for this site.'
       : err.message || 'Sign-in failed.'
 }
-
-/** Popup code flow through the token helper (stay signed in). Off: see signIn(). */
-const USE_CODE_FLOW: boolean = false
 
 let client: google.accounts.oauth2.TokenClient | null = null
 let pendingResolve: ((r: google.accounts.oauth2.TokenResponse) => void) | null = null
@@ -358,35 +348,12 @@ export const sessionStore = {
     try {
       // GIS needs the popup opened inside the click, so both of these were warmed up by preloadGoogle()
       const [, helperUp] = await Promise.all([loadGis(), helperAvailable()])
-      // The popup code flow (stay-signed-in helper) stopped handing its result back to the page on the
-      // live site in normal browsers (Nov 18, 2026), while the token popup still works. Off until a
-      // redirect-based code flow replaces it: hourly sign-in meanwhile.
-      // See claude/material-music-signin-revoke-incident.md in the project.
-      const viaHelper = USE_CODE_FLOW && helperUp
-      if (viaHelper) {
-        const code = await new Promise<string>((resolve, reject) => {
-          const hint = opts.switchAccount ? undefined : state.account?.email
-          google.accounts.oauth2
-            .initCodeClient({
-              client_id: GOOGLE_CLIENT_ID,
-              scope: DRIVE_SCOPE,
-              ux_mode: 'popup',
-              include_granted_scopes: false, // only DRIVE_SCOPE: an older, wider grant must not ride along
-              select_account: !!opts.switchAccount,
-              ...(hint ? { login_hint: hint } : {}),
-              callback: (r) => (r.error || !r.code ? reject(new Error(r.error_description || r.error || 'Sign-in failed.')) : resolve(r.code)),
-              error_callback: (err) => reject(new Error(popupError(err))),
-            })
-            .requestCode()
-        })
-        const t = await helper<HelperTokens>('exchange', { code })
-        if (!t.scope.split(' ').includes(DRIVE_SCOPE)) {
-          throw new Error('Sonnar needs access to Google Drive to read your library. Tick the Drive box when Google asks.')
-        }
-        // no refresh token (Google only issues one per grant): still signed in, renewing by hand as before
-        await adopt(t.access_token, Date.now() + Number(t.expires_in) * 1000, true, t.refresh || (await helperHasSession()) ? 'server' : undefined)
+      if (helperUp) {
+        // stay-signed-in: leave for Google; the helper sends the browser back to /?auth_done=1 (see the end of this file)
+        window.location.assign(startUrl(AUTH_API, { hint: state.account?.email, switchAccount: opts.switchAccount }))
         return
       }
+      // no helper (local dev without its secrets): the token popup, about an hour per sign-in
       const resp = await new Promise<google.accounts.oauth2.TokenResponse>((resolve, reject) => {
         pendingResolve = resolve
         pendingReject = reject
@@ -473,6 +440,28 @@ const renewIfNeeded = () => {
   lastAttempt = Date.now()
   void sessionStore.refresh().then((ok) => ok || sessionStore.markExpired())
 }
+/** Back from Google through the helper: get the first access token (and the account) from /refresh. */
+async function finishRedirect() {
+  set({ pending: true, error: null })
+  try {
+    const t = await helper<HelperTokens>('refresh')
+    if (!t.scope.split(' ').includes(DRIVE_SCOPE)) throw new Error(authErrorText('scope'))
+    await adopt(t.access_token, Date.now() + Number(t.expires_in) * 1000, true, 'server')
+  } catch (e) {
+    set({ pending: false, error: e instanceof HelperError ? authErrorText('exchange') : (e as Error).message })
+  }
+}
+
+if (!isNative && typeof window !== 'undefined') {
+  const { ret, clean } = readAuthReturn(window.location.href)
+  if (ret) {
+    // take the marker off the address so a reload or a shared link doesn't repeat it
+    window.history.replaceState(window.history.state, '', clean)
+    if (ret.kind === 'done') void finishRedirect()
+    else set({ error: authErrorText(ret.reason) })
+  }
+}
+
 renewIfNeeded()
 document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && renewIfNeeded())
 window.addEventListener('online', renewIfNeeded)

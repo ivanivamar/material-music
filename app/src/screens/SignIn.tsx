@@ -62,7 +62,8 @@ export function SignIn({ expired = false }: { expired?: boolean }) {
     }
   })
   useEffect(preloadGoogle, [])
-  const failed = tried && !s.pending && (!!s.error || s.status === 'signed-out')
+  // an error also counts after a page load: the redirect sign-in comes back to a fresh page (?auth_error, state/authRedirect.ts)
+  const failed = !s.pending && (!!s.error || (tried && s.status === 'signed-out'))
   const signIn = () => {
     setTried(true)
     void sessionStore.signIn()
