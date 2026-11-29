@@ -1,111 +1,55 @@
 /** New Releases pieces shared by the feed, the hero and the detail panel / sheet. */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import { LoadingShape, useToast } from '../../components/ui'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { Button, IconButton, LoadingShape, useToast } from '../../components/ui'
 import { Icon, type IconName } from '../../design/icons'
-import { GRAIN } from '../../design/textures'
 import { fetchDzPreviews, type DzPreviews } from '../../lib/deezer'
 import { coverUrl, mbReleaseGroupUrl } from '../../lib/musicbrainz'
 import { PelagicNative, isNative } from '../../native/bridge'
 import { libraryStore } from '../../state/library'
 import { stopPreview, togglePreview, usePreview } from '../../state/preview'
 import { releasesStore } from '../../state/releases'
-import { countdown, fmtLength, fmtRelDate, fmtRelShort, isOwned, type FeedItem } from '../../state/releaseViews'
+import { countdown, fmtRelShort, isOwned, type FeedItem } from '../../state/releaseViews'
 import { playList } from '../library/playback'
 
 /* ── Labels ──────────────────────────────────────────── */
 
-export const typeLabel = (it: FeedItem) =>
-  ({ album: 'ALBUM', ep: 'EP', single: 'SINGLE', live: 'LIVE', other: it.rel.re ? 'REISSUE' : 'OTHER' })[it.rel.type]
-
-export function TypeBadge({ item, className }: { item: FeedItem; className?: string }) {
-  return <span className={`badge badge-release nr-type ${item.status === 'seen' ? 'is-seen' : ''} ${className ?? ''}`}>{typeLabel(item)}</span>
-}
-
-const trackCount = (it: FeedItem) => it.detail?.tracks.length || 0
+export const typeLabel = (it: FeedItem) => ({ album: 'Album', ep: 'EP', single: 'Single', live: 'Live', other: it.rel.re ? 'Reissue' : 'Other' })[it.rel.type]
 
 /* ── In the library: complete, pre-release, incomplete ── */
 
-/** IN LIBRARY · PRE-RELEASE · INCOMPLETE */
-export const ownedLabel = (it: FeedItem) => (it.status === 'pre' ? 'PRE-RELEASE' : it.status === 'part' ? 'INCOMPLETE' : 'IN LIBRARY')
-
-/** "4 OF 11 SONGS" (pre-release / incomplete), else the quality ("FLAC 16/44.1") */
+/** "4 of 11 songs" (pre-release / incomplete), else the quality ("FLAC 16/44.1") */
 export function ownedCount(it: FeedItem, short = false): string {
   if (it.status === 'lib') return it.match?.quality ?? ''
-  if (it.total) return short ? `${it.have}/${it.total}` : `${it.have} OF ${it.total} SONGS`
-  return short ? `${it.have}` : `${it.have} SONG${it.have === 1 ? '' : 'S'} IN LIBRARY`
-}
-
-export function OwnedTag({ item }: { item: FeedItem }) {
-  return <span className={`nr-inlib is-${item.status}`}>{ownedLabel(item)}</span>
-}
-
-/** "10 OCT · 11 TRK · 44:18" (card) */
-export function cardMeta(it: FeedItem): string {
-  const n = trackCount(it)
-  return [fmtRelShort(it.rel.date), n ? `${n} TRK` : null, it.detail?.length ? fmtLength(it.detail.length) : null].filter(Boolean).join(' · ')
-}
-/** "10 OCT 2026 · 11 TRACKS · 44:18" (hero) */
-export function longMeta(it: FeedItem): string {
-  const n = trackCount(it)
-  return [fmtRelDate(it.rel.date), n ? `${n} TRACK${n === 1 ? '' : 'S'}` : null, it.detail?.length ? fmtLength(it.detail.length) : null].filter(Boolean).join(' · ')
-}
-/** "10 OCT · 44:18" (phone rows) */
-export function phoneMeta(it: FeedItem): string {
-  const n = trackCount(it)
-  return [fmtRelShort(it.rel.date), it.detail?.length ? fmtLength(it.detail.length) : n ? `${n} TRK` : null].filter(Boolean).join(' · ')
+  if (it.total) return short ? `${it.have}/${it.total}` : `${it.have} of ${it.total} songs`
+  return short ? `${it.have}` : `${it.have} song${it.have === 1 ? '' : 's'} in library`
 }
 
 /* ── Covers (Cover Art Archive, else a generated sleeve) ── */
 
 const failed = new Set<string>()
 
-function hash(s: string): number {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
-  return h >>> 0
-}
-
 /**
- * Release cover. Not owned yet → softened (new / acquired) or low contrast (seen); in the library →
- * full contrast. No art on the Cover Art Archive → a generated cover (original Pelagic sleeve): grain,
- * a hairline at the golden cut, a thin ring placed from the release id, artist and title in mono,
- * tagged NO COVER ART.
+ * Release cover from the Cover Art Archive, inside an sn-art box the caller gives. No art there → the
+ * Art placeholder. Not owned yet → softened (new / matching) or low contrast (seen).
  */
 export function ReleaseCover({ item, size = 'sm' }: { item: FeedItem; size?: 'xs' | 'sm' | 'lg' }) {
   const id = item.rel.id
   // the same component instance can be handed another release (detail panel): read the set each render
   const [, rerender] = useState(0)
-  const broken = failed.has(id)
-  const cls = `nr-cover is-${item.status === 'gone' ? 'seen' : item.status}`
-  if (!broken)
-    return (
-      <img
-        className={cls}
-        src={coverUrl(id, size === 'lg' ? 500 : 250)}
-        alt=""
-        loading="lazy"
-        decoding="async"
-        draggable={false}
-        onError={() => {
-          failed.add(id)
-          rerender((n) => n + 1)
-        }}
-      />
-    )
-  const h = hash(id)
-  const ring: CSSProperties = { right: `${14 + (h % 13)}%`, top: `${16 + ((h >>> 4) % 13)}%`, width: `${22 + ((h >>> 8) % 9)}%` }
+  if (failed.has(id)) return <Icon name="album" className="sn-art-ph" />
   return (
-    <div className={`${cls} nr-fb nr-fb-${size}`} style={{ '--nr-grain': GRAIN } as CSSProperties} aria-hidden>
-      <span className="nr-fb-line" />
-      <span className="nr-fb-ring" style={ring} />
-      {size !== 'xs' && (
-        <>
-          <span className="nr-fb-a">{item.rel.a}</span>
-          <span className="nr-fb-t">{item.rel.t}</span>
-          <span className="nr-fb-tag">NO COVER ART</span>
-        </>
-      )}
-    </div>
+    <img
+      className={`sn-rl-cover is-${item.status === 'gone' ? 'seen' : item.status}`}
+      src={coverUrl(id, size === 'lg' ? 500 : 250)}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      draggable={false}
+      onError={() => {
+        failed.add(id)
+        rerender((n) => n + 1)
+      }}
+    />
   )
 }
 
@@ -117,20 +61,14 @@ export function Spinner() {
 /** Cover overlay while "I've got it" waits for the album to show up. */
 export function MatchingVeil({ compact }: { compact?: boolean }) {
   return (
-    <div className={`nr-veil ${compact ? 'is-compact' : ''}`}>
-      {compact ? (
-        <Spinner />
-      ) : (
-        <div className="nr-veil-pill">
-          <Spinner />
-          MATCHING
-        </div>
-      )}
-    </div>
+    <span className={`sn-rl-veil ${compact ? 'is-compact' : ''}`}>
+      <Spinner />
+      {!compact && 'Matching'}
+    </span>
   )
 }
 
-export const Dot = ({ size = 'sm' }: { size?: 'sm' | 'md' | 'lg' }) => <span className={`nr-dot nr-dot-${size}`} aria-label="New" role="img" />
+export const Dot = () => <span className="sn-rl-dot" aria-label="New" role="img" />
 
 /* ── Actions ─────────────────────────────────────────── */
 
@@ -333,31 +271,18 @@ export function PreviewButton({ item, variant }: { item: FeedItem; variant: 'car
       .catch(() => toast.show({ icon: 'offline', mutedIcon: true, text: 'Couldn’t reach Deezer for a preview.' }))
       .finally(() => setBusy(false))
   }
-  const icon = busy || (on && pv.loading) ? <Spinner /> : <Icon name={on ? 'stopCircle' : 'graphicEq'} />
-  if (variant === 'card')
-    return (
-      <button type="button" className={`nr-card-btn is-icon ${on ? 'is-on' : ''}`} aria-label={label} title={label} aria-pressed={on} onClick={click}>
-        {icon}
-      </button>
-    )
-  if (variant === 'heroPhone')
-    return (
-      <button type="button" className={`btn btn-ghost nr-hero-sqbtn ${on ? 'is-on' : ''}`} aria-label={label} title={label} aria-pressed={on} onClick={click}>
-        {icon}
-      </button>
-    )
+  const icon = on ? 'stop' : 'headphones'
+  if (variant === 'card' || variant === 'heroPhone')
+    return busy || (on && pv.loading) ? <Spinner /> : <IconButton icon={icon} label={label} pressed={on} variant={variant === 'card' ? 'standard' : 'outlined'} onClick={click} />
   return (
-    <button type="button" className={`btn ${on ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={on} onClick={click}>
-      <span className="btn-ic">{icon}</span>
+    <Button variant={on ? 'primary' : 'outlined'} size="sm" icon={busy || (on && pv.loading) ? 'progress_activity' : icon} onClick={click}>
       {label}
-    </button>
+    </Button>
   )
 }
 
 /** Countdown chip on upcoming covers. */
-export const Countdown = ({ item, short, className }: { item: FeedItem; short?: boolean; className?: string }) => (
-  <span className={`nr-count ${className ?? ''}`}>{countdown(item, short)}</span>
-)
+export const Countdown = ({ item, short }: { item: FeedItem; short?: boolean }) => <span className="sn-rl-count">{countdown(item, short)}</span>
 
 /* ── Phone row: drag right = seen, left = dismiss, tap = sheet ── */
 
@@ -428,27 +353,19 @@ export function SwipeRow({
   }
 
   return (
-    <div className="nr-swipe">
-      <div
-        className="nr-swipe-under"
-        aria-hidden
-        style={{
-          background: dx > 0 ? 'oklch(0.36 0.035 38)' : 'oklch(0.55 0.17 25)',
-          color: dx > 0 ? 'oklch(0.92 0.025 38)' : 'oklch(0.97 0.02 25)',
-          opacity: Math.min(1, Math.abs(dx) / 30),
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', opacity: dx > 0 ? 1 : 0 }}>
-          <Icon name="eye" />
-          <span>{seenWord}</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', opacity: dx < 0 ? 1 : 0 }}>
-          <span>Dismiss</span>
-          <Icon name="x" />
-        </div>
+    <div className="sn-swipe">
+      <div className={`sn-swipe-under ${dx > 0 ? 'is-seen' : 'is-dismiss'}`} aria-hidden style={{ opacity: Math.min(1, Math.abs(dx) / 30) }}>
+        <span className={dx > 0 ? '' : 'is-off'}>
+          <Icon name="visibility" />
+          {seenWord}
+        </span>
+        <span className={dx < 0 ? '' : 'is-off'}>
+          Dismiss
+          <Icon name="close" />
+        </span>
       </div>
       <div
-        className={`nr-row ${drag ? 'is-drag' : ''}`}
+        className={`sn-swipe-row ${drag ? 'is-drag' : ''}`}
         style={{ transform: dx ? `translate3d(${dx}px,0,0)` : undefined }}
         role="button"
         tabIndex={0}

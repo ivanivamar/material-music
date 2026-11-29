@@ -108,7 +108,7 @@ export interface Feed {
 }
 
 const DAY = 86_400_000
-const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC']
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /* ── Dates ───────────────────────────────────────────── */
@@ -118,24 +118,24 @@ export function fmtRelDate(date: string): string {
   const [y, m, d] = date.split('-').map(Number)
   if (!m) return String(y)
   if (!d) return `${MONTHS[m - 1]} ${y}`
-  return `${pad(d)} ${MONTHS[m - 1]} ${y}`
+  return `${d} ${MONTHS[m - 1]} ${y}`
 }
 /** "10 OCT" (this year), else as fmtRelDate */
 export function fmtRelShort(date: string): string {
   const [y, m, d] = date.split('-').map(Number)
   if (!m || !d) return fmtRelDate(date)
-  return y === new Date().getFullYear() ? `${pad(d)} ${MONTHS[m - 1]}` : `${pad(d)} ${MONTHS[m - 1]} ${y}`
+  return y === new Date().getFullYear() ? `${d} ${MONTHS[m - 1]}` : `${d} ${MONTHS[m - 1]} ${y}`
 }
 /** "IN 9 DAYS" · "TOMORROW" · "NOV 2026" (no exact day yet) */
 export function countdown(item: Pick<FeedItem, 'rel' | 'daysTo'>, short = false): string {
   if (item.rel.date.split('-').length < 3) return fmtRelDate(item.rel.date)
-  if (item.daysTo <= 1) return 'TOMORROW'
-  return short ? `IN ${item.daysTo} D` : `IN ${item.daysTo} DAYS`
+  if (item.daysTo <= 1) return 'Tomorrow'
+  return short ? `In ${item.daysTo} d` : `In ${item.daysTo} days`
 }
 /** "14 OCT 06:12" */
 export function fmtStamp(ms: number): string {
   const d = new Date(ms)
-  return `${pad(d.getDate())} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 export const fmtClock = (ms: number) => {
   const d = new Date(ms)
@@ -414,7 +414,7 @@ export function topPlayedArtists(c: Catalogue, plays: readonly Play[], n = TOP_A
     .map(([id, n]) => ({ artist: c.artists[id], plays: n }))
 }
 
-const MONTH_NAMES = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER']
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 /** "19 – 25 OCT" · "29 OCT – 1 NOV" · "26 OCT" */
 function span(a: number, b: number): string {
   const x = new Date(a)
@@ -438,10 +438,10 @@ function upcomingWeeks(items: FeedItem[], t0: number, reversed: boolean): UpWeek
   }
   for (const it of [...items].sort((a, b) => a.day - b.day || a.rel.t.localeCompare(b.rel.t))) {
     const d = new Date(it.day)
-    if (it.day <= endThis) put('this', 0, 'THIS WEEK', span(t0 + DAY, endThis), it)
-    else if (it.day <= endNext) put('next', 1, 'NEXT WEEK', span(endThis + DAY, endNext), it)
+    if (it.day <= endThis) put('this', 0, 'This week', span(t0 + DAY, endThis), it)
+    else if (it.day <= endNext) put('next', 1, 'Next week', span(endThis + DAY, endNext), it)
     else if (d.getFullYear() === today.getFullYear() && d.getMonth() === today.getMonth())
-      put('later', 2, `LATER IN ${MONTHS[d.getMonth()]}`, span(endNext + DAY, new Date(d.getFullYear(), d.getMonth() + 1, 0).getTime()), it)
+      put('later', 2, `Later in ${MONTH_NAMES[d.getMonth()]}`, span(endNext + DAY, new Date(d.getFullYear(), d.getMonth() + 1, 0).getTime()), it)
     else {
       const first = new Date(d.getFullYear(), d.getMonth(), 1).getTime()
       const label = d.getFullYear() === today.getFullYear() ? MONTH_NAMES[d.getMonth()] : `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`
@@ -549,8 +549,8 @@ export function buildFeed(doc: ReleasesDoc, c: Catalogue, plays: readonly Play[]
   const heroArtist = hero ? hero.owners[0].name.toUpperCase() : ''
   const heroLine = hero
     ? heroPlays > 0
-      ? { desktop: `NEWEST FROM YOUR MOST PLAYED · ${heroArtist} · ${heroPlays.toLocaleString('en-US')} PLAYS`, phone: 'NEWEST · MOST PLAYED' }
-      : { desktop: `NEWEST ON THE SONAR · ${heroArtist}`, phone: 'NEWEST' }
+      ? { desktop: `Newest from your most played · ${heroArtist} · ${heroPlays.toLocaleString('en-US')} plays`, phone: 'Newest · most played' }
+      : { desktop: `Newest · ${heroArtist}`, phone: 'Newest' }
     : { desktop: '', phone: '' }
 
   // Out now groups (the hero isn't repeated below)
@@ -558,16 +558,16 @@ export function buildFeed(doc: ReleasesDoc, c: Catalogue, plays: readonly Play[]
   const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime()
   const d = (ms: number) => {
     const x = new Date(ms)
-    return `${pad(x.getDate())} ${MONTHS[x.getMonth()]}`
+    return `${x.getDate()} ${MONTHS[x.getMonth()]}`
   }
   const feed = outShown.filter((it) => it !== hero)
   const week = feed.filter((it) => it.day >= weekStart)
   const month = feed.filter((it) => it.day < weekStart && it.day >= monthStart)
   const older = feed.filter((it) => it.day < Math.min(weekStart, monthStart))
   const groups: FeedGroup[] = [
-    { key: 'week' as const, label: 'THIS WEEK', range: `${d(weekStart)} – ${d(t0)}`, items: week },
-    { key: 'month' as const, label: 'EARLIER THIS MONTH', range: `${d(monthStart)} – ${d(weekStart - DAY)}`, items: month },
-    { key: 'older' as const, label: 'OLDER', range: `BEFORE ${monthStart < weekStart ? MONTHS[today.getMonth()] : d(weekStart)}`, items: older },
+    { key: 'week' as const, label: 'This week', range: `${d(weekStart)} – ${d(t0)}`, items: week },
+    { key: 'month' as const, label: 'Earlier this month', range: `${d(monthStart)} – ${d(weekStart - DAY)}`, items: month },
+    { key: 'older' as const, label: 'Older', range: `Before ${monthStart < weekStart ? MONTHS[today.getMonth()] : d(weekStart)}`, items: older },
   ].filter((g) => g.items.length)
 
   // artists for the filter: whoever has a release on either tab, most played first
@@ -675,14 +675,14 @@ export function followedArtists(c: Catalogue, doc: ReleasesDoc): FollowedRow[] {
     const dz = t.external ? (doc.follow[t.artistId]?.[0]?.dz ?? null) : null
     const muted = !!doc.muted[t.artistId]?.[0]
     let line: string
-    if (!t.mbid) line = doc.resolved[t.artistId] ? 'NOT ON MUSICBRAINZ' : 'NOT CHECKED YET'
+    if (!t.mbid) line = doc.resolved[t.artistId] ? 'Not on MusicBrainz' : 'Not checked yet'
     else {
       const e = doc.artists[t.mbid]
-      if (!e) line = 'NOT CHECKED YET'
+      if (!e) line = 'Not checked yet'
       else {
         const next = e.rel.filter((r) => isUpcoming(r.date)).sort((a, b) => a.date.localeCompare(b.date))[0]
         const last = e.rel.filter((r) => !isUpcoming(r.date)).sort((a, b) => b.date.localeCompare(a.date))[0]
-        line = next ? `NEXT · ${fmtRelDate(next.date)}` : last ? `LAST · ${fmtRelDate(last.date)}` : 'QUIET · NOTHING IN 6 MONTHS'
+        line = next ? `Next · ${fmtRelDate(next.date)}` : last ? `Last · ${fmtRelDate(last.date)}` : 'Nothing in 6 months'
       }
     }
     return { artist, mbid: t.mbid, muted, line, dz }

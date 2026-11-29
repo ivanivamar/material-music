@@ -201,7 +201,7 @@ export function ReleaseDetail({
         </span>
       )}
       <div className="nrp-title-row">
-        {item.status === 'new' && <Dot size="md" />}
+        {item.status === 'new' && <Dot />}
         <h2 className="nrp-title">{item.rel.t}</h2>
       </div>
       <button type="button" className="nrp-artist" onClick={() => owner && !item.external && go(artistHref(owner.id))}>
@@ -225,7 +225,7 @@ export function ReleaseDetail({
         <>
           <div className={`nrp-cover ${lib ? 'is-lib' : ''}`}>
             <ReleaseCover item={item} size="lg" />
-            {item.upcoming && <Countdown item={item} className="is-lg" />}
+            {item.upcoming && <Countdown item={item} />}
             {item.status === 'acq' && <MatchingVeil />}
           </div>
           {title}
