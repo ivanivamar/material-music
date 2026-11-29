@@ -6,14 +6,14 @@
  * "Nothing in your library matches ‘…’" with a did-you-mean and Clear search. An empty field shows the
  * recent searches (phone) or a hint.
  */
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Art, Button, Chip, Empty, QualityBadge, artistArt, formatTime, qualityKind, qualityLabel } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import { LikeButton } from '../../components/LikeButton'
 import { RowCover, SongRow } from '../../components/list/SongList'
 import { actions, trackDrag } from '../../actions/actions'
 import { useLibrary } from '../../state/library'
-import { highlight, searchStore, showResults, useSearch, type SearchFilter, type SearchResults } from '../../state/search'
+import { highlight, queryFromHash, searchStore, showResults, useSearch, type SearchFilter, type SearchResults } from '../../state/search'
 import { albumInfos, artistInfos, RELEASE_LABEL } from '../../state/views'
 import { useIsPhone } from '../../state/viewport'
 import { albumHref, artistHref, go, playlistHref } from '../../shell/routes'
@@ -137,11 +137,25 @@ function TopResult({ r }: { r: SearchResults }) {
 
 export function SearchPage() {
   const { data } = useLibrary()
-  const { query, filter, recent } = useSearch()
+  const { query, filter, recent, runTick } = useSearch()
   const phone = useIsPhone()
   const liked = useLikedIndex()
   const ctx = useContextState('search', query)
-  const { results: r, suggestion } = useSearchResults(data, query)
+  const { results: r, suggestion } = useSearchResults(data, query, runTick)
+  // the address carries the query (#/search?q=…): a reload, a shared link or Back shows that search
+  useEffect(() => {
+    const sync = () => {
+      const q = queryFromHash()
+      if (q != null && q !== searchStore.get().query) searchStore.setQuery(q)
+    }
+    sync()
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [])
+  // a new run (Enter / See all) starts at the top
+  useEffect(() => {
+    if (runTick) document.getElementById('main')?.scrollTo({ top: 0 })
+  }, [runTick])
 
   if (!data) return null
   if (!query.trim())

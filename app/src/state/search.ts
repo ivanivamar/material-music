@@ -16,7 +16,7 @@ import { type Album, type Artist, type Catalogue, type Track } from './library'
 import type { Playlist } from './playlists'
 import { onAccountReset } from './session'
 import { artistInfos, byName } from './views'
-import { go, href } from '../shell/routes'
+import { go, replace, href } from '../shell/routes'
 import { PHONE_QUERY } from './viewport'
 
 /* ── Folding ───────────────────────────────────────────
@@ -316,6 +316,8 @@ export interface SearchState {
   recent: string[]
   /** bumped to ask the search field to take focus (keyboard shortcut) */
   focusTick: number
+  /** bumped on every Enter / "See all": the results page runs the search again, even for the same text */
+  runTick: number
 }
 
 const RECENT_KEY = 'pelagic.search.v1'
@@ -340,7 +342,7 @@ function loadSession(): Pick<SearchState, 'query' | 'filter'> {
   }
 }
 
-let state: SearchState = { ...loadSession(), recent: loadRecent(), focusTick: 0 }
+let state: SearchState = { ...loadSession(), recent: loadRecent(), focusTick: 0, runTick: 0 }
 const listeners = new Set<() => void>()
 let focusPending = false
 
@@ -395,7 +397,7 @@ export const searchStore = {
   },
 }
 
-onAccountReset(() => emit({ query: '', filter: 'all', recent: [], focusTick: state.focusTick }))
+onAccountReset(() => emit({ query: '', filter: 'all', recent: [], focusTick: state.focusTick, runTick: state.runTick }))
 
 /** Is the search results page showing? */
 export const onSearch = () => /^#\/search(\/|$|\?)/.test(window.location.hash || '')
@@ -409,10 +411,26 @@ export function focusLibrarySearch() {
   searchStore.requestFocus()
 }
 
-/** Typing in the field shows the results page. */
-export function showResults(query: string) {
+/** The results page's address for a query (`#/search?q=…`). */
+export const searchHref = (query: string) => (query.trim() ? `${href('search')}?q=${encodeURIComponent(query.trim())}` : href('search'))
+
+/** The ?q= of the results page's address, or null. */
+export function queryFromHash(hash = window.location.hash): string | null {
+  if (!/^#\/search(\/|$|\?)/.test(hash)) return null
+  const q = new URLSearchParams(hash.split('?')[1] ?? '').get('q')
+  return q == null ? null : q
+}
+
+/**
+ * Show the results page for a query (phone: as you type; desktop: Enter, "See all", a recent search).
+ * `run`: count it as a new search (the page runs it again even when the text didn't change).
+ */
+export function showResults(query: string, run = false) {
   searchStore.setQuery(query)
-  if (query.trim() && !onSearch()) go(href('search'))
+  if (run) emit({ ...state, runTick: state.runTick + 1 })
+  if (!query.trim()) return
+  if (onSearch()) replace(searchHref(query))
+  else go(searchHref(query))
 }
 
 export function useSearch(): SearchState {

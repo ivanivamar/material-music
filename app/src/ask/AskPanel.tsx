@@ -54,7 +54,8 @@ function ResultCard({ card }: { card: AskCard }) {
   return (
     <div className="sn-ask-result">
       <div className="sn-ask-result-head">
-        <CoverMosaic covers={card.covers} />
+        {/* the queue's first covers as a mosaic (2+ albums), one cover for one album, the mix art when none */}
+        {card.covers.length > 1 ? <CoverMosaic covers={card.covers} /> : card.covers.length === 1 ? <Art fileId={card.covers[0]} /> : <Art mix={{ hue: 290, icon: 'queue_music' }} />}
         <div>
           <span className="sn-ask-k">Queue</span>
           <b>{card.title}</b>

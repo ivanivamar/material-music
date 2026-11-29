@@ -20,10 +20,12 @@ export function playTracks(ids: string[], start: number, query: string) {
 
 /** Results + "did you mean" for a query (null while the field is empty). Typing stays responsive on
  * big libraries: results follow a frame behind if needed. */
-export function useSearchResults(c: Catalogue | null, query: string): { results: SearchResults | null; suggestion: string | null } {
+export function useSearchResults(c: Catalogue | null, query: string, run = 0): { results: SearchResults | null; suggestion: string | null } {
   const deferred = useDeferredValue(query)
   const { list: playlists } = usePlaylists()
-  const results = useMemo(() => (c && deferred.trim() ? search(c, deferred, playlists) : null), [c, deferred, playlists])
+  // `run`: Enter on the results page searches again (the library may have changed since)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const results = useMemo(() => (c && deferred.trim() ? search(c, deferred, playlists) : null), [c, deferred, playlists, run])
   const suggestion = useMemo(() => (c && results && results.total === 0 ? suggest(c, deferred) : null), [c, results, deferred])
   return { results, suggestion }
 }
