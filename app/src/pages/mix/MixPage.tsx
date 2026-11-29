@@ -177,7 +177,7 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
   )
   const list = (
     <div className="sl sl-mix" role="list">
-      {!phone && <ListHead cols={['#', null, 'Title', 'Why it’s here', null, 'Time', null]} />}
+      {!phone && <ListHead colA="Why it’s here" />}
       {tracks.map((t, i) => {
         const unavailable = !!allowed && !allowed.has(t.id)
         const album = c.albums[t.albumId]

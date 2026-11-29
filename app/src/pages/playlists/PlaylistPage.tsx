@@ -15,11 +15,11 @@
  * sidebar playlist; phone: the grip). Songs that left the library stay as dimmed rows with ✕ until
  * removed. Liked songs is one flat list, newest first (LikedList).
  */
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { IconButton, Button, EmptyState, useToast } from '../../components/ui'
+import { useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
+import { IconButton, Button, Chip, Empty, StickyTitle, useToast } from '../../components/ui'
+import { useAmbience } from '../../state/ambience'
 import { LikeButton } from '../../components/LikeButton'
 import { Icon } from '../../design/icons'
-import { useArtTint } from '../../design/tint'
 import { useCover } from '../../lib/covers'
 import { actions, DRAG_MIME } from '../../actions/actions'
 import { playPlaylist, removeFromPlaylist } from '../../actions/ops'
@@ -33,12 +33,9 @@ import { useLikedIndex } from '../../state/likes'
 import { focusLibrarySearch } from '../../state/search'
 import { describeRule, describeSort } from '../../state/smart'
 import { useIsPhone } from '../../state/viewport'
-import { PinOfflineToggle } from '../library/OfflineToggle'
 import { softDate } from '../library/detail'
 import { Crumbs } from '../library/common'
-import { back } from '../../shell/routes'
-import { ListHero } from '../../components/list/ListHero'
-import { ListHead, RowCover, SongRow, UpNext } from '../../components/list/SongList'
+import { ListHead, RowCover, SongRow } from '../../components/list/SongList'
 import { fmtClock, playsLabel, usePlayCounts, type ListSong } from '../../components/list/listUtils'
 import { LikedList, type LikedSort } from './LikedList'
 import { PlaylistCover } from './PlaylistCover'
@@ -58,7 +55,7 @@ export function PlaylistPage({ id }: { id: string }) {
         <Crumbs fallback={libraryHref('playlists')} parts={[<a key="l" href={libraryHref('all')}>LIBRARY</a>, <a key="p" href={libraryHref('playlists')}>PLAYLISTS</a>]} />
         {loaded && (
           <div className="placeholder">
-            <EmptyState icon="playlist" title="This playlist isn’t here." body="It may have been deleted on another device." />
+            <Empty icon="queue_music" title="This playlist isn’t here" body="It may have been deleted on another device." />
           </div>
         )}
       </div>
@@ -103,183 +100,163 @@ function PlaylistView({ c, p }: { c: Catalogue; p: Playlist }) {
   const liked = p.id === LIKED_ID
   const n = info.ids.length
   const firstCover = info.rows.find((r) => r.track)?.track
-  const coverUrl = useCover(p.cover || p.id === LIKED_ID ? null : firstCover ? c.albums[firstCover.albumId]?.cover : null)
-  // Liked songs: the rose of its cover, not the first album's colour
-  const tint = useArtTint(coverUrl) ?? (p.id === LIKED_ID ? { hue: 12, chroma: 0.9 } : null)
+  useAmbience(useCover(p.cover || p.id === LIKED_ID ? null : firstCover ? c.albums[firstCover.albumId]?.cover : null))
 
   const songs: ListSong[] = info.rows.filter((r) => r.track).map((r) => ({ id: r.track!.id, len: r.track!.duration || 0 }))
   const current = ctx.active && ctx.currentId ? songs.findIndex((x) => x.id === ctx.currentId) : -1
   const currentRow = ctx.active && ctx.currentId ? info.rows.findIndex((r) => r.track?.id === ctx.currentId) : -1
   const fmtHM = (sec: number) => {
     const m = Math.round(sec / 60)
-    return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`
+    return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} minutes`
   }
-  const kicker = phone ? (smart ? 'Smart playlist' : 'Playlist') : liked ? 'Playlist · updates itself' : smart ? 'Smart playlist · updates itself' : `Playlist · by you · edited ${softDate(fmtAgo(p.updatedAt)).toLowerCase()}`
-  const stats = [`${n} ${n === 1 ? 'song' : 'songs'}`, info.seconds ? fmtHM(info.seconds) : null, off && off.done ? `${off.done} offline` : null].filter(Boolean).join(' · ')
-  const crumbs = (
-    <Crumbs
-      fallback={libraryHref('playlists')}
-      parts={[
-        <a key="l" href={libraryHref('all')}>
-          LIBRARY
-        </a>,
-        <a key="p" href={libraryHref('playlists')}>
-          PLAYLISTS
-        </a>,
-      ]}
-    />
-  )
+  const kicker = liked ? 'Auto playlist · songs you like' : smart ? 'Smart playlist · updates itself' : `Playlist · by you · edited ${softDate(fmtAgo(p.updatedAt)).toLowerCase()}`
+  const stats = [`${n} ${n === 1 ? 'song' : 'songs'}`, info.seconds ? fmtHM(info.seconds) : null, off && off.done ? `${off.done} offline` : null].filter(Boolean).join(' • ')
   const title = liked ? 'Liked songs' : p.name
   const onEdit = smart ? () => actions.smartPlaylist(p.id) : () => actions.editPlaylist(p.id)
-  const offline = off && n > 0 ? <PinOfflineToggle state={off} name={p.name} onPin={() => downloadsStore.pin('playlist', p.id)} onRemove={() => downloadsStore.removePlaylist(p.id)} /> : null
 
-  const buttons = (
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const shownRows = q ? info.rows.filter((r) => `${r.track?.title ?? r.entry.title} ${r.track?.artist ?? r.entry.artist} ${r.track ? (c.albums[r.track.albumId]?.title ?? '') : ''}`.toLowerCase().includes(q)) : info.rows
+
+  const actionsRow = (
     <>
-      <Button icon={ctx.playing ? 'pauseF' : 'playF'} onClick={onPlay} disabled={!n}>
-        {ctx.playing ? 'Pause' : ctx.active ? 'Resume' : 'Play'}
-      </Button>
-      {phone ? (
-        <IconButton icon="shuffle" label="Shuffle" shape="square" className="lh-sq" onClick={() => playPlaylist(p.id, { shuffle: true })} disabled={!n} />
-      ) : (
-        <Button variant="secondary" icon="shuffle" onClick={() => playPlaylist(p.id, { shuffle: true })} disabled={!n}>
-          Shuffle
-        </Button>
+      {off && n > 0 && (
+        <IconButton
+          icon={off.wanted ? 'download_done' : 'download'}
+          label={off.wanted ? 'Remove download' : 'Download'}
+          variant="filled"
+          pressed={off.wanted}
+          onClick={() => (off.wanted ? downloadsStore.removePlaylist(p.id) : downloadsStore.pin('playlist', p.id))}
+        />
       )}
-      {!liked && (
-        <Button variant="secondary" icon={smart ? 'tune' : 'edit'} onClick={onEdit}>
-          {smart ? 'Rules' : 'Edit'}
-        </Button>
-      )}
-      {!phone && <IconButton icon="more" label="More" shape="square" className="lh-sq" onClick={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e)} />}
+      {!liked && <IconButton icon={smart ? 'tune' : 'edit'} label={smart ? 'Edit rules' : 'Edit details'} variant="filled" onClick={onEdit} />}
+      <IconButton icon={ctx.playing ? 'pause' : 'play_arrow'} label={ctx.playing ? 'Pause' : 'Play'} variant="play-lg" disabled={!n} onClick={onPlay} />
+      <IconButton icon="shuffle" label="Shuffle" variant="filled" disabled={!n} onClick={() => playPlaylist(p.id, { shuffle: true })} />
+      <IconButton icon="more_horiz" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e.currentTarget)} />
     </>
   )
 
-  const rules = smart && (
-    <div className="lh-rules">
-      {smart.rules.length === 0 && <span className="lh-rule">Your whole library</span>}
-      {smart.rules.map((r, i) => (
-        <span key={r.id} className="lh-rule">
-          {i > 0 && <span className="lh-rule-k">{smart.match === 'all' ? 'and' : 'or'}</span>}
-          {describeRule(r)}
-        </span>
-      ))}
-      <span className="lh-rule">
-        <span className="lh-rule-k">{smart.limit ? 'Limit' : 'Sort'}</span>
-        {smart.limit ? `${smart.limit} songs · ` : ''}
-        {describeSort(smart.sort)}
-      </span>
+  const header = (
+    <div className="sn-header sn-header--side sn-pl-header">
+      <PlaylistCover playlist={p} className="sn-art--header" />
+      <div className="sn-header-text">
+        <div className="sn-header-id">
+          <span className="sn-pl-kicker">{kicker}</span>
+          <h1 className="sn-header-title" onDoubleClick={liked ? undefined : onEdit}>
+            {title}
+          </h1>
+          {p.description && !liked && <p className="sn-pl-desc">{p.description}</p>}
+          <div className="sn-header-meta">{n ? stats : 'No songs yet'}</div>
+          {smart && (
+            <div className="sn-pl-rules">
+              {smart.rules.length === 0 && <span className="sn-pl-rule">Your whole library</span>}
+              {smart.rules.map((r) => (
+                <span key={r.id} className="sn-pl-rule">
+                  {describeRule(r)}
+                </span>
+              ))}
+              <span className="sn-pl-rule">
+                {smart.limit ? `${smart.limit} songs · ` : ''}
+                {describeSort(smart.sort)}
+              </span>
+            </div>
+          )}
+        </div>
+        <div className="sn-header-actions is-center">{actionsRow}</div>
+      </div>
     </div>
   )
 
   const empty =
-    info.rows.length === 0 && smart ? (
-      <div className="card card-lg card-flush dt-empty">
-        <EmptyState
-          icon="smart"
-          title="Nothing matches yet"
-          body="The list fills itself as you add music and listen. Loosen the rules to see more now."
-          actions={
-            <Button icon="tune" onClick={() => actions.smartPlaylist(p.id)}>
+    info.rows.length === 0 ? (
+      <div className="sn-pl-empty">
+        <div className="sn-drop-tile">
+          <Icon name={smart ? 'auto_awesome' : liked ? 'favorite' : 'playlist_add'} />
+        </div>
+        <h2>{smart ? 'Nothing matches yet' : liked ? 'No liked songs yet' : 'This playlist is empty'}</h2>
+        <p>
+          {smart
+            ? 'The list fills itself as you add music and listen. Loosen the rules to see more now.'
+            : liked
+              ? 'Tap the heart on any song, or in the player, and it lands here.'
+              : 'Search your library and add songs, or drag songs here from any list.'}
+        </p>
+        <div className="acts">
+          {smart ? (
+            <Button variant="primary" icon="tune" onClick={() => actions.smartPlaylist(p.id)}>
               Edit rules
             </Button>
-          }
-        />
-      </div>
-    ) : info.rows.length === 0 && liked ? (
-      <div className="card card-lg card-flush dt-empty">
-        <EmptyState
-          icon="heart"
-          hue={290}
-          title="No liked songs yet"
-          body={phone ? 'Tap the heart on any song, or in the player, and it lands here.' : 'Click the heart on any song, or in the player bar, and it lands here. Newest on top.'}
-          actions={
-            <Button icon="search" onClick={focusLibrarySearch}>
+          ) : (
+            <Button variant="primary" icon="search" onClick={focusLibrarySearch}>
               Find songs
             </Button>
-          }
-        />
-      </div>
-    ) : info.rows.length === 0 ? (
-      <div className="card card-lg card-flush dt-empty">
-        <EmptyState
-          icon="playlist"
-          title={`${p.name} is empty`}
-          body={phone ? 'Add songs from any album: long-press a song or tap ⋮, then Add to playlist.' : 'Add songs from any album, or drag tracks onto the playlist in the sidebar.'}
-          actions={
-            <Button icon="search" onClick={focusLibrarySearch}>
-              Find songs
+          )}
+          {!smart && !liked && (
+            <Button variant="outlined" icon="edit" onClick={onEdit}>
+              Edit details
             </Button>
-          }
-        />
+          )}
+        </div>
       </div>
     ) : null
 
-  const likedTools = liked && info.rows.length > 0 && (
-    <div className="sl-tools">
-      {LIKED_SORTS.map(({ k, label }) => (
-        <button key={k} type="button" className={`sl-chip ${likedSort === k ? 'is-on' : ''}`} aria-pressed={likedSort === k} onClick={() => setLikedSort(k)}>
-          {label}
-        </button>
-      ))}
-      {!phone && (
-        <>
-          <span className="lh-flex" />
-          <label className="sl-search">
-            <Icon name="search" />
-            <input value={likedQuery} onChange={(e) => setLikedQuery(e.target.value)} placeholder="Search liked" aria-label="Search liked songs" />
-          </label>
-        </>
+  const tools = info.rows.length > 0 && (
+    <div className="sn-pl-tools">
+      <label className="sn-search sn-pl-find">
+        <Icon name="search" />
+        <input type="search" value={query} placeholder={liked ? 'Search liked songs' : 'Find in playlist'} aria-label="Find in playlist" onChange={(e) => setQuery(e.target.value)} />
+        {query && <IconButton icon="close" label="Clear" size="sm" onClick={() => setQuery('')} />}
+      </label>
+      {liked && (
+        <div className="sn-chips">
+          {LIKED_SORTS.map(({ k, label }) => (
+            <Chip key={k} selected={likedSort === k} onClick={() => setLikedSort(k)}>
+              {label}
+            </Chip>
+          ))}
+        </div>
+      )}
+      {!liked && !smart && !q && !phone && (
+        <span className="sn-pl-hint">
+          <Icon name="drag_indicator" />
+          Drag to reorder
+        </span>
       )}
     </div>
   )
 
   const list = liked ? (
-    <LikedList c={c} rows={info.rows} counts={counts} nowId={now.id} playing={now.playing} phone={phone} sort={likedSort} query={likedQuery} onPlayIds={(ids, start) => playerStore.playQueue(ids, start, context)} />
+    <LikedList c={c} rows={info.rows} counts={counts} nowId={now.id} playing={now.playing} phone={phone} sort={likedSort} query={query} onPlayIds={(ids, start) => playerStore.playQueue(ids, start, context)} />
   ) : (
-    <Table c={c} p={p} rows={info.rows} counts={counts} nowId={now.id} playing={now.playing} currentRow={currentRow} onPlay={playRow} onRemove={(r) => removeFromPlaylist(toast, p.id, [r.entry.entryId])} phone={phone} />
+    <Table c={c} p={p} fixed={!!q} rows={shownRows} counts={counts} nowId={now.id} playing={now.playing} currentRow={q ? -1 : currentRow} onPlay={playRow} onRemove={(r) => removeFromPlaylist(toast, p.id, [r.entry.entryId])} phone={phone} />
+  )
+  void setLikedQuery
+  void likedQuery
+  void current
+
+  const main = (
+    <>
+      {empty ?? (
+        <div className={`sn-pl-tracks ${phone ? 'is-phone' : ''}`}>
+          {tools}
+          {list}
+        </div>
+      )}
+    </>
   )
 
-  const art = <PlaylistCover playlist={p} size={phone ? 120 : 220} />
-  const style = { '--h': tint?.hue ?? 40, '--hc': tint?.chroma ?? 0 } as CSSProperties
-
-  return (
-    <div className={`dt-page hue-scope is-legacy-playlist lp ${phone ? 'is-phone' : ''}`} style={style}>
-      <div className="dt-wash" aria-hidden />
-      {phone ? (
-        <div className="alp-bar">
-          <IconButton icon="chevL" label="Back" onClick={() => back(libraryHref('playlists'))} />
-          <span className="alp-flex" />
-          {liked ? <IconButton icon="search" label="Search" onClick={focusLibrarySearch} /> : <IconButton icon="more" label="More" onClick={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e)} />}
-        </div>
-      ) : (
-        crumbs
-      )}
-      <ListHero
-        phone={phone}
-        art={art}
-        kicker={kicker}
-        title={title}
-        titleText={title}
-        onTitleDoubleClick={liked ? undefined : onEdit}
-        line={p.description && !liked ? <span className="lh-desc">{p.description}</span> : undefined}
-        stats={stats}
-        extra={rules || undefined}
-        buttons={buttons}
-        aside={!phone && (offline || !liked) ? (
-          <>
-            {offline}
-            {!liked && <span className="lh-sorted">Sorted by · {smart ? describeSort(smart.sort).toLowerCase() : 'your order'}</span>}
-          </>
-        ) : undefined}
-      />
-      {likedTools}
-      {empty ?? (
-        <section className="lp-main">
-          {phone && !liked && <UpNext phone songs={songs} current={current} />}
-          {list}
-        </section>
-      )}
-      {phone && offline && <div className="lp-off">{offline}</div>}
+  return phone ? (
+    <>
+      <StickyTitle title={title} sub={n ? stats : 'No songs yet'}>
+        <IconButton icon={ctx.playing ? 'pause' : 'play_arrow'} label="Play" variant="play" disabled={!n} onClick={onPlay} />
+      </StickyTitle>
+      {header}
+      {main}
+    </>
+  ) : (
+    <div className="sn-album sn-pl-page">
+      <div className="sn-album-side">{header}</div>
+      <div className="sn-album-main">{main}</div>
     </div>
   )
 }
@@ -296,6 +273,7 @@ interface Drag {
 function Table({
   c,
   p,
+  fixed,
   rows,
   nowId,
   playing,
@@ -307,6 +285,8 @@ function Table({
 }: {
   c: Catalogue
   p: Playlist
+  /** filtered: no reordering */
+  fixed?: boolean
   rows: PlaylistRow[]
   counts: Map<string, number>
   nowId: string | null
@@ -379,7 +359,7 @@ function Table({
     }
     const move = (ev: PointerEvent) => {
       lastY = ev.clientY
-      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('.slr[data-i]')
+      const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest<HTMLElement>('.sn-track[data-i]')
       if (el) {
         const box = el.getBoundingClientRect()
         const over = Number(el.dataset.i)
@@ -410,7 +390,7 @@ function Table({
 
   return (
     <div
-      className={`sl sl-pl ${p.smart || p.id === LIKED_ID ? 'is-fixed' : ''} ${drag ? 'is-dragging' : ''}`}
+      className={`sn-tracklist ${drag ? 'is-dragging' : ''}`}
       role="list"
       onDragOver={(e) => drag && e.preventDefault()}
       onDrop={(e) => {
@@ -419,7 +399,7 @@ function Table({
         drop(dragRef.current)
       }}
     >
-      {!phone && <ListHead cols={[...(p.smart || p.id === LIKED_ID ? [] : [null]), '#', null, 'Title', 'Album', p.smart ? 'Plays' : 'Added', null, 'Time', null]} />}
+      {!phone && <ListHead grip={!(fixed || p.smart || p.id === LIKED_ID)} colA="Album" colB={p.smart ? 'Plays' : 'Added'} />}
       {rows.map((r, i) => (
         <Row
           key={r.entry.entryId}
@@ -438,7 +418,7 @@ function Table({
           onPlay={() => onPlay(r, i)}
           onRemove={() => onRemove(r)}
           dragProps={
-            p.smart || p.id === LIKED_ID
+            fixed || p.smart || p.id === LIKED_ID
               ? // smart rows / Liked songs (newest first) can't be reordered; they still drag onto a sidebar playlist
                 phone
                 ? null
@@ -537,14 +517,14 @@ function Row({
       end={missing ? <IconButton icon="x" label="Remove from playlist" size="sm" onClick={(e) => (e.stopPropagation(), onRemove())} /> : undefined}
       grip={
         !reorder ? undefined : phone ? (
-          <span className="dt-grip" aria-label="Drag to reorder" role="button" tabIndex={-1} onPointerDown={onGripDown}>
-            <Icon name="drag" />
+          <span className="sn-pl-grip" aria-label="Drag to reorder" role="button" tabIndex={-1} onPointerDown={onGripDown}>
+            <Icon name="drag_indicator" />
           </span>
         ) : (
-          <span aria-hidden>⠿</span>
+          <Icon name="drag_indicator" />
         )
       }
-      className={[dragging && 'is-drag', dropLine && `drop-${dropLine}`].filter(Boolean).join(' ')}
+      className={[dragging && 'is-dragging', dropLine && `is-drop-${dropLine}`].filter(Boolean).join(' ')}
       rowProps={{ ...(dragProps ?? {}), 'data-i': i }}
     />
   )

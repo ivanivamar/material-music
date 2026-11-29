@@ -66,8 +66,8 @@ export function LikedList({
   }
 
   return (
-    <div className="sl sl-liked">
-      {!phone && <ListHead cols={['#', null, 'Title', 'Liked', 'Plays', null, 'Time', null]} />}
+    <div className="sn-tracklist">
+      {!phone && <ListHead colA="Liked" colB="Plays" />}
       <ListWindow
         groups={groups}
         rowH={phone ? 64 : 56}

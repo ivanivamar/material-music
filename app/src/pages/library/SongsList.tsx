@@ -19,7 +19,7 @@ export function LibrarySongs({ c, tracks, phone }: { c: Catalogue; tracks: Track
   if (!tracks.length) return <p className="sn-t-body sn-t-muted">No songs match those filters.</p>
   return (
     <div className="sn-tracklist">
-      {!phone && <ListHead cols={[null, 'Title', 'Album', null, 'Time']} />}
+      {!phone && <ListHead colA="Album" />}
       <ListWindow
         groups={[{ key: 'all', label: '', items: tracks }]}
         rowH={56}

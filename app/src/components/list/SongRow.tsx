@@ -175,19 +175,26 @@ export function SongRow(p: SongRowProps) {
   )
 }
 
-/** Column labels over a desktop list: one entry per drawn cell, `null` for an unlabelled one. */
-export function ListHead({ cols }: { cols: (string | null)[] }) {
+/** Column labels over a desktop list, on the same grid as its rows: give the labels of the cells the rows draw. */
+export function ListHead({ grip, title = 'Title', colA, colB, actions = true }: { grip?: boolean; title?: string; colA?: string; colB?: string; actions?: boolean }) {
+  const cols: string[] = []
+  if (grip) cols.push('24px')
+  cols.push('40px', 'minmax(0, 2fr)')
+  if (colA !== undefined) cols.push('minmax(0, 1.2fr)')
+  if (colB !== undefined) cols.push('minmax(64px, auto)')
+  if (actions) cols.push('auto')
+  cols.push('56px')
   return (
-    <div
-      className="sn-track sn-listhead"
-      role="presentation"
-      style={{ gridTemplateColumns: cols.map((_, i) => (i === 0 ? '40px' : i === 1 ? 'minmax(0, 2fr)' : i === cols.length - 1 ? '56px' : 'auto')).join(' ') }}
-    >
-      {cols.map((c, i) => (
-        <span key={i} className={c && /^(#|time|plays|added)$/i.test(c) ? 'sn-track-dur' : 'sn-track-album'}>
-          {c && /^time$/i.test(c) ? <Icon name="schedule" /> : (c ?? '')}
-        </span>
-      ))}
+    <div className="sn-track sn-listhead" role="presentation" style={{ gridTemplateColumns: cols.join(' ') }}>
+      {grip && <span />}
+      <span />
+      <span>{title}</span>
+      {colA !== undefined && <span className="sn-track-album">{colA}</span>}
+      {colB !== undefined && <span className="sn-track-plays">{colB}</span>}
+      {actions && <span className="sn-track-actions" />}
+      <span className="sn-track-dur">
+        <Icon name="schedule" />
+      </span>
     </div>
   )
 }
