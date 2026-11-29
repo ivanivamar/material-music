@@ -25,6 +25,7 @@ import { albumHref, go, href, releaseHref } from '../../shell/routes'
 import { playList, useContextState } from './playback'
 import { useIsPhone } from '../../state/viewport'
 import { useArtistShows } from '../concerts/OnTour'
+import { TicketmasterNote } from '../concerts/parts'
 import { dateParts, kmLabel } from '../../state/concertViews'
 import { RowCover, SongRow } from '../../components/list/SongList'
 import { playsLabel, usePlayCounts } from '../../components/list/listUtils'
@@ -114,6 +115,7 @@ function OnTourSide({ artistId }: { artistId: string }) {
           )
         })}
       </div>
+      <TicketmasterNote short />
     </section>
   )
 }

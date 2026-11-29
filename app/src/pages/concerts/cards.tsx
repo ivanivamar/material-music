@@ -1,7 +1,7 @@
 /**
  * Concert cards (DS CxPoster / CxCard), both with the Glow treatment: the artist photo blurred behind
  * the card. The poster is one of the next three shows you can buy for; the card is a row of the month
- * list. Tapping the card or the name opens the Artist page; Tickets opens the ticket site (or the saved
+ * list. Tapping the card or the name opens the Artist page; Tickets opens Ticketmaster (or the saved
  * link); the "Added by you" pill reopens the form.
  */
 import { useMemo, type MouseEvent } from 'react'

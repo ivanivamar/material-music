@@ -11,6 +11,11 @@ import { dateParts, radiusHint, statusLook, type Show } from '../../state/concer
 import { artistHref, go } from '../../shell/routes'
 import { openExternal } from '../releases/parts'
 
+/** The credit Ticketmaster's API terms ask for wherever their concert data is shown (DS caption, muted). */
+export function TicketmasterNote({ short }: { short?: boolean }) {
+  return <p className="sn-cx-attrib">{short ? 'Ticket info from Ticketmaster' : 'Ticket info from Ticketmaster. Tickets open on their site.'}</p>
+}
+
 /** Opens the artist page (photo / name taps). */
 export const openArtist = (id: string) => (e?: MouseEvent) => {
   e?.stopPropagation()

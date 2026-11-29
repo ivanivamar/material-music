@@ -1,5 +1,5 @@
 /**
- * Add a show yourself (DS ShowDialog): for shows the daily check doesn't list. Artist (library only,
+ * Add a show yourself (DS ShowDialog): for shows Ticketmaster doesn't list. Artist (library only,
  * required), date (today or later), start time, venue, city (defaults to the home city) and ticket link.
  * Edit adds Remove. Saved shows live in Drive concerts.json (state/concerts.ts); the daily refresh never
  * changes them.
@@ -138,7 +138,7 @@ export function ShowDialog({ state, phone, homeCity, onClose }: { state: DialogS
       open
       onClose={onClose}
       title={edit ? 'Edit show' : 'Add a show'}
-      subtitle="For shows the daily check doesn’t list. Only you see it, and the daily check won’t change it."
+      subtitle="For shows Ticketmaster doesn’t list. Only you see it, and the daily check won’t change it."
       size="lg"
       phone="full"
       actionsStart={

@@ -3,6 +3,7 @@
  * the phone), filter chips with counts, three posters for the next shows you can buy for, then the rest by
  * month. States: no home city (setup), first refresh (skeleton), nothing nearby (widen / change city),
  * couldn't update (amber alert over the cached list), the concerts helper not set up. Phone: an Add show FAB.
+ * Ticket info comes from Ticketmaster, credited under the list (their API terms).
  * Opening the page clears the sidebar badge; shows first seen since the last visit wear "New".
  */
 import { useEffect, useMemo, useState } from 'react'
@@ -15,7 +16,7 @@ import { useReleases } from '../../state/releases'
 import { useIsPhone } from '../../state/viewport'
 import { href, replace } from '../../shell/routes'
 import { PosterCard, ShowCard } from './cards'
-import { LocationPicker, PlaceForm } from './parts'
+import { LocationPicker, PlaceForm, TicketmasterNote } from './parts'
 import { plural } from '../../state/views'
 import { ShowDialog, type DialogState } from './ShowDialog'
 
@@ -107,8 +108,8 @@ export function Concerts() {
         <div className="sn-cx-setup-ic">
           <Icon name="confirmation_number" />
         </div>
-        <h2>Concert dates aren’t set up yet</h2>
-        <p>The concerts helper has no ticket API key. Set the TICKETMASTER_API_KEY secret on the Firebase function and deploy it once from the PC.</p>
+        <h2>Ticketmaster isn’t connected yet</h2>
+        <p>The concerts helper has no Ticketmaster key. Set the TICKETMASTER_API_KEY secret on the Firebase function and deploy it once from the PC.</p>
         <div className="sn-cx-empty-acts">
           <Button variant="primary" icon="refresh" onClick={() => concertsStore.retry()}>
             Try again
@@ -178,6 +179,7 @@ export function Concerts() {
           </section>
         ))}
         {!shows.length && <div className="sn-cx-none">No shows match this filter.</div>}
+        <TicketmasterNote short={phone} />
       </>
     )
 
@@ -193,7 +195,7 @@ export function Concerts() {
           <div>
             <b>Couldn’t update concerts</b>
             <span>
-              {st.error === 'offline' ? 'You’re offline. ' : 'The ticket site didn’t answer. '}
+              {st.error === 'offline' ? 'You’re offline. ' : 'Ticketmaster didn’t answer. '}
               These dates are from {updatedLabel(updated)}; check the status before you buy.
             </span>
           </div>

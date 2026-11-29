@@ -150,7 +150,7 @@ export function Home() {
       )}
 
       {concerts && (
-        <Shelf title="Concerts near you" strap={`${concerts.city} · ${concerts.radius} km`} action={more(href('concerts'))}>
+        <Shelf title="Concerts near you" strap={`${concerts.city} · ${concerts.radius} km · ticket info from Ticketmaster`} action={more(href('concerts'))}>
           {concerts.shows.map((s) => {
             const a = data.artists[s.artistId]
             const d = dateParts(s)

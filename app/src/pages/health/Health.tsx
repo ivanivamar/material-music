@@ -9,7 +9,8 @@
  *   Duplicates  Keep this one → the other copies are removed (Undo in the toast) · Keep all
  *   Low quality Replace (Upload page) · Sounds fine, ignore
  *
- * The counts follow the library live, so there is no "check again": a fix leaves the list as it saves.
+ * The counts follow the library live (a fix leaves the list as it saves); Check again pulls library.json from
+ * Drive and re-runs the scan. Find all covers / Look up all years run in pages/health/bulk.ts.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Art, Button, Chip, IconButton, QualityBadge, Skeleton, StickyTitle, formatTime, qualityKind, qualityLabel, useToast } from '../../components/ui'
@@ -45,6 +46,7 @@ import { useLibrary, type Album, type Catalogue, type Track } from '../../state/
 import { playerStore } from '../../state/player'
 import { useIsPhone } from '../../state/viewport'
 import { playList, useNowPlaying } from '../library/playback'
+import { checkAgain, clearBulk, runBulk, stopBulk, useBulk } from './bulk'
 import { fmtBytes, fmtN, plural } from '../../state/views'
 
 interface KindDef {
@@ -123,6 +125,8 @@ export function Health() {
   const areas = counts ? ISSUE_KINDS.filter((k) => counts[k] > 0).length : 0
   const first = counts ? (ISSUE_KINDS.find((k) => counts[k] > 0) ?? 'cover') : 'cover'
   const kind = tab ?? first
+  const bulk = useBulk()
+  const checked = `checked at ${new Date(bulk.checkedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
   const ignoredN = Object.values(st.ignored).reduce((n, l) => n + (l?.length ?? 0), 0)
   const albumsN = data ? Object.keys(data.albums).length : 0
   const songsN = data ? Object.keys(data.tracks).length : 0
@@ -130,7 +134,13 @@ export function Health() {
 
   return (
     <div className={`sn-lh ${phone ? 'is-phone' : ''}`}>
-      <StickyTitle title="Library health" sub={h ? (total ? `${fmtN(total)} to fix` : 'All clear') : undefined} />
+      <StickyTitle title="Library health" sub={h ? (total ? `${fmtN(total)} to fix` : 'All clear') : undefined}>
+        {!phone && (
+          <Button variant="outlined" size="sm" icon="refresh" disabled={bulk.checking} onClick={() => void checkAgain()}>
+            Check again
+          </Button>
+        )}
+      </StickyTitle>
       <header className="sn-lh-head">
         <div className="sn-lh-head-text">
           <span className="sn-lh-k">Settings · Library</span>
@@ -140,24 +150,38 @@ export function Health() {
               'Checking your library…'
             ) : total ? (
               <span>
-                <b>{plural(total, 'thing', 'things')} to fix</b> in {plural(areas, 'area', 'areas')} · updates as your library changes
+                <b>{plural(total, 'thing', 'things')} to fix</b> in {plural(areas, 'area', 'areas')} · {checked}
               </span>
             ) : (
               <>
                 <Icon name="check_circle" className="ok" />
-                All clear · updates as your library changes
+                All clear · {checked}
               </>
             )}
           </p>
         </div>
-        {ignoredN > 0 && (
-          <div className="sn-lh-head-acts">
+        <div className="sn-lh-head-acts">
+          {ignoredN > 0 && !phone && (
             <Button variant="text" size="sm" icon="visibility" onClick={() => healthStore.clearIgnored()}>
-              {phone ? `${fmtN(ignoredN)} ignored` : `Show ${fmtN(ignoredN)} ignored`}
+              Show {fmtN(ignoredN)} ignored
             </Button>
-          </div>
-        )}
+          )}
+          {phone ? (
+            <IconButton icon="refresh" label="Check again" variant="filled" disabled={bulk.checking} onClick={() => void checkAgain()} />
+          ) : (
+            <Button variant="outlined" icon={bulk.checking ? 'progress_activity' : 'refresh'} disabled={bulk.checking} onClick={() => void checkAgain()}>
+              {bulk.checking ? 'Checking…' : 'Check again'}
+            </Button>
+          )}
+        </div>
       </header>
+      {phone && ignoredN > 0 && (
+        <div>
+          <Button variant="text" size="sm" icon="visibility" onClick={() => healthStore.clearIgnored()}>
+            Show {fmtN(ignoredN)} ignored
+          </Button>
+        </div>
+      )}
 
       <div className="sn-lh-tiles" role="tablist" aria-label="Checks">
         {ISSUE_KINDS.map((k) => {
@@ -270,10 +294,16 @@ function Section({ kind, h, c, phone }: { kind: IssueKind; h: HealthData; c: Cat
       break
   }
 
+  const bulkState = useBulk()
+  const albumsFor = kind === 'cover' ? h.covers : kind === 'year' ? h.years : []
   const bulk =
     kind === 'lyrics' && todo.length > 0 && !job.running ? (
       <Button variant="outlined" size="sm" icon="travel_explore" onClick={() => void fetchLyrics(todo.map((t) => t.id))}>
         {phone ? 'Look up all' : `Look up all · ${fmtN(todo.length)}`}
+      </Button>
+    ) : (kind === 'cover' || kind === 'year') && albumsFor.length > 0 && !bulkState.running ? (
+      <Button variant="outlined" size="sm" icon={kind === 'cover' ? 'image_search' : 'travel_explore'} onClick={() => void runBulk(kind, albumsFor)}>
+        {kind === 'cover' ? (phone ? 'Find all' : `Find all covers · ${fmtN(albumsFor.length)}`) : phone ? 'Look up all' : `Look up all · ${fmtN(albumsFor.length)}`}
       </Button>
     ) : null
 
@@ -289,6 +319,7 @@ function Section({ kind, h, c, phone }: { kind: IssueKind; h: HealthData; c: Cat
         </div>
       )}
       {kind === 'lyrics' && <LyricsJob />}
+      {(kind === 'cover' || kind === 'year') && bulkState.kind === kind && <BulkJob />}
       <div className="sn-lh-list">
         {n > 0 ? (
           rows
@@ -700,6 +731,41 @@ function LyricsJob() {
       {job.running && (
         <span className="sn-lh-job-bar">
           <i style={{ width: `${job.total ? Math.min(100, (job.done / job.total) * 100) : 0}%` }} />
+        </span>
+      )}
+    </div>
+  )
+}
+
+/** Progress of "Find all covers" / "Look up all" years (pages/health/bulk.ts). */
+function BulkJob() {
+  const b = useBulk()
+  const what = b.kind === 'cover' ? 'covers' : 'years'
+  const tail = [b.missed ? `${fmtN(b.missed)} not found` : '', b.failed ? `${fmtN(b.failed)} couldn’t be saved` : ''].filter(Boolean)
+  return (
+    <div className="sn-lh-job">
+      <div className="sn-lh-job-top">
+        {b.running ? <Spin /> : b.error ? <Icon name="error" /> : <Icon name="check_circle" className="ok" />}
+        <div>
+          <b>{b.running ? (b.kind === 'cover' ? 'Finding covers' : 'Looking up years on MusicBrainz') : b.error ? `Stopped looking up ${what}` : `Done looking up ${what}`}</b>
+          <span>
+            {b.error ??
+              (b.running
+                ? `${fmtN(b.done)} of ${plural(b.total, 'album', 'albums')} · ${fmtN(b.fixed)} saved so far · keeps going if you leave this page`
+                : [`${fmtN(b.fixed)} saved`, ...tail].join(' · '))}
+          </span>
+        </div>
+        {b.running ? (
+          <Button variant="text" size="sm" onClick={stopBulk}>
+            Stop
+          </Button>
+        ) : (
+          <IconButton icon="close" label="Dismiss" size="sm" onClick={clearBulk} />
+        )}
+      </div>
+      {b.running && (
+        <span className="sn-lh-job-bar">
+          <i style={{ width: `${b.total ? Math.min(100, (b.done / b.total) * 100) : 0}%` }} />
         </span>
       )}
     </div>
