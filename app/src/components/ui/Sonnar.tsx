@@ -454,6 +454,7 @@ export function Checkbox({ checked, onChange, label, indeterminate }: { checked:
  */
 export function SideHeader({
   art,
+  kicker,
   title,
   who,
   meta,
@@ -464,6 +465,8 @@ export function SideHeader({
   layout = 'side',
 }: {
   art: ReactNode
+  /** a small line over the title (Playlist · by you) */
+  kicker?: ReactNode
   title: ReactNode
   who?: ReactNode
   meta?: ReactNode
@@ -478,6 +481,7 @@ export function SideHeader({
       {art}
       <div className="sn-header-text">
         <div className="sn-header-id">
+          {kicker != null && <span className="sn-pl-kicker">{kicker}</span>}
           <h1 className="sn-header-title">{title}</h1>
           {who}
           {meta != null && <div className="sn-header-meta">{meta}</div>}

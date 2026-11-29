@@ -16,19 +16,12 @@
 @import '../components/ui/overlay.css';
 @import '../components/atmosphere.css';
 @import '../components/like.css';
-@import '../pages/playlists/playlists.css';
 @import '../pages/stats/recap.css';
 @import '../pages/concerts/concerts.css';
-@import '../pages/home/home.css';
 @import '../screens/screens.css';
 @import '../nowplaying/lyrics.css';
-@import '../components/marquee.css';
 @import '../dj/dj.css';
 @import '../actions/actions.css';
-@import '../pages/library/detail.css';
-@import '../pages/library/album.css';
-@import '../pages/library/artist.css';
-@import '../pages/library/lib2.css';
 @import '../pages/downloads/downloads.css';
 @import '../pages/upload/upload.css';
 @import '../pages/stats/stats.css';
@@ -36,8 +29,6 @@
 @import '../pages/health/health.css';
 @import '../pages/library/avatar.css';
 @import '../pages/releases/releases.css';
-@import '../pages/mix/mix.css';
-@import '../components/list/list.css';
 @import '../pages/releases/rl.css';
 /* Sonnar design system (sonnar/README in the design handoff): tokens, the DS components, the app's additions */
 @import '../sonnar/tokens.css';

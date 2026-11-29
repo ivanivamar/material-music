@@ -13,34 +13,29 @@
  * "32 OF 50 OFFLINE". An id that isn't in today's set (mixes refresh at 06:00) → "This mix has been
  * refreshed" + today's mixes.
  */
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import type React from 'react'
-import { IconButton, Button, useToast } from '../../components/ui'
-import { Icon } from '../../design/icons'
+import { Art, Empty, IconButton, OfflineBanner, Shelf, SideHeader, useToast } from '../../components/ui'
 import { actions, trackDrag } from '../../actions/actions'
 import { mixDay } from '../../lib/mixing'
-import { artistHref, back, go, href, playlistHref } from '../../shell/routes'
+import { artistHref, go, playlistHref } from '../../shell/routes'
 import { useDj } from '../../state/dj'
 import { useDownloads } from '../../state/downloads'
 import { useGenres } from '../../state/genres'
 import { useHistory, type Play } from '../../state/history'
 import { useLibrary, type Catalogue, type Track } from '../../state/library'
-import { mixContext, playableSet, playMix, seenMix, useMixSet, type MixPlan, type MixSet } from '../../state/mixes'
+import { playableSet, playMix, seenMix, useMixSet, type MixPlan, type MixSet } from '../../state/mixes'
 import { playerStore, usePlayer } from '../../state/player'
 import { playlistsStore } from '../../state/playlists'
 import { useLikedIndex } from '../../state/likes'
 import { useIsPhone } from '../../state/viewport'
-import { plural } from '../../state/views'
-import { MixCover } from '../home/art'
-import { MixCard, cardSize, useHomeSize } from '../home/cards'
+import { MixCard, mixArt } from '../home/cards'
 import { useMadeForYou } from '../../state/madeForYou'
 import { hideFromDayMix, nextUpdateLabel, type DayMix } from '../../state/daymix'
 import { DISC_ID, type DiscoveryMix } from '../../state/discovery'
-import { ListHero } from '../../components/list/ListHero'
-import { ListHead, RowCover, SongRow, UpNext } from '../../components/list/SongList'
+import { ListHead, RowCover, SongRow } from '../../components/list/SongList'
 import { fmtClock, usePlayCounts, type ListSong } from '../../components/list/listUtils'
 import { LikeButton } from '../../components/LikeButton'
-import { Crumbs } from '../library/common'
 import { DiscoveryPending, DiscoveryView } from './DiscoveryView'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -61,24 +56,10 @@ export function useTodayMixes(): MixSet | null {
 export function MixPage({ id }: { id: string }) {
   const { data } = useLibrary()
   const set = useTodayMixes()
-  const phone = useIsPhone()
   if (!data) return null
-  const backBtn = (
-    phone ? (
-      <IconButton icon="back" label="Back to Home" size="lg" variant="strong" className="mx-back" onClick={() => back(href('home'))} />
-    ) : (
-      <Button variant="plain" icon="back" className="mx-back" onClick={() => back(href('home'))} aria-label="Back to Home">
-        Home · Made for you
-      </Button>
-    )
-  )
-  if (!set)
-    return (
-      <div className="mx-page">
-        {backBtn}
-        <div className="mx-loading">Mixing…</div>
-      </div>
-    )
+  // the shell's back arrow leads home; nothing extra on the page
+  const backBtn = null
+  if (!set) return <Empty icon="auto_awesome" title="Mixing…" />
   const mix = set.items.find((m) => m.id === id)
   if (mix?.kind === 'disc') return <DiscoveryView c={data} mix={mix as DiscoveryMix} backBtn={backBtn} />
   if (!mix && id === DISC_ID) return <DiscoveryPending backBtn={backBtn} />
@@ -86,7 +67,7 @@ export function MixPage({ id }: { id: string }) {
   return <MixView c={data} mix={mix} />
 }
 
-const KIND_KICKER = { daily: 'DAILY MIX', deep: 'DEEP CUTS · NEVER PLAYED', redis: 'REDISCOVER · LOVED, NOT LATELY', day: 'DAY MIX · UPDATES THROUGH THE DAY', disc: 'DISCOVERY · PREVIEWS · REFRESHES MONDAY' } as const
+const KIND_KICKER = { daily: 'Daily mix', deep: 'Deep cuts · never played', redis: 'Rediscover · loved, not lately', day: 'Day mix · updates through the day', disc: 'Discovery · previews · refreshes Monday' } as const
 
 function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
   const phone = useIsPhone()
@@ -131,11 +112,11 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
   }
   const menu = (e: React.MouseEvent) => actions.menu({ kind: 'tracks', trackIds: tracks.map((t) => t.id), label: mix.title }, e)
 
-  const kicker = mix.kind === 'daily' ? `DAILY MIX ${mix.n ?? ''} · REFRESHES DAILY` : KIND_KICKER[mix.kind]
+  const kicker = mix.kind === 'daily' ? `Daily Mix ${mix.n ?? ''} · refreshes daily` : KIND_KICKER[mix.kind]
 
   const fmtHM = (sec: number) => {
     const m = Math.round(sec / 60)
-    return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`
+    return m >= 60 ? `${Math.floor(m / 60)} hr ${m % 60} min` : `${m} minutes`
   }
   const title = dayPlan ? dayPlan.phrase : mix.title
   const newCount = tracks.filter(fresh).length
@@ -148,35 +129,25 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
   }
   const buttons = (
     <>
-      <Button icon={playing ? 'pauseF' : 'playF'} onClick={playAll}>
-        {playing ? 'Pause' : active ? 'Resume' : 'Play'}
-      </Button>
-      {phone ? (
-        <IconButton icon="shuffle" label="Shuffle" shape="square" className="lh-sq" onClick={() => playMix(mix, { shuffle: true })} />
-      ) : (
-        <Button variant="secondary" icon="shuffle" onClick={() => playMix(mix, { shuffle: true })}>
-          Shuffle
-        </Button>
-      )}
-      <Button variant="secondary" onClick={save}>
-        {saved ? 'Saved' : phone ? 'Save' : 'Save as playlist'}
-      </Button>
-      {!phone && <IconButton icon="more" label="More" shape="square" className="lh-sq" onClick={menu} />}
+      <IconButton icon={saved ? 'playlist_add_check' : 'playlist_add'} label={saved ? 'Saved' : 'Save as playlist'} variant="filled" pressed={saved} onClick={save} />
+      <IconButton icon={playing ? 'pause' : 'play_arrow'} label={playing ? 'Pause' : 'Play'} variant="play-lg" onClick={playAll} />
+      <IconButton icon="shuffle" label="Shuffle" variant="filled" onClick={() => playMix(mix, { shuffle: true })} />
+      <IconButton icon="more_horiz" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'mix', mixId: mix.id }, e.currentTarget)} />
     </>
   )
   const tags = dayPlan && dayPlan.tags.some((t) => t.genre) && (
-    <div className="lh-rules">
+    <div className="sn-pl-rules">
       {dayPlan.tags
         .filter((t) => t.genre)
         .map((t) => (
-          <span key={t.label} className="lh-rule">
+          <span key={t.label} className="sn-pl-rule">
             {t.label}
           </span>
         ))}
     </div>
   )
   const list = (
-    <div className="sl sl-mix" role="list">
+    <div className="sn-tracklist" role="list">
       {!phone && <ListHead colA="Why it’s here" />}
       {tracks.map((t, i) => {
         const unavailable = !!allowed && !allowed.has(t.id)
@@ -205,7 +176,7 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
             }
             liked={likedIx.ids.has(t.id)}
             colA={why(t)}
-            like={<LikeButton trackId={t.id} size="xs" hover />}
+            like={<LikeButton trackId={t.id} size="sm" />}
             time={t.duration ? fmtClock(t.duration) : '—'}
             current={curId === t.id}
             playing={playing}
@@ -213,7 +184,7 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
             dim={unavailable}
             onPlay={() => playFrom(t)}
             onMore={(e) => actions.menu({ kind: 'track', trackId: t.id }, e)}
-            end={dayPlan && !phone ? <IconButton icon="hide" label="Not in my Day mix" size="sm" onClick={(e) => (e.stopPropagation(), hideRow(t))} /> : undefined}
+            end={dayPlan && !phone ? <IconButton icon="visibility_off" label="Not in my Day mix" size="sm" className="sn-track-more" onClick={(e) => (e.stopPropagation(), hideRow(t))} /> : undefined}
             rowProps={phone ? undefined : (trackDrag(() => [t.id], `${t.title} · ${t.artist}`) as never)}
           />
         )
@@ -221,51 +192,40 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
     </div>
   )
 
-  return (
-    <div className={`mx-page hue-scope lp ${phone ? 'is-phone' : ''}`} style={{ '--h': mix.hue, '--hc': 1 } as CSSProperties}>
-      {phone ? (
-        <div className="alp-bar">
-          <IconButton icon="chevL" label="Back" onClick={() => back(href('home'))} />
-          <span className="alp-flex" />
-          <IconButton icon="more" label="More" onClick={menu} />
-        </div>
-      ) : (
-        <Crumbs fallback={href('home')} parts={[<a key="h" href={href('home')}>HOME</a>, <span key="m">MIXES</span>]} />
-      )}
-      <ListHero
-        phone={phone}
-        art={<MixCover c={c} mix={mix} size={phone ? 120 : 220} radius={12} />}
-        kicker={phone ? KIND_SHORT[mix.kind] : kicker}
-        title={title}
-        titleText={title}
-        line={mix.why ? <span className="lh-desc">{mix.why}</span> : undefined}
-        stats={[`${tracks.length} songs`, fmtHM(seconds), newCount ? `${newCount} new to you` : null].filter(Boolean).join(' · ')}
-        extra={tags || undefined}
-        buttons={buttons}
-        aside={phone ? undefined : <span className="lh-sorted">{dayPlan ? expires : `${expires} · save it to keep it`}</span>}
-      />
-      {offline !== null && (
-        <div className="mx-offline">
-          <Icon name="offline" />
-          <span className="mx-offline-t">You’re offline. Only downloaded songs play.</span>
-          <span className="mx-offline-m">
-            {offline} of {tracks.length}
-          </span>
-        </div>
-      )}
-      <section className="lp-main">
-        {phone && <UpNext phone songs={songs} current={current} />}
-        {list}
-        <div className="lp-foot">
-          {mixContext(mix).label} · {plural(tracks.length, 'song', 'songs')}
-          {phone ? ` · ${dayPlan ? `next ${nextRefresh}` : `refreshes ${nextRefresh}`}` : ''}
-        </div>
-      </section>
+  const header = (
+    <SideHeader
+      art={<Art {...mixArt(mix)} variant="header" />}
+      kicker={kicker}
+      title={title}
+      meta={mix.why || undefined}
+      stats={[`${tracks.length} songs`, fmtHM(seconds), newCount ? `${newCount} new to you` : null].filter(Boolean).join(' • ')}
+      progress={undefined}
+      facts={[['', dayPlan ? expires : `${expires} · save it to keep it`]]}
+      actions={buttons}
+    />
+  )
+  const main = (
+    <>
+      {tags}
+      {offline !== null && <OfflineBanner meta={`${offline} of ${tracks.length}`} />}
+      {list}
+    </>
+  )
+  void songs
+  void menu
+  return phone ? (
+    <>
+      {header}
+      {main}
+    </>
+  ) : (
+    <div className="sn-album">
+      <div className="sn-album-side">{header}</div>
+      <div className="sn-album-main">{main}</div>
     </div>
   )
 }
 
-const KIND_SHORT = { daily: 'Daily mix', deep: 'Deep cuts', redis: 'Rediscover', day: 'Day mix', disc: 'Discovery' } as const
 
 function lastPlays(plays: readonly Play[]): Map<string, number> {
   const m = new Map<string, number>()
@@ -275,36 +235,21 @@ function lastPlays(plays: readonly Play[]): Map<string, number> {
 
 
 function Expired({ c, id, set, backBtn }: { c: Catalogue; id: string; set: MixSet; backBtn: ReactNode }) {
-  const phone = useIsPhone()
-  const size = useHomeSize()
   const seen = seenMix(id)
   const was = seen ? `${seen.kind === 'daily' && seen.n ? `Daily Mix ${seen.n}` : seen.title} from ${fmtDay(seen.day)}` : null
   const body = `Daily Mixes are rebuilt every morning from what you've been playing.${was ? ` This link was for ${was}.` : ''} Save a mix as a playlist to keep it.`
-  const S = phone ? 140 : 160
   return (
-    <div className={`mx-page mx-exp-page ${phone ? 'is-phone' : ''}`}>
+    <>
       {backBtn}
-      <div className="mx-expired">
-        <div className="mx-exp-mark" style={{ width: S, height: S }} aria-hidden>
-          <Icon name="autorenew" size={phone ? 36 : 45} className="mx-exp-ic" />
-        </div>
-        <h2 className="mx-exp-t">This mix has been refreshed</h2>
-        <p className="mx-exp-b">{body}</p>
-      </div>
+      <Empty icon="autorenew" title="This mix has been refreshed" body={body} />
       {set.items.length > 0 && (
-        <section className="hs mx-today">
-          <div className="hs-head">
-            <h2 className="hs-title">Today's mixes</h2>
-            {!phone && <span className="hs-sub">Updated today · 06:00</span>}
-          </div>
-          <div className="hs-row">
-            {set.items.map((m) => (
-              <MixCard key={m.id} c={c} mix={m} size={cardSize(size)} />
-            ))}
-          </div>
-        </section>
+        <Shelf title="Today’s mixes" strap="Updated today">
+          {set.items.map((m) => (
+            <MixCard key={m.id} c={c} mix={m} />
+          ))}
+        </Shelf>
       )}
-    </div>
+    </>
   )
 }
 

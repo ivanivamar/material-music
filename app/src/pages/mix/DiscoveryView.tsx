@@ -11,9 +11,10 @@
  *
  * Rows play from that song (the whole week, in order). Previews never count as plays.
  */
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, Chip, CookieButton, IconButton, AlbumEq, useToast } from '../../components/ui'
-import { Icon } from '../../design/icons'
+import { useState, type ReactNode } from 'react'
+import { Art, Button, Chip, Empty, IconButton, OfflineBanner, SectionTitle, SideHeader, useToast } from '../../components/ui'
+import { SongRow } from '../../components/list/SongList'
+import { mixArt } from '../home/cards'
 import { artistHref, back, href } from '../../shell/routes'
 import { isFollowed, isNotForMe, isWished, playDiscovery, setFollowed, setNotForMe, setWished, useDiscovery, wishList, type DiscoveryMix } from '../../state/discovery'
 import type { Catalogue } from '../../state/library'
@@ -21,7 +22,6 @@ import { playerStore, usePlayer } from '../../state/player'
 import { previewId, previewsStore, usePreviewsVersion, type PreviewInfo } from '../../state/previews'
 import { useIsPhone } from '../../state/viewport'
 import { plural } from '../../state/views'
-import { MixCover } from '../home/art'
 
 type Filter = 'all' | 'gap' | 'new'
 
@@ -30,7 +30,7 @@ const fmtNext = (ms: number) => {
   return `${d.toLocaleDateString('en-GB', { weekday: 'long' })} 06:00`
 }
 
-export function DiscoveryView({ c, mix, backBtn }: { c: Catalogue; mix: DiscoveryMix; backBtn: ReactNode }) {
+export function DiscoveryView({ mix, backBtn }: { c: Catalogue; mix: DiscoveryMix; backBtn: ReactNode }) {
   const phone = useIsPhone()
   const toast = useToast()
   const p = usePlayer()
@@ -74,63 +74,37 @@ export function DiscoveryView({ c, mix, backBtn }: { c: Catalogue; mix: Discover
 
   const minutes = Math.round((tracks.length * 30) / 60)
   const stats = [plural(tracks.length, 'preview', 'previews'), `${minutes} min`, gaps ? `${gaps} from artists you have` : null].filter(Boolean).join(' · ')
-  const coverSize = phone ? 200 : 208
-
-  return (
-    <div className={`mx-page dsc-page is-legacy hue-scope ${phone ? 'is-phone' : ''}`} style={{ '--h': 20, '--hc': 1 } as CSSProperties}>
-      {backBtn}
-      <header className="mx-hero">
-        <div className="mx-cover">
-          <MixCover c={c} mix={mix} size={coverSize} />
-        </div>
-        <div className="mx-hero-text">
-          <div className="mx-kicker">DISCOVERY · PREVIEWS · REFRESHES MONDAY</div>
-          <h1 className="mx-title">Discovery</h1>
-          <div className="mx-why">{mix.why}</div>
-          <div className="mx-stats">{stats}</div>
-        </div>
-        {!phone && <CookieButton size={80} iconSize={40} playing={playing} icon={playing ? 'pauseF' : 'playF'} label={playing ? 'Pause' : 'Play'} className="mx-play" onClick={playAll} />}
-      </header>
-
-      <div className={phone ? 'mx-actions dsc-actions' : 'mx-buttons dsc-actions'}>
-        {phone ? (
-          <IconButton icon="shuffle" label="Shuffle" size="lg" variant="strong" className="mx-ib" onClick={() => void start({ shuffle: true })} />
-        ) : (
-          <Button variant="tonal" onClick={() => void start({ shuffle: true })}>
-            <Icon name="shuffle" />
-            Shuffle
-          </Button>
-        )}
-        <div className="dsc-chips" role="radiogroup" aria-label="Show">
-          <Chip role="radio" size={phone ? 'sm' : 'md'} selected={filter === 'all'} onClick={() => setFilter('all')}>
-            All
-          </Chip>
-          <Chip role="radio" size={phone ? 'sm' : 'md'} selected={filter === 'gap'} count={gaps} onClick={() => setFilter('gap')}>
-            From your artists
-          </Chip>
-          <Chip role="radio" size={phone ? 'sm' : 'md'} selected={filter === 'new'} count={tracks.length - gaps} onClick={() => setFilter('new')}>
-            New artists
-          </Chip>
-        </div>
-        <span className="mx-flex" />
-        {phone ? (
-          <CookieButton size={64} iconSize={32} playing={playing} icon={playing ? 'pauseF' : 'playF'} label={playing ? 'Pause' : 'Play'} onClick={playAll} />
-        ) : (
-          <span className="mx-ro">
-            <Icon name="autorenew" />
-            New songs {fmtNext(mix.week.next)}
-          </span>
-        )}
+  const header = (
+    <SideHeader
+      art={<Art {...mixArt(mix)} variant="header" />}
+      kicker="Discovery · previews · refreshes Monday"
+      title="Discovery"
+      meta={mix.why}
+      stats={stats}
+      facts={[['', `New songs ${fmtNext(mix.week.next)}`]]}
+      actions={
+        <>
+          <IconButton icon={playing ? 'pause' : 'play_arrow'} label={playing ? 'Pause' : 'Play'} variant="play-lg" onClick={playAll} />
+          <IconButton icon="shuffle" label="Shuffle" variant="filled" onClick={() => void start({ shuffle: true })} />
+        </>
+      }
+    />
+  )
+  const main = (
+    <>
+      <div className="sn-chips">
+        <Chip role="radio" selected={filter === 'all'} onClick={() => setFilter('all')}>
+          All
+        </Chip>
+        <Chip role="radio" selected={filter === 'gap'} count={gaps} onClick={() => setFilter('gap')}>
+          From your artists
+        </Chip>
+        <Chip role="radio" selected={filter === 'new'} count={tracks.length - gaps} onClick={() => setFilter('new')}>
+          New artists
+        </Chip>
       </div>
-
-      {offline && (
-        <div className="mx-offline">
-          <Icon name="offline" />
-          <span className="mx-offline-t">You’re offline. Previews need the internet.</span>
-        </div>
-      )}
-
-      <div className="mx-list dsc-list" role="list">
+      {offline && <OfflineBanner />}
+      <div className="sn-tracklist" role="list">
         {shown.map((t, i) => (
           <PreviewRow
             key={t.dz}
@@ -148,75 +122,62 @@ export function DiscoveryView({ c, mix, backBtn }: { c: Catalogue; mix: Discover
           />
         ))}
       </div>
-
       <Wishlist phone={phone} />
-      <div className="mx-foot">Previews from Deezer · they don’t count as plays</div>
+      <p className="sn-t-caption sn-t-faint">30-second previews · they don’t count as plays</p>
+    </>
+  )
+  void backBtn
+  return phone ? (
+    <>
+      {header}
+      {main}
+    </>
+  ) : (
+    <div className="sn-album">
+      <div className="sn-album-side">{header}</div>
+      <div className="sn-album-main">{main}</div>
     </div>
   )
 }
 
 function PreviewRow({ t, i, phone, current, playing, wished, followed, onPlay, onWant, onFollow, onNotForMe }: { t: PreviewInfo; i: number; phone: boolean; current: boolean; playing: boolean; wished: boolean; followed: boolean; onPlay: () => void; onWant: () => void; onFollow: () => void; onNotForMe: () => void }) {
-  const label =
-    t.kind === 'gap' ? (
-      <>
-        <span className="dsc-from">From</span>
-        {t.libArtistId ? (
-          <a className="mx-ln" href={artistHref(t.libArtistId)} onClick={(e) => e.stopPropagation()}>
-            {t.artist}
-          </a>
-        ) : (
-          <span>{t.artist}</span>
-        )}
-        <span className="dsc-dim">· not in your library</span>
-      </>
-    ) : (
-      <>
-        <span className="mx-new is-sm">NEW</span>
-        <span>{t.artist}</span>
-        {t.because.length > 0 && <span className="dsc-dim">· like {t.because.join(' and ')}</span>}
-      </>
-    )
+  const sub = t.kind === 'gap' ? (
+    <>
+      {t.libArtistId ? (
+        <a href={artistHref(t.libArtistId)} onClick={(e) => e.stopPropagation()}>
+          {t.artist}
+        </a>
+      ) : (
+        t.artist
+      )}{' '}
+      · not in your library
+    </>
+  ) : (
+    <>
+      {t.artist}
+      {t.because.length > 0 && ` · like ${t.because.join(' and ')}`}
+    </>
+  )
   return (
-    <div
-      className={['mx-row', 'dsc-row', current && 'is-current'].filter(Boolean).join(' ')}
-      role="listitem"
-      onDoubleClick={onPlay}
-      onClick={(e) => {
-        if (phone && !(e.target as HTMLElement).closest('a, button')) onPlay()
-      }}
-    >
-      {!phone && (
-        <div className="mx-c-n">
-          {current ? <AlbumEq color={playing ? 'var(--brand)' : 'var(--ink-secondary)'} on={playing} /> : <span className="mx-n">{i + 1}</span>}
-          <IconButton icon={current && playing ? 'pauseF' : 'playF'} label={`Play ${t.title}`} size="sm" className="mx-rplay" onClick={onPlay} />
-        </div>
-      )}
-      <div className="mx-main">
-        <div className="mx-rcover">
-          {t.cover && <img src={t.cover} alt="" decoding="async" loading="lazy" draggable={false} />}
-          {phone && current && (
-            <span className="mx-rcover-eq">
-              <AlbumEq color="oklch(0.93 0.04 38)" on={playing} />
-            </span>
-          )}
-        </div>
-        <div className="mx-text">
-          <div className="mx-t">{t.title}</div>
-          <div className="mx-a dsc-a">{label}</div>
-        </div>
-      </div>
-      <div className="dsc-acts">
-        <IconButton icon={wished ? 'wished' : 'wish'} filled={wished} pressed={wished} label={wished ? 'On your wishlist' : 'Want it'} size="sm" className={wished ? 'dsc-on' : ''} onClick={(e) => (e.stopPropagation(), onWant())} />
-        {t.kind === 'new' && <IconButton icon={followed ? 'following' : 'person_add'} pressed={followed} label={followed ? `Following ${t.artist}` : `Follow ${t.artist}`} size="sm" className={followed ? 'dsc-on' : ''} onClick={(e) => (e.stopPropagation(), onFollow())} />}
-        {t.kind === 'new' && !phone && <IconButton icon="thumbDown" label={`Not for me: ${t.artist}`} size="sm" onClick={(e) => (e.stopPropagation(), onNotForMe())} />}
-        {t.link && !phone && (
-          <a className="ibtn ibtn-sm" href={t.link} target="_blank" rel="noreferrer" aria-label="Open in Deezer" title="Open in Deezer" onClick={(e) => e.stopPropagation()}>
-            <Icon name="ext" />
-          </a>
-        )}
-      </div>
-      {!phone && <div className="mx-c-d">0:30</div>}
-    </div>
+    <SongRow
+      phone={phone}
+      n={String(i + 1)}
+      art={<Art src={t.cover} variant="row" />}
+      title={t.title}
+      isNew={t.kind === 'new'}
+      sub={sub}
+      time="0:30"
+      current={current}
+      playing={playing}
+      onPlay={onPlay}
+      end={
+        <span className="sn-row-acts">
+          <IconButton icon={wished ? 'bookmark_added' : 'bookmark_add'} pressed={wished} label={wished ? 'On your wishlist' : 'Want it'} size="sm" onClick={(e) => (e.stopPropagation(), onWant())} />
+          {t.kind === 'new' && <IconButton icon={followed ? 'notifications_active' : 'person_add'} pressed={followed} label={followed ? `Following ${t.artist}` : `Follow ${t.artist}`} size="sm" onClick={(e) => (e.stopPropagation(), onFollow())} />}
+          {t.kind === 'new' && !phone && <IconButton icon="thumb_down" label={`Not for me: ${t.artist}`} size="sm" onClick={(e) => (e.stopPropagation(), onNotForMe())} />}
+        </span>
+      }
+    />
   )
 }
 
@@ -225,35 +186,23 @@ function Wishlist({ phone }: { phone: boolean }) {
   const list = wishList()
   if (!list.length) return null
   return (
-    <section className="dsc-wish">
-      <div className="hs-head">
-        <h2 className="hs-title">Wishlist</h2>
-        <span className="hs-sub">{plural(list.length, 'song', 'songs')} to get · leaves the list once it’s in your library</span>
-      </div>
-      <div className="mx-list dsc-list" role="list">
+    <section className="sn-shelf">
+      <SectionTitle count={list.length}>Wishlist</SectionTitle>
+      <p className="sn-t-body sn-t-muted">Songs to get. They leave the list once they’re in your library.</p>
+      <div className="sn-tracklist" role="list">
         {list.map((w) => {
           const pv = previewsStore.get(previewId(w.dz))
           return (
-            <div key={w.dz} className="mx-row dsc-row" role="listitem">
-              {!phone && <div className="mx-c-n" />}
-              <div className="mx-main">
-                <div className="mx-rcover">{w.cover && <img src={w.cover} alt="" loading="lazy" draggable={false} />}</div>
-                <div className="mx-text">
-                  <div className="mx-t">{w.title}</div>
-                  <div className="mx-a dsc-a">
-                    <span>{w.artist}</span>
-                    {w.album && <span className="dsc-dim">· {w.album}</span>}
-                  </div>
-                </div>
-              </div>
-              <div className="dsc-acts">
-                {w.link && (
-                  <a className="ibtn ibtn-sm" href={w.link} target="_blank" rel="noreferrer" aria-label="Open in Deezer" title="Open in Deezer">
-                    <Icon name="ext" />
-                  </a>
-                )}
+            <SongRow
+              key={w.dz}
+              phone={phone}
+              art={<Art src={w.cover} variant="row" />}
+              title={w.title}
+              sub={[w.artist, w.album].filter(Boolean).join(' · ')}
+              time=""
+              end={
                 <IconButton
-                  icon="x"
+                  icon="close"
                   label="Remove from wishlist"
                   size="sm"
                   onClick={() => {
@@ -262,9 +211,8 @@ function Wishlist({ phone }: { phone: boolean }) {
                     toast.show({ icon: 'check', text: `Removed ‘${w.title}’ from your wishlist.`, action: { label: 'Undo', onClick: () => setWished(info, true) } })
                   }}
                 />
-              </div>
-              {!phone && <div className="mx-c-d" />}
-            </div>
+              }
+            />
           )
         })}
       </div>
@@ -273,18 +221,20 @@ function Wishlist({ phone }: { phone: boolean }) {
 }
 
 /** #/mix/discovery before this week's songs are in (building, offline, nothing found). */
-export function DiscoveryPending({ backBtn }: { backBtn: ReactNode }) {
+export function DiscoveryPending(_: { backBtn: ReactNode }) {
   const d = useDiscovery()
   const text = d.building ? 'Finding new music for this week…' : d.error === 'offline' ? 'Discovery needs the internet to find new music.' : d.error ? 'Couldn’t put Discovery together right now. Try again later.' : 'Finding new music for this week…'
   return (
-    <div className="mx-page">
-      {backBtn}
-      <div className="mx-loading">{text}</div>
-      {!d.building && (
-        <Button variant="tonal" onClick={() => back(href('home'))}>
-          Back to Home
-        </Button>
-      )}
-    </div>
+    <Empty
+      icon="explore"
+      title={text}
+      actions={
+        !d.building && (
+          <Button variant="outlined" onClick={() => back(href('home'))}>
+            Back to Home
+          </Button>
+        )
+      }
+    />
   )
 }

@@ -38,10 +38,10 @@ export function releaseKind(album: Album, tracks: Track[]): ReleaseKind {
 }
 
 export const RELEASE_LABEL: Record<ReleaseKind, { one: string; many: string }> = {
-  album: { one: 'ALBUM', many: 'ALBUMS' },
-  ep: { one: 'EP', many: 'EPS' },
-  single: { one: 'SINGLE', many: 'SINGLES' },
-  live: { one: 'LIVE', many: 'LIVE' },
+  album: { one: 'Album', many: 'Albums' },
+  ep: { one: 'EP', many: 'EPs' },
+  single: { one: 'Single', many: 'Singles' },
+  live: { one: 'Live', many: 'Live' },
 }
 
 /* ── Albums ───────────────────────────────────────── */
