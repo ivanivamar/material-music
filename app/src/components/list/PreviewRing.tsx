@@ -53,7 +53,7 @@ export function PreviewRing({
   return (
     <button
       type="button"
-      className={['pvr', on ? 'is-on' : '', solid ? 'is-solid' : '', className].filter(Boolean).join(' ')}
+      className={['sn-pvr', on ? 'is-on' : '', solid ? 'is-solid' : '', className].filter(Boolean).join(' ')}
       style={{ width: size, height: size }}
       aria-label={on ? 'Stop preview' : label}
       title={on ? 'Stop preview' : label}
@@ -61,12 +61,12 @@ export function PreviewRing({
       onClick={click}
     >
       {on && (
-        <svg className="pvr-ring" viewBox="0 0 36 36" aria-hidden>
-          <circle cx="18" cy="18" r="16" className="pvr-track" />
-          <circle cx="18" cy="18" r="16" className="pvr-fill" strokeDasharray={`${(c * pv.progress).toFixed(1)} ${c.toFixed(1)}`} />
+        <svg className="sn-pvr-ring" viewBox="0 0 36 36" aria-hidden>
+          <circle cx="18" cy="18" r="16" className="sn-pvr-track" />
+          <circle cx="18" cy="18" r="16" className="sn-pvr-fill" strokeDasharray={`${(c * pv.progress).toFixed(1)} ${c.toFixed(1)}`} />
         </svg>
       )}
-      {busy || (on && pv.loading) ? <LoadingShape size={Math.round(size * 0.45)} /> : on ? <span className="pvr-stop" /> : <Icon name="graphicEq" />}
+      {busy || (on && pv.loading) ? <LoadingShape size={Math.round(size * 0.45)} /> : on ? <span className="sn-pvr-stop" /> : <Icon name="headphones" />}
     </button>
   )
 }

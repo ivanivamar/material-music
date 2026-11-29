@@ -1,119 +1,73 @@
 /**
- * New Releases side panel (original Pelagic design). Desktop: 460px panel from the right over a scrim.
- * Phone: the kit bottom Sheet (components/ui/Sheet.tsx).
- * Contents: release detail, or Followed artists settings.
+ * New releases detail (DS ReleaseDetail / FollowedArtists). Desktop: a card floating over the right of the
+ * stage (sn-rl-float); Esc or a click outside closes it. Phone: the kit bottom Sheet.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Sheet, Skeleton, Toggle } from '../../components/ui'
+import { Art, Button, Facts, IconButton, QualityBadge, Sheet, Skeleton, Toggle, artistArt } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import { bandcampSearchUrl, mbReleaseGroupUrl } from '../../lib/musicbrainz'
 import { tracksByAlbum, type Catalogue } from '../../state/library'
 import { releasesStore, useReleases } from '../../state/releases'
 import { countdown, fmtLength, fmtRelDate, fmtRelShort, followedArtists, isOwned, linkCandidates, trackMatches, type FeedItem } from '../../state/releaseViews'
-import { artistHref, go } from '../../shell/routes'
-import { ArtistAvatar } from '../library/common'
+import { albumHref, artistHref, go } from '../../shell/routes'
 import { useNowPlaying } from '../library/playback'
 import { togglePreview, usePreview } from '../../state/preview'
-import {
-  Countdown,
-  Dot,
-  MatchingVeil,
-  ReleaseCover,
-  Spinner,
-  actionsFor,
-  canPreview,
-  mapPreviews,
-  openExternal,
-  ownedCount,
-  playRelease,
-  typeLabel,
-  useDzPreviews,
-  type ReleaseActions,
-} from './parts'
-
-const niceDay = (date: string) => fmtRelShort(date).replace(/^0/, '').replace(/ ([A-Z])([A-Z]+)/, (_, a: string, b: string) => ` ${a}${b.toLowerCase()}`)
+import { MatchingVeil, ReleaseCover, Spinner, actionsFor, canPreview, mapPreviews, openExternal, playRelease, typeLabel, useDzPreviews, type ReleaseActions } from './parts'
 
 export type PanelState = { kind: 'rel'; id: string } | { kind: 'artists' } | { kind: 'artistFilter' } | null
 
 /* ── Container ───────────────────────────────────────── */
 
-export function ReleasePanel({
-  open,
-  phone,
-  contentKey,
-  onClose,
-  children,
-}: {
-  open: boolean
-  phone: boolean
-  contentKey: string
-  onClose: () => void
-  children: ReactNode
-}) {
-  const scroller = useRef<HTMLDivElement>(null)
+export function ReleasePanel({ open, phone, contentKey, onClose, children }: { open: boolean; phone: boolean; contentKey: string; onClose: () => void; children: ReactNode }) {
+  const label = contentKey === 'artists' ? 'Followed artists' : 'Release details'
   useEffect(() => {
-    if (open) scroller.current?.scrollTo({ top: 0 })
-  }, [open, contentKey])
-  const isArtists = contentKey === 'artists'
-  const label = isArtists ? 'Followed artists' : contentKey === 'artistFilter' ? 'Artists' : 'Release'
+    if (!open || phone) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as HTMLElement
+      // another release row reopens the card with that release; menus, dialogs and toasts stay out of it
+      if (el.closest?.('.sn-rl-float, .sn-rl-row, .sn-soon, .sn-ctx-pop, .sn-toast, .sn-dlg-layer, [data-rl-panel]')) return
+      onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onDown)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onDown)
+    }
+  }, [open, phone, onClose])
 
-  // phone: the kit bottom Sheet (drag the handle down, or pull the content down from its top)
   if (phone)
     return (
-      <Sheet open={open} onClose={onClose} label={label} bodyClassName={`nr-sheet ${isArtists ? 'is-artists' : ''}`}>
+      <Sheet open={open} onClose={onClose} label={label}>
         {children}
       </Sheet>
     )
-
+  if (!open) return null
+  const stage = document.querySelector('.sn-stage') ?? document.body
   return createPortal(
-    <>
-      <div className={`nr-scrim ${open ? 'is-open' : ''}`} onClick={onClose} aria-hidden />
-      <aside className={`nr-panel ${open ? 'is-open' : ''} ${isArtists ? 'is-artists' : ''}`} aria-hidden={!open} inert={!open} role="dialog" aria-modal="true" aria-label={label}>
-        <div className={`nr-panel-scroll ${isArtists ? 'is-artists' : ''}`} ref={scroller}>
-          {children}
-        </div>
-      </aside>
-    </>,
-    document.body,
+    <div className="sn-rl-float" role="dialog" aria-label={label} key={contentKey}>
+      {children}
+    </div>,
+    stage,
   )
 }
 
-export function PanelHead({ kicker, externalUrl, onClose }: { kicker: string; externalUrl?: string; onClose: () => void }) {
+function Top({ kicker, onClose }: { kicker: string; onClose: () => void }) {
   return (
-    <div className="nrp-head">
-      <span className="nrp-kicker">{kicker}</span>
-      <span className="nrp-head-btns">
-        {externalUrl && (
-          <button type="button" className="nrp-x" onClick={() => openExternal(externalUrl)} aria-label="Open on MusicBrainz" title="Open on MusicBrainz">
-            <Icon name="ext" />
-          </button>
-        )}
-        <button type="button" className="nrp-x" onClick={onClose} aria-label="Close">
-          <Icon name="x" />
-        </button>
-      </span>
+    <div className="sn-rl-detail-top">
+      <span className="sn-rl-kicker">{kicker}</span>
+      <IconButton icon="close" label="Close" size="sm" onClick={onClose} />
     </div>
   )
 }
 
-/* ── Release detail (original Pelagic layout) ────────── */
+/* ── Release detail ──────────────────────────────────── */
 
-export function ReleaseDetail({
-  item,
-  c,
-  phone,
-  online,
-  act,
-  onClose,
-}: {
-  item: FeedItem
-  c: Catalogue
-  phone: boolean
-  online: boolean
-  act: ReleaseActions
-  onClose: () => void
-}) {
+type Preview = { key: string; url: string }
+
+export function ReleaseDetail({ item, c, phone, online, act, onClose }: { item: FeedItem; c: Catalogue; phone: boolean; online: boolean; act: ReleaseActions; onClose: () => void }) {
   const { doc, loadingDetail } = useReleases()
   const id = item.rel.id
   useEffect(() => {
@@ -142,305 +96,252 @@ export function ReleaseDetail({
     return url ? { key: `${id}#${j}`, url } : null
   }
   const rows: [string, number | null][] = mbTracks.length ? mbTracks : previews.state === 'ok' ? previews.dz.tracks.map((t) => [t.t, t.d]) : []
-  const pvTag = previews.state === 'ok' ? ' · TAP TO PREVIEW' : ''
 
-  const status = {
-    new: 'New',
-    seen: 'Seen',
-    acq: 'Acquired · matching',
-    lib: 'In library',
-    pre: `Pre-release · ${ownedCount(item).toLowerCase()}`,
-    part: `Incomplete · ${ownedCount(item).toLowerCase()}`,
-    gone: 'Dismissed',
-  }[item.status]
   const n = item.detail?.tracks.length ?? 0
   const facts: [string, ReactNode][] = [
-    ['RELEASED', item.upcoming ? `${fmtRelDate(item.rel.date)} · ${countdown(item)}` : fmtRelDate(item.rel.date)],
-    ['LABEL', item.detail ? (item.detail.label ?? 'Unknown') : loading ? <Skeleton key="l" width="70%" height={12} /> : '—'],
-    ['TYPE', typeLabel(item)],
-    ['TRACKS', item.detail ? (n ? String(n) : 'Not yet listed') : loading ? <Skeleton key="t" width="30%" height={12} /> : '—'],
-    ['LENGTH', item.detail?.length ? fmtLength(item.detail.length) : item.detail ? 'Unknown' : loading ? <Skeleton key="d" width="40%" height={12} /> : '—'],
-    ['STATUS', status],
+    ['Released', item.upcoming ? `${fmtRelDate(item.rel.date)} · ${countdown(item).toLowerCase()}` : fmtRelDate(item.rel.date)],
+    ['Length', item.detail ? [n ? `${n} ${n === 1 ? 'track' : 'tracks'}` : 'Tracks not listed yet', item.detail.length ? fmtLength(item.detail.length) : null].filter(Boolean).join(' · ') : loading ? <Skeleton key="t" width="60%" height={12} /> : '—'],
+    ['Label', item.detail ? (item.detail.label ?? 'Unknown') : loading ? <Skeleton key="l" width="70%" height={12} /> : '—'],
   ]
 
-  let matchText: string | null = null
+  let match: { text: string; kind: 'lib' | 'part' | 'soon' } | null = null
   const album = item.match?.albumId ? c.albums[item.match.albumId] : null
   const as = album && album.title !== item.rel.t ? ` as ${album.title}` : ''
+  const day = fmtRelShort(item.rel.date)
   if (item.status === 'pre') {
     const num = item.total ? `${item.have} of ${item.total} songs are` : `${item.have} song${item.have === 1 ? ' is' : 's are'}`
-    matchText = `${num} already in your library${as}. The rest come out on ${niceDay(item.rel.date)}${item.reminded ? ', and you’ll be reminded that day' : ''}.`
+    match = { kind: 'part', text: `${num} already in your library${as}. The rest come out on ${day}${item.reminded ? ', and you’ll be reminded that day' : ''}.` }
   } else if (item.status === 'part') {
     const miss = item.total - item.have
-    matchText = `${item.have} of ${item.total} songs are in your library${as}. ${miss} missing: it moves to In library when ${miss === 1 ? 'it arrives' : 'they arrive'}.`
+    match = { kind: 'part', text: `${item.have} of ${item.total} songs are in your library${as}. ${miss} missing: it moves to In library when ${miss === 1 ? 'it arrives' : 'they arrive'}.` }
   } else if (lib && item.match) {
-    matchText = album && album.title !== item.rel.t ? `In your library as ${album.title}, ${item.match.quality}.` : `In your library, ${item.match.quality}.`
+    match = { kind: 'lib', text: album && album.title !== item.rel.t ? `In your library as ${album.title}` : 'In your library' }
   } else if (matches.length) {
     const m = matches[0]
     const mbTitle = item.detail!.tracks[m.index][0]
-    matchText = `${mbTitle} ${mbTitle === m.title ? 'is' : `matches ${m.title}`} on ${m.album}, already in your library.${matches.length > 1 ? ` ${matches.length - 1} more song${matches.length > 2 ? 's' : ''} too.` : ''}`
+    match = { kind: 'part', text: `${mbTitle} ${mbTitle === m.title ? 'is' : `matches ${m.title}`} on ${m.album}, already in your library.${matches.length > 1 ? ` ${matches.length - 1} more song${matches.length > 2 ? 's' : ''} too.` : ''}` }
+  } else if (item.upcoming) {
+    match = { kind: 'soon', text: item.reminded ? 'You’ll get a notification on release day.' : 'Turn on Remind me to get a notification on release day.' }
   }
 
-  // the MusicBrainz link sits in the panel head, so the action row leaves it out
   const acts = lib ? null : actionsFor(item, act, online).filter((a) => a.key !== 'ext')
   const matchById = new Map(matches.map((m) => [m.index, m]))
   const partialIds = partial ? matches.map((m) => m.trackId) : []
   const libTracks = lib && item.match ? item.match.trackIds.map((tid) => c.tracks[tid]).filter(Boolean) : []
   const albumTracks = lib && item.match?.albumId ? (tracksByAlbum(c).get(item.match.albumId) ?? libTracks) : libTracks
-
   const linkList: { label: string; url: string }[] = [
     { label: 'MusicBrainz', url: mbReleaseGroupUrl(id) },
     { label: 'Bandcamp', url: links?.bandcamp ?? bandcampSearchUrl(owner?.name ?? item.rel.a, item.rel.t) },
     ...(links?.homepage ? [{ label: 'Artist site', url: links.homepage }] : []),
   ]
-
-  const title = (
-    <div className="nrp-titles">
-      {phone && (
-        <span className="nrp-sub">
-          {typeLabel(item)} · {fmtRelDate(item.rel.date)}
-        </span>
-      )}
-      <div className="nrp-title-row">
-        {item.status === 'new' && <Dot />}
-        <h2 className="nrp-title">{item.rel.t}</h2>
-      </div>
-      <button type="button" className="nrp-artist" onClick={() => owner && !item.external && go(artistHref(owner.id))}>
-        {item.rel.a}
-      </button>
-    </div>
-  )
+  const tlNote = partial
+    ? `${item.have} of ${item.total} in library`
+    : lib
+      ? 'From your files'
+      : rows.length
+        ? previews.state === 'ok'
+          ? '30 s previews'
+          : 'Not in your library'
+        : item.detail
+          ? 'Not listed yet'
+          : loading
+            ? 'Asking MusicBrainz'
+            : online
+              ? ''
+              : 'Needs a connection'
 
   return (
-    <div className="nrp">
-      <PanelHead kicker={item.upcoming ? 'UPCOMING · FROM MUSICBRAINZ' : 'RELEASE · FROM MUSICBRAINZ'} externalUrl={online ? mbReleaseGroupUrl(id) : undefined} onClose={onClose} />
-      {phone ? (
-        <div className="nrp-top">
-          <div className={`nrp-cover ${lib ? 'is-lib' : ''}`}>
-            <ReleaseCover item={item} size="lg" />
-            {item.status === 'acq' && <MatchingVeil compact />}
-          </div>
-          {title}
+    <aside className={`sn-rl-detail ${phone ? 'is-phone' : ''}`}>
+      <Top kicker={`${typeLabel(item)} · ${item.upcoming ? `out ${day}` : day}`} onClose={onClose} />
+      <div className="sn-rl-detail-head">
+        <span className="sn-art">
+          <ReleaseCover item={item} size="lg" />
+          {item.upcoming && (
+            <span className="sn-rl-count">
+              <b>{countdown(item)}</b>
+            </span>
+          )}
+          {item.status === 'acq' && <MatchingVeil />}
+        </span>
+        <div className="sn-rl-detail-id">
+          <h2>{item.rel.t}</h2>
+          <a
+            className="sn-rl-detail-artist"
+            href={owner && !item.external ? artistHref(owner.id) : undefined}
+            onClick={(e) => {
+              e.preventDefault()
+              if (owner && !item.external) go(artistHref(owner.id))
+            }}
+          >
+            {item.rel.a}
+          </a>
         </div>
-      ) : (
-        <>
-          <div className={`nrp-cover ${lib ? 'is-lib' : ''}`}>
-            <ReleaseCover item={item} size="lg" />
-            {item.upcoming && <Countdown item={item} />}
-            {item.status === 'acq' && <MatchingVeil />}
-          </div>
-          {title}
-        </>
+      </div>
+
+      {match && (
+        <div className={`sn-rl-match ${match.kind === 'lib' ? 'is-lib' : match.kind === 'soon' ? 'is-soon' : ''}`}>
+          <Icon name={match.kind === 'lib' ? 'check_circle' : match.kind === 'soon' ? 'schedule' : 'library_music'} />
+          <span>{match.text}</span>
+          {match.kind === 'lib' && item.match?.quality && <QualityBadge kind={/24|hi-?res/i.test(item.match.quality) ? "flac24" : "flac16"}>{item.match.quality}</QualityBadge>}
+        </div>
       )}
 
-      {matchText && (
-        <div className={`nrp-match ${lib ? 'is-lib' : ''}`}>
-          <Icon name="check" />
-          <span>{matchText}</span>
-        </div>
-      )}
-
-      <div className={phone ? 'nrp-tiles' : 'nrp-acts'}>
+      <div className="sn-rl-acts">
         {lib ? (
           <>
-            <button type="button" className="nrp-act is-on" onClick={() => playRelease(item)}>
-              <Icon name="playF" />
+            <Button variant="primary" size="sm" icon="play_arrow" onClick={() => playRelease(item)}>
               Play
-            </button>
-            {item.status === 'pre' && (
-              <button type="button" className={`nrp-act ${item.reminded ? 'is-on' : ''}`} aria-pressed={item.reminded} onClick={() => act.remind(item)}>
-                <Icon name={item.reminded ? 'bellF' : 'bell'} />
-                {item.reminded ? (phone ? 'Set' : 'Reminder set') : phone ? 'Remind' : 'Remind me'}
-              </button>
+            </Button>
+            {item.match?.albumId && (
+              <Button variant="outlined" size="sm" icon="album" onClick={() => go(albumHref(item.match!.albumId!))}>
+                Open album
+              </Button>
             )}
-            <button
-              type="button"
-              className="nrp-act"
+            {item.status === 'pre' && (
+              <Button variant={item.reminded ? 'primary' : 'outlined'} size="sm" icon={item.reminded ? 'notifications_active' : 'notifications'} onClick={() => act.remind(item)}>
+                {item.reminded ? 'Reminder set' : 'Remind me'}
+              </Button>
+            )}
+            <IconButton
+              icon="close"
+              label="Dismiss"
+              variant="outlined"
               onClick={() => {
                 act.dismiss(item)
                 onClose()
               }}
-            >
-              <Icon name="x" />
-              Dismiss
-            </button>
+            />
           </>
         ) : (
-          acts!.map((a) => (
-            <button
-              key={a.key}
-              type="button"
-              className={`nrp-act ${a.on ? 'is-on' : ''}`}
-              disabled={a.disabled}
-              onClick={() => {
-                a.run()
-                if (a.key === 'dismiss') onClose()
-              }}
-              aria-pressed={a.key === 'dismiss' ? undefined : a.on}
-            >
-              {a.key === 'got' && item.status === 'acq' ? <Spinner /> : <Icon name={a.icon} />}
-              {phone ? a.short : a.label}
-            </button>
-          ))
+          acts!.map((a) => {
+            if (a.key === 'dismiss')
+              return (
+                <IconButton
+                  key={a.key}
+                  icon="close"
+                  label="Dismiss"
+                  variant="outlined"
+                  onClick={() => {
+                    a.run()
+                    onClose()
+                  }}
+                />
+              )
+            if (a.key === 'seen') return <IconButton key={a.key} icon={a.on ? 'visibility_off' : 'visibility'} label={a.label} variant="outlined" pressed={a.on} onClick={a.run} />
+            const icon = a.key === 'remind' ? (a.on ? 'notifications_active' : 'notifications') : a.key === 'got' ? 'library_add_check' : 'check'
+            return (
+              <Button key={a.key} variant={a.on ? 'primary' : 'outlined'} size="sm" icon={a.key === 'got' && item.status === 'acq' ? 'progress_activity' : icon} disabled={a.disabled} onClick={a.run}>
+                {a.label}
+              </Button>
+            )
+          })
         )}
       </div>
 
       {item.status === 'acq' && <LinkPicker item={item} c={c} act={act} />}
 
-      <div className="nrp-facts">
-        {facts.map(([k, v]) => (
-          <div key={k} className="nrp-fact">
-            <span className="nrp-fact-k">{k}</span>
-            <span className="nrp-fact-v">{v}</span>
-          </div>
-        ))}
-      </div>
+      <Facts layout="rows" items={facts} />
 
-      <div className="nrp-links">
+      <div className="sn-rl-links">
         {linkList.map((l) => (
-          <button key={l.label} type="button" className="nrp-link" disabled={!online} onClick={() => openExternal(l.url)}>
+          <Button key={l.label} variant="text" size="sm" endIcon="open_in_new" disabled={!online} onClick={() => openExternal(l.url)}>
             {l.label}
-            <Icon name="ext" />
-          </button>
+          </Button>
         ))}
       </div>
 
-      <div className="nrp-tl">
-        <div className="nrp-tl-head">
-          <span>TRACKLIST</span>
-          <span className="nrp-tl-note">
-            {partial
-              ? `${item.have} OF ${item.total} IN LIBRARY${pvTag}`
-              : lib
-                ? 'PLAYABLE · FROM YOUR FILES'
-                : rows.length
-                  ? `NOT IN LIBRARY${pvTag || ' · PREVIEW ONLY'}`
-                  : item.detail
-                    ? 'NOT YET LISTED'
-                    : loading
-                      ? 'ASKING MUSICBRAINZ'
-                      : online
-                        ? ''
-                        : 'NEEDS A CONNECTION'}
-          </span>
+      <div className="sn-rl-tl">
+        <div className="sn-rl-tl-head">
+          <span>Tracklist</span>
+          <span>{tlNote}</span>
         </div>
         {partial
           ? item.detail!.tracks.map(([t, d], i) => {
               const m = matchById.get(i)
-              if (!m) return <PreviewTrackRow key={i} n={i + 1} title={t} right={item.upcoming ? countdown(item, true) : 'MISSING'} preview={previewAt(i)} missing />
-              const own = c.tracks[m.trackId]
-              return (
-                <button key={i} type="button" className={`nrp-tr is-on ${now.id === m.trackId ? 'is-now' : ''}`} onClick={() => playRelease({ ...item, match: { ...item.match!, trackIds: partialIds } }, partialIds.indexOf(m.trackId))}>
-                  <span className="nrp-tr-n">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="nrp-tr-t">{t}</span>
-                  <span className="nrp-tr-d">{own?.duration ? fmtLength(own.duration) : d ? fmtLength(d) : ''}</span>
-                  <span className="nrp-tr-ic">
-                    <Icon name="playF" />
-                  </span>
-                </button>
-              )
+              if (!m) return <SongRow key={i} n={i + 1} title={t} preview={previewAt(i)} right={item.upcoming ? countdown(item, true) : d ? fmtLength(d) : ''} />
+              return <SongRow key={i} n={i + 1} title={t} mine playing={now.id === m.trackId} onPlay={() => playRelease({ ...item, match: { ...item.match!, trackIds: partialIds } }, partialIds.indexOf(m.trackId))} />
             })
           : lib
-            ? albumTracks.map((t, i) => (
-                <button key={t.id} type="button" className={`nrp-tr is-on ${now.id === t.id ? 'is-now' : ''}`} onClick={() => playRelease({ ...item, match: { ...item.match!, trackIds: albumTracks.map((x) => x.id) } }, i)}>
-                  <span className="nrp-tr-n">{String(t.track ?? i + 1).padStart(2, '0')}</span>
-                  <span className="nrp-tr-t">{t.title}</span>
-                  <span className="nrp-tr-d">{t.duration ? fmtLength(t.duration) : ''}</span>
-                  <span className="nrp-tr-ic">
-                    <Icon name="playF" />
-                  </span>
-                </button>
-              ))
+            ? albumTracks.map((t, i) => <SongRow key={t.id} n={t.track ?? i + 1} title={t.title} mine playing={now.id === t.id} onPlay={() => playRelease({ ...item, match: { ...item.match!, trackIds: albumTracks.map((x) => x.id) } }, i)} />)
             : rows.length
-              ? rows.map(([t, d], i) => <PreviewTrackRow key={i} n={i + 1} title={t} right={d ? fmtLength(d) : '—'} preview={previewAt(i)} owned={matchedIdx.has(i)} />)
-              : loading &&
-                Array.from({ length: 5 }, (_, i) => (
-                  <div key={i} className="nrp-tr">
-                    <span className="nrp-tr-n">{String(i + 1).padStart(2, '0')}</span>
-                    <Skeleton width={`${50 + ((i * 17) % 35)}%`} height={12} />
-                    <span />
-                    <span />
-                  </div>
-                ))}
+              ? rows.map(([t], i) => <SongRow key={i} n={i + 1} title={t} preview={previewAt(i)} mine={matchedIdx.has(i)} />)
+              : loading
+                ? Array.from({ length: 5 }, (_, i) => <Skeleton key={i} width={`${50 + ((i * 17) % 35)}%`} height={14} style={{ margin: '13px 0' }} />)
+                : item.upcoming && <p className="sn-rl-tl-none">The tracklist shows up here once MusicBrainz lists it.</p>}
       </div>
-    </div>
+    </aside>
   )
 }
 
-/* ── Tracklist row with a 30 s preview ───────────────── */
-
-type Preview = { key: string; url: string }
-
-function PreviewTrackRow({ n, title, right, preview, owned, missing }: { n: number; title: string; right: ReactNode; preview: Preview | null; owned?: boolean; missing?: boolean }) {
+/** A tracklist row: play your own copy, or a 30 s preview of one you don't have. */
+function SongRow({ n, title, mine, playing, onPlay, preview, right }: { n: number; title: string; mine?: boolean; playing?: boolean; onPlay?: () => void; preview?: Preview | null; right?: string }) {
   const pv = usePreview()
-  const cls = `nrp-tr ${owned ? 'is-on' : ''} ${missing ? 'is-missing' : ''}`
-  const num = <span className="nrp-tr-n">{String(n).padStart(2, '0')}</span>
-  if (!preview)
-    return (
-      <div className={cls}>
-        {num}
-        <span className="nrp-tr-t">{title}</span>
-        <span className="nrp-tr-d">{right}</span>
-        <span className="nrp-tr-ic">{owned && <Icon name="check" />}</span>
-      </div>
-    )
-  const on = pv.key === preview.key
+  const on = !!preview && pv.key === preview.key
   return (
-    <button type="button" className={`${cls} is-preview ${on ? 'is-pv' : ''}`} aria-pressed={on} aria-label={`${on ? 'Stop preview of' : 'Preview'} ${title}`} onClick={() => togglePreview(preview.key, preview.url)}>
-      {num}
-      <span className="nrp-tr-t">{title}</span>
-      <span className="nrp-tr-d">{right}</span>
-      <span className="nrp-tr-ic">{on && pv.loading ? <Spinner /> : owned && !on ? <Icon name="check" /> : <Icon name={on ? 'pauseF' : 'playF'} />}</span>
-      {on && <span className="nrp-tr-pv" style={{ transform: `scaleX(${pv.progress})` }} aria-hidden />}
-    </button>
-  )
-}
-
-/* ── "It's in my library as…" (MATCHING) ─────────────── */
-
-/**
- * While a release is MATCHING: the album may already be in the library under another title (another
- * edition, a renamed folder) or another artist. Its artists' albums, newest first, or any album by
- * search; picking one links the release to it.
- */
-function LinkPicker({ item, c, act }: { item: FeedItem; c: Catalogue; act: ReleaseActions }) {
-  const [q, setQ] = useState('')
-  const cands = useMemo(() => linkCandidates(c, item), [c, item])
-  const fq = q.trim().toLowerCase()
-  const shown = fq
-    ? Object.values(c.albums)
-        .filter((a) => a.title.toLowerCase().includes(fq) || a.artist.toLowerCase().includes(fq))
-        .slice(0, 30)
-    : cands.slice(0, 30)
-  return (
-    <div className="nrp-lk">
-      <div className="nrp-tl-head">
-        <span>ALREADY IN YOUR LIBRARY?</span>
-      </div>
-      <p className="nrp-lk-note">Still looking for an album called {item.rel.t}. If you have it under another name, pick it:</p>
-      <label className="nrp-filter">
-        <Icon name="search" />
-        <input type="search" placeholder="Search your albums" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search your albums" />
-      </label>
-      {shown.length ? (
-        <div className="nrp-lk-list">
-          {shown.map((a) => (
-            <button key={a.id} type="button" className="nrp-tr nrp-lk-row" onClick={() => act.linkTo(item, a.id, a.title)}>
-              <span className="nrp-tr-t">{a.title}</span>
-              <span className="nrp-tr-d">{fq ? a.artist : (a.year ?? '')}</span>
-              <span className="nrp-tr-ic">
-                <Icon name="check" />
-              </span>
-            </button>
-          ))}
-        </div>
+    <div className={`sn-rl-song ${playing || on ? 'is-playing' : ''} ${mine ? 'is-mine' : ''}`}>
+      <span className="n">{n}</span>
+      <span className="t">
+        {title}
+        {on && (
+          <i className="sn-rl-song-bar">
+            <b style={{ width: `${Math.round(pv.progress * 100)}%` }} />
+          </i>
+        )}
+      </span>
+      {mine ? <Icon name="check" className="sn-rl-song-mine" /> : <span className="sn-t-caption sn-t-faint">{right}</span>}
+      {onPlay ? (
+        <IconButton icon="play_arrow" label={`Play ${title}`} size="sm" onClick={onPlay} />
+      ) : preview ? (
+        on && pv.loading ? (
+          <Spinner />
+        ) : (
+          <IconButton icon={on ? 'stop' : 'play_arrow'} label={`${on ? 'Stop preview of' : 'Preview'} ${title}`} size="sm" onClick={() => togglePreview(preview.key, preview.url)} />
+        )
       ) : (
-        <p className="nrp-lk-note">{fq ? 'No album matches.' : 'No albums by this artist in your library. Search for it above.'}</p>
+        <span />
       )}
     </div>
   )
 }
 
-/* ── Followed Artists ────────────────────────────────── */
+/* ── "It's in my library as…" (matching) ─────────────── */
+
+/**
+ * While a release is matching: the album may already be in the library under another title (another edition,
+ * a renamed folder) or another artist. Its artists' albums, newest first, or any album by search.
+ */
+function LinkPicker({ item, c, act }: { item: FeedItem; c: Catalogue; act: ReleaseActions }) {
+  const [q, setQ] = useState('')
+  const cands = useMemo(() => linkCandidates(c, item), [c, item])
+  const fq = q.trim().toLowerCase()
+  const shown = fq ? Object.values(c.albums).filter((a) => a.title.toLowerCase().includes(fq) || a.artist.toLowerCase().includes(fq)).slice(0, 30) : cands.slice(0, 30)
+  return (
+    <div className="sn-rl-tl">
+      <div className="sn-rl-tl-head">
+        <span>Already in your library?</span>
+      </div>
+      <p className="sn-rl-tl-none">Still looking for an album called {item.rel.t}. If you have it under another name, pick it:</p>
+      <label className="sn-search">
+        <Icon name="search" />
+        <input type="search" placeholder="Search your albums" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search your albums" />
+      </label>
+      {shown.length ? (
+        shown.map((a) => (
+          <button key={a.id} type="button" className="sn-rl-song sn-rl-link" onClick={() => act.linkTo(item, a.id, a.title)}>
+            <Art fileId={a.cover} size={32} />
+            <span className="t">{a.title}</span>
+            <span className="sn-t-caption sn-t-faint">{fq ? a.artist : (a.year ?? '')}</span>
+            <Icon name="check" />
+          </button>
+        ))
+      ) : (
+        <p className="sn-rl-tl-none">{fq ? 'No album matches.' : 'No albums by this artist in your library. Search for it above.'}</p>
+      )}
+    </div>
+  )
+}
+
+/* ── Followed artists ────────────────────────────────── */
 
 export function FollowedArtists({ c, phone, onClose }: { c: Catalogue; phone: boolean; onClose: () => void }) {
   const { doc } = useReleases()
@@ -452,68 +353,45 @@ export function FollowedArtists({ c, phone, onClose }: { c: Catalogue; phone: bo
   const hideRe = doc.hideReissues[0]
 
   return (
-    <div className="nrp nrp-artists">
-      <PanelHead kicker="NEW RELEASES · SETTINGS" onClose={onClose} />
-      <div className="nrp-titles">
-        <h2 className="nrp-title">Followed artists</h2>
-        <span className="nrp-meta">
-          {rows.length} ARTISTS · {mutedN} MUTED
-        </span>
-      </div>
-      {!phone && (
-        <p className="nrp-explain">
-          Every artist in your library is followed automatically, plus the ones you added from Discover (NOT IN LIBRARY). Muted artists are still swept, just kept out of the feed.
+    <aside className={`sn-rl-detail sn-rl-artists ${phone ? 'is-phone' : ''}`}>
+      <Top kicker="New releases · settings" onClose={onClose} />
+      <div>
+        <h2 className="sn-rl-artists-title">Followed artists</h2>
+        <p className="sn-rl-artists-sub">
+          {rows.length} artists · {mutedN} muted
         </p>
-      )}
-      <div className="nrp-opt" onClick={() => releasesStore.setHideReissues(!hideRe)}>
-        <div className="nrp-opt-text">
-          <span>Hide reissues and deluxe editions</span>
-          <span className="nrp-opt-meta">REMASTERS · ANNIVERSARY · EXPANDED</span>
-        </div>
-        <span onClick={(e) => e.stopPropagation()}>
-          <Toggle checked={hideRe} onChange={(v) => releasesStore.setHideReissues(v)} label="Hide reissues and deluxe editions" />
-        </span>
       </div>
-      <label className="nrp-filter">
+      <p className="sn-rl-explain">Every artist in your library is followed, plus the ones you follow from outside it. Muted artists are still checked, just kept out of the list.</p>
+      <div className="sn-rl-opt">
+        <div>
+          <div className="t">Hide reissues and deluxe editions</div>
+          <div className="s">Remasters, anniversary and expanded editions</div>
+        </div>
+        <Toggle checked={hideRe} onChange={(v) => releasesStore.setHideReissues(v)} label="Hide reissues and deluxe editions" />
+      </div>
+      <label className="sn-search">
         <Icon name="search" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Filter ${rows.length} artists`} aria-label="Filter artists" />
-        {q && (
-          <button type="button" className="nrp-filter-x" aria-label="Clear filter" onClick={() => setQ('')}>
-            <Icon name="x" />
-          </button>
-        )}
+        {q && <IconButton icon="close" label="Clear filter" size="sm" onClick={() => setQ('')} />}
       </label>
-      <div className="nrp-arts" data-sheet-scroll>
+      <div className="sn-rl-artist-list" data-sheet-scroll>
         {shown.map((r) => (
-          <div key={r.artist.id} className={`nrp-art ${r.muted ? 'is-muted' : ''}`} onClick={() => releasesStore.setMuted(r.artist.id, !r.muted)}>
-            <ArtistAvatar artist={r.artist} size={40} className="nrp-art-av" />
-            <div className="nrp-art-text">
-              <span className="nrp-art-n">{r.artist.name}</span>
-              <span className="nrp-art-c">
-                {r.dz != null && <span className="nrp-art-ext">NOT IN LIBRARY · </span>}
-                {r.line}
-              </span>
+          <div key={r.artist.id} className={`sn-rl-artist ${r.muted ? 'is-muted' : ''}`}>
+            <Art {...artistArt(r.artist)} />
+            <div className="sn-rl-artist-text">
+              <div className="t">{r.artist.name}</div>
+              <div className="s">{r.dz != null ? `Not in your library · ${r.line}` : r.line}</div>
             </div>
             {r.dz != null && (
-              <button
-                type="button"
-                className="nrp-unfollow"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  releasesStore.follow(r.dz!, null)
-                }}
-              >
+              <Button variant="text" size="sm" onClick={() => releasesStore.follow(r.dz!, null)}>
                 Unfollow
-              </button>
+              </Button>
             )}
-            {r.muted && !phone && <span className="nrp-art-word">MUTED</span>}
-            <span onClick={(e) => e.stopPropagation()}>
-              <Toggle checked={!r.muted} onChange={(v) => releasesStore.setMuted(r.artist.id, !v)} label={`${r.muted ? 'Unmute' : 'Mute'} ${r.artist.name}`} />
-            </span>
+            <Toggle checked={!r.muted} onChange={(v) => releasesStore.setMuted(r.artist.id, !v)} label={`${r.muted ? 'Unmute' : 'Mute'} ${r.artist.name}`} />
           </div>
         ))}
-        {!shown.length && <div className="nrp-none">No artist matches “{q.trim()}”.</div>}
+        {!shown.length && <p className="sn-rl-explain">No artist matches “{q.trim()}”.</p>}
       </div>
-    </div>
+    </aside>
   )
 }

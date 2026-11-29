@@ -18,8 +18,6 @@
 @import '../nowplaying/lyrics.css';
 @import '../actions/actions.css';
 @import '../pages/library/avatar.css';
-@import '../pages/releases/releases.css';
-@import '../pages/releases/rl.css';
 /* Sonnar design system (sonnar/README in the design handoff): tokens, the DS components, the app's additions */
 @import '../sonnar/tokens.css';
 @import '../sonnar/sonnar.css';
