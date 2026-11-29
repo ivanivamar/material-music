@@ -51,11 +51,14 @@ function ResultCard({ card }: { card: AskCard }) {
   const toast = useToast()
   const [saved, setSaved] = useState(false)
   const phone = window.matchMedia('(max-width: 767px)').matches
+  const { data } = useLibrary()
+  // the covers come from the library as it is now (a card made before it loaded, or kept from earlier, may have none)
+  const covers = data ? [...new Set(card.ids.map((id) => data.albums[data.tracks[id]?.albumId ?? '']?.cover).filter((x): x is string => !!x))].slice(0, 4) : card.covers
   return (
     <div className="sn-ask-result">
       <div className="sn-ask-result-head">
         {/* the queue's first covers as a mosaic (2+ albums), one cover for one album, the mix art when none */}
-        {card.covers.length > 1 ? <CoverMosaic covers={card.covers} /> : card.covers.length === 1 ? <Art fileId={card.covers[0]} /> : <Art mix={{ hue: 290, icon: 'queue_music' }} />}
+        {covers.length > 1 ? <CoverMosaic covers={covers} /> : covers.length === 1 ? <Art fileId={covers[0]} /> : <Art mix={{ hue: 290, icon: 'queue_music' }} />}
         <div>
           <span className="sn-ask-k">Queue</span>
           <b>{card.title}</b>
