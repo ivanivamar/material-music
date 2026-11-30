@@ -114,7 +114,7 @@ function TopResult({ r }: { r: SearchResults }) {
     open = () => go(albumHref(top.item.albumId))
   }
   return (
-    <div className="sn-top-result sn-search-top-hit" role="link" tabIndex={0} onClick={(e) => !(e.target as HTMLElement).closest('button') && (searchStore.remember(r.query), open())}>
+    <div className="sn-top-result" role="link" tabIndex={0} onClick={(e) => !(e.target as HTMLElement).closest('button') && (searchStore.remember(r.query), open())}>
       {art}
       <div className="sn-top-result-text">
         <span className="sn-top-result-kind">{kind}</span>
@@ -231,7 +231,7 @@ export function SearchPage() {
       <div className="sn-search-bar">
         <div className="sn-chips">
           {KINDS.filter((k) => k.value === 'all' || counts[k.value] > 0).map((k) => (
-            <Chip key={k.value} selected={filter === k.value} onClick={() => searchStore.setFilter(k.value)} count={k.value === 'all' ? undefined : counts[k.value]}>
+            <Chip key={k.value} selected={filter === k.value} onClick={() => searchStore.setFilter(k.value)} count={counts[k.value]}>
               {k.label}
             </Chip>
           ))}
@@ -242,7 +242,12 @@ export function SearchPage() {
       </div>
       {(!scoped || filter === 'songs') && (
         <div className="sn-search-top">
-          {!scoped && <TopResult r={r} />}
+          {!scoped && (
+            <section className="sn-search-top-hit">
+              <h2 className="sn-section-title sn-search-top-title">Top result</h2>
+              <TopResult r={r} />
+            </section>
+          )}
           {r.tracks.length > 0 && (
             <Section kind="songs" title="Songs" scoped={scoped}>
               {songs}

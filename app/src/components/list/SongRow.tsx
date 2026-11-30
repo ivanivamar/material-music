@@ -22,6 +22,8 @@ export function RowCover({ fileId, size }: { fileId: string | null | undefined; 
 }
 
 export interface SongRowProps {
+  /** with `art`: show `n` in its own column before the cover (playlists) */
+  numbered?: boolean
   /** row number, or null for none */
   n?: string | null
   /** cover thumbnail (RowCover) */
@@ -62,7 +64,7 @@ export interface SongRowProps {
 }
 
 export function SongRow(p: SongRowProps) {
-  const { n, art, title, sub, colA, colB, isNew, like, liked, download, time, meta, current, playing, played, dim, phone, onPlay, onMore, grip, end, className, style, rowProps } = p
+  const { n, art, title, sub, colA, colB, isNew, like, liked, download, time, meta, current, playing, played, dim, phone, onPlay, onMore, grip, end, className, style, rowProps, numbered: withNum } = p
   const numbered = n !== undefined && art === undefined
   const cls = ['sn-track', numbered && 'sn-track--album', phone && 'is-phone', current && 'is-current', played && 'is-played', dim && 'is-unavailable', className, rowProps?.className]
     .filter(Boolean)
@@ -102,8 +104,11 @@ export function SongRow(p: SongRowProps) {
   ) : (
     <span />
   )
+  // playlists (DS PlaylistRow): the position number before the cover, the play button over it on hover
+  const numCol = !phone && !!withNum && art !== undefined && n !== undefined
   const cols: string[] = []
   if (!phone && grip !== undefined) cols.push('24px')
+  if (numCol) cols.push('28px')
   cols.push('40px', 'minmax(0, 2fr)')
   if (phone) {
     if (meta != null) cols.push('auto')
@@ -139,6 +144,16 @@ export function SongRow(p: SongRowProps) {
       }}
     >
       {!phone && grip !== undefined && <span className="sn-track-grip">{grip}</span>}
+      {numCol && (
+        <span className="sn-track-lead">
+          {current ? <Eq playing={playing} /> : <span className="num">{n}</span>}
+          {onPlay && !current && (
+            <button type="button" className="sn-icon-btn sn-icon-btn--sm" tabIndex={-1} aria-label="Play" onClick={play}>
+              <Icon name="play_arrow" filled />
+            </button>
+          )}
+        </span>
+      )}
       {lead}
       <span className="sn-track-text">
         <span className="sn-track-title">
@@ -176,9 +191,10 @@ export function SongRow(p: SongRowProps) {
 }
 
 /** Column labels over a desktop list, on the same grid as its rows: give the labels of the cells the rows draw. */
-export function ListHead({ grip, title = 'Title', colA, colB, actions = true }: { grip?: boolean; title?: string; colA?: string; colB?: string; actions?: boolean }) {
+export function ListHead({ grip, num, title = 'Title', colA, colB, actions = true }: { grip?: boolean; num?: boolean; title?: string; colA?: string; colB?: string; actions?: boolean }) {
   const cols: string[] = []
   if (grip) cols.push('24px')
+  if (num) cols.push('28px')
   cols.push('40px', 'minmax(0, 2fr)')
   if (colA !== undefined) cols.push('minmax(0, 1.2fr)')
   if (colB !== undefined) cols.push('minmax(64px, auto)')
@@ -187,6 +203,7 @@ export function ListHead({ grip, title = 'Title', colA, colB, actions = true }: 
   return (
     <div className="sn-track sn-listhead" role="presentation" style={{ gridTemplateColumns: cols.join(' ') }}>
       {grip && <span />}
+      {num && <span className="sn-track-lead">#</span>}
       <span />
       <span>{title}</span>
       {colA !== undefined && <span className="sn-track-album">{colA}</span>}

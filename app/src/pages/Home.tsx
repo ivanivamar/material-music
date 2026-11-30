@@ -115,9 +115,11 @@ export function Home() {
 
   return (
     <>
+      {tiles.length > 0 && (
       <Shelf title="Jump back in" strap={first} avatar={account?.photo ? { src: account.photo } : undefined} layout="quick" rows={phone ? undefined : 2} arrows={false}>
         <JumpBackIn tiles={tiles} />
       </Shelf>
+      )}
 
       {(rels.items.length > 0 || rels.upcoming.length > 0) && (
         <Shelf title="New releases" strap={rels.fresh ? `From your artists · ${rels.fresh} new` : 'From your artists'} action={more(href('new'))}>

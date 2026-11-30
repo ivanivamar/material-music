@@ -80,7 +80,17 @@ export function TopSearch({ phone, autoFocus }: { phone?: boolean; autoFocus?: b
   const [typed, setTyped] = useState('')
 
   // the committed query changed elsewhere (a recent search, the address): show it
-  useEffect(() => setText(s.query), [s.query])
+  useEffect(() => setText(phone || onSearch() ? s.query : ''), [s.query, phone])
+  // desktop: the field shows the search only on the results page (empty elsewhere, as on the boards)
+  useEffect(() => {
+    if (phone) return
+    const sync = () => {
+      if (document.activeElement === input.current) return
+      setText(onSearch() ? searchStore.get().query : '')
+    }
+    window.addEventListener('hashchange', sync)
+    return () => window.removeEventListener('hashchange', sync)
+  }, [phone])
   // / or Ctrl+K (AppShell) asks the field to take focus
   useEffect(() => {
     if (searchStore.takeFocus() || autoFocus) input.current?.focus()

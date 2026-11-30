@@ -448,3 +448,11 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 /* Phone full player: Up next / Lyrics / Related in the kit Sheet; the panel (tabs + list) fills it and scrolls inside */
 .sh-body.sn-fpp-sheetbody { display: flex; flex-direction: column; overflow: hidden; padding: 0 var(--space-2) env(safe-area-inset-bottom, 0px); }
 .sh-body.sn-fpp-sheetbody > .sn-full-panel { flex: 1; min-height: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 0; }
+.sn-search-top-title { margin: 0 0 var(--space-3); }
+/* Playlist rows: the number column before the cover works like an album's (play button on hover) */
+.sn-track:not(.sn-track--album) > .sn-track-lead { display: grid; place-items: center; width: 28px; height: 40px; font-variant-numeric: tabular-nums; color: var(--ink-tertiary); }
+.sn-track:not(.sn-track--album) > .sn-track-lead .sn-icon-btn { display: none; }
+.sn-track:not(.sn-track--album):hover > .sn-track-lead .num { display: none; }
+.sn-track:not(.sn-track--album):hover > .sn-track-lead .sn-icon-btn { display: inline-flex; }
+.sn-listhead > .sn-track-lead { display: grid; place-items: center; width: 28px; }
+.sn-track > .sn-track-lead + .sn-track-cover .sn-art-hover { display: none; }

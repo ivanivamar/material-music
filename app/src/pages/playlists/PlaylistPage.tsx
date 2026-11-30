@@ -16,7 +16,7 @@
  * removed. Liked songs is one flat list, newest first (LikedList).
  */
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { IconButton, Button, Chip, Empty, StickyTitle, useToast } from '../../components/ui'
+import { IconButton, Button, Chip, Dropdown, Empty, StickyTitle, useToast } from '../../components/ui'
 import { useAmbience } from '../../state/ambience'
 import { LikeButton } from '../../components/LikeButton'
 import { Icon } from '../../design/icons'
@@ -80,12 +80,12 @@ function PlaylistView({ c, p }: { c: Catalogue; p: Playlist }) {
 
   const context = { kind: 'playlist' as const, id: p.id, label: p.name }
   const onPlay = () => (ctx.active ? playerStore.toggle() : playPlaylist(p.id))
-  const playRow = (row: PlaylistRow, i: number) => {
+  const playRow = (row: PlaylistRow) => {
     if (!row.track) return
     if (ctx.active && ctx.currentId === row.track.id) return playerStore.toggle()
-    // its place among the playable rows
-    const start = info.rows.slice(0, i).filter((r) => r.track).length
-    playerStore.playQueue(info.ids, start, context)
+    // the queue follows what's on screen: the playlist's order, or the sort / filter being shown
+    const ids = shownRows === info.rows ? info.ids : shownRows.flatMap((r) => (r.track ? [r.track.id] : []))
+    playerStore.playQueue(ids, Math.max(0, ids.indexOf(row.track.id)), context)
   }
 
   const smart = p.smart ?? null
@@ -107,8 +107,11 @@ function PlaylistView({ c, p }: { c: Catalogue; p: Playlist }) {
   const onEdit = smart ? () => actions.smartPlaylist(p.id) : () => actions.editPlaylist(p.id)
 
   const [query, setQuery] = useState('')
+  // DS PlaylistTracks: a playlist's own order, or sorted for viewing (dragging only works in its own order)
+  const [order, setOrder] = useState<PlOrder>('custom')
   const q = query.trim().toLowerCase()
-  const shownRows = q ? info.rows.filter((r) => `${r.track?.title ?? r.entry.title} ${r.track?.artist ?? r.entry.artist} ${r.track ? (c.albums[r.track.albumId]?.title ?? '') : ''}`.toLowerCase().includes(q)) : info.rows
+  const filtered = q ? info.rows.filter((r) => `${r.track?.title ?? r.entry.title} ${r.track?.artist ?? r.entry.artist} ${r.track ? (c.albums[r.track.albumId]?.title ?? '') : ''}`.toLowerCase().includes(q)) : info.rows
+  const shownRows = order === 'custom' || smart || liked ? filtered : sortRows(c, filtered, order)
 
   const actionsRow = (
     <>
@@ -208,7 +211,8 @@ function PlaylistView({ c, p }: { c: Catalogue; p: Playlist }) {
           ))}
         </div>
       )}
-      {!liked && !smart && !q && !phone && (
+      {!liked && !smart && <Dropdown compact icon="sort" title="Sort by" label="Sort by" value={order} options={PL_ORDERS} onChange={setOrder} />}
+      {!liked && !smart && !q && order === 'custom' && !phone && (
         <span className="sn-pl-hint">
           <Icon name="drag_indicator" />
           Drag to reorder
@@ -220,7 +224,7 @@ function PlaylistView({ c, p }: { c: Catalogue; p: Playlist }) {
   const list = liked ? (
     <LikedList c={c} rows={info.rows} counts={counts} nowId={now.id} playing={now.playing} phone={phone} sort={likedSort} query={query} onPlayIds={(ids, start) => playerStore.playQueue(ids, start, context)} />
   ) : (
-    <Table c={c} p={p} fixed={!!q} rows={shownRows} counts={counts} nowId={now.id} playing={now.playing} currentRow={q ? -1 : currentRow} onPlay={playRow} onRemove={(r) => removeFromPlaylist(toast, p.id, [r.entry.entryId])} phone={phone} />
+    <Table c={c} p={p} fixed={!!q || order !== 'custom'} rows={shownRows} counts={counts} nowId={now.id} playing={now.playing} currentRow={q ? -1 : currentRow} onPlay={playRow} onRemove={(r) => removeFromPlaylist(toast, p.id, [r.entry.entryId])} phone={phone} />
   )
   void setLikedQuery
   void likedQuery
@@ -391,7 +395,7 @@ function Table({
         drop(dragRef.current)
       }}
     >
-      {!phone && <ListHead grip={!(fixed || p.smart || p.id === LIKED_ID)} colA="Album" colB={p.smart ? 'Plays' : 'Added'} />}
+      {!phone && <ListHead grip={!(fixed || p.smart || p.id === LIKED_ID)} num colA="Album" colB={p.smart ? 'Plays' : 'Added'} />}
       {rows.map((r, i) => (
         <Row
           key={r.entry.entryId}
@@ -479,6 +483,7 @@ function Row({
   return (
     <SongRow
       phone={phone}
+      numbered
       n={String(i + 1)}
       art={<RowCover fileId={album?.cover} />}
       title={t?.title ?? r.entry.title}
@@ -522,7 +527,22 @@ function Row({
   )
 }
 
-/** "2 DAYS AGO" / "12 MAR" for the Added column. */
+/** "2 days ago" / "12 Mar" for the Added column. */
 function softAdded(iso: string): string {
-  return iso ? fmtAgo(iso) : ''
+  return iso ? softDate(fmtAgo(iso)) : ''
+}
+
+type PlOrder = 'custom' | 'added' | 'title' | 'artist' | 'album'
+const PL_ORDERS: { value: PlOrder; label: string }[] = [
+  { value: 'custom', label: 'Custom order' },
+  { value: 'added', label: 'Recently added' },
+  { value: 'title', label: 'Title' },
+  { value: 'artist', label: 'Artist' },
+  { value: 'album', label: 'Album' },
+]
+function sortRows(c: Catalogue, rows: PlaylistRow[], order: PlOrder): PlaylistRow[] {
+  const key = (r: PlaylistRow) =>
+    order === 'title' ? (r.track?.title ?? r.entry.title) : order === 'artist' ? (r.track?.artist ?? r.entry.artist) : order === 'album' ? (r.track ? (c.albums[r.track.albumId]?.title ?? '') : '') : ''
+  if (order === 'added') return rows.slice().sort((a, b) => (b.entry.addedAt ?? '').localeCompare(a.entry.addedAt ?? ''))
+  return rows.slice().sort((a, b) => key(a).localeCompare(key(b), undefined, { sensitivity: 'base' }))
 }
