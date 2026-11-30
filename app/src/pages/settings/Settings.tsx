@@ -220,7 +220,7 @@ const SECTION_TITLES = new Set(['Account', 'Library', 'Playback', 'Downloads', '
 function SectionGroup({ label, note, children }: { label: string; note?: string; children: ReactNode }) {
   return (
     <>
-      {SECTION_TITLES.has(label) ? note && <div className="sn-set-group">{note}</div> : <div className="sn-set-group">{[label, note].filter(Boolean).join(' · ')}</div>}
+      {SECTION_TITLES.has(label) ? note && <div className="sn-set-group is-note">{note}</div> : <div className="sn-set-group">{[label, note].filter(Boolean).join(' · ')}</div>}
       {children}
     </>
   )
@@ -375,7 +375,7 @@ function AccountSection() {
       <Row
         label="Switch account"
         hint="Sign in with another Google account"
-        control={<Act onClick={() => void sessionStore.signIn({ switchAccount: true })}>Switch</Act>}
+        control={<ValueBtn label="Switch account" onClick={() => void sessionStore.signIn({ switchAccount: true })}>{null}</ValueBtn>}
       />
     </SectionGroup>
   )
@@ -464,7 +464,7 @@ function LibrarySection() {
         label="Library health"
         hint={issues === null ? 'Looking…' : issues ? `${fmtN(issues)} to fix · covers, lyrics, genre, year, duplicates, bitrate` : 'All clear'}
         dot={issues === 0}
-        control={<Act onClick={() => go(href('health'))}>Open</Act>}
+        control={<ValueBtn label="Review library health" onClick={() => go(href('health'))}><span className={issues ? 'sn-t-accent' : undefined}>{issues ? 'Review' : 'Open'}</span></ValueBtn>}
       />
       <Row
         label="Look up lyrics for new uploads"
