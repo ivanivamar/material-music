@@ -18,7 +18,6 @@ import { actions } from '../actions/actions'
 import { nowPlayingStore, useNowPlayingUi, type NpTab } from '../state/nowPlaying'
 import { playerStore, usePlayerPosition, isIntroId } from '../state/player'
 import { useDjView } from '../state/djUi'
-import { registerBack } from '../native/backButton'
 import { askStore } from '../ask/askStore'
 import { DevicePicker } from '../sync/DevicePicker'
 import { PlayerPanel } from './PlayerPanel'
@@ -87,14 +86,6 @@ export function FullPlayerPhone() {
   const ctx = contextLine(p.context)
   const root = useRef<HTMLDivElement>(null)
   useSwipeDown(root, ui.open && !ui.sheet, () => nowPlayingStore.close())
-  // Android Back: the tab sheet first, then the player
-  useEffect(() => {
-    if (!ui.open || !ui.sheet) return
-    return registerBack(() => {
-      nowPlayingStore.setSheet(false)
-      return true
-    })
-  }, [ui.open, ui.sheet])
   useEffect(() => {
     if (ui.open && p.index < 0) nowPlayingStore.reset()
   }, [ui.open, p.index])
@@ -151,10 +142,18 @@ export function FullPlayerPhone() {
             </button>
           ))}
         </div>
-        <div className={`sn-fpp-sheet ${ui.sheet ? 'is-open' : ''}`} aria-hidden={!ui.sheet}>
-          <button type="button" className="sn-fpp-grab" aria-label="Close" onClick={() => nowPlayingStore.setSheet(false)}>
-            <span />
-          </button>
+      </div>
+      {/* Up next / Lyrics / Related: the kit Sheet (drag the handle or the now-playing row down to close, Back / Esc
+          close it); it rests just under the top of the screen and drags up to full height */}
+      <Sheet
+        open={ui.open && ui.sheet}
+        onClose={() => nowPlayingStore.setSheet(false)}
+        label={ui.tab === 'lyrics' ? 'Lyrics' : ui.tab === 'related' ? 'Related' : 'Up next'}
+        closeButton={false}
+        expandable
+        rest="34%"
+        bodyClassName="sn-fpp-sheetbody"
+        header={
           <div className="sn-fpp-now">
             <Art fileId={album?.cover} />
             <div className="txt">
@@ -164,9 +163,10 @@ export function FullPlayerPhone() {
             <IconButton icon={p.playing ? 'pause' : 'play_arrow'} label={p.playing ? 'Pause' : 'Play'} variant="filled" onClick={onPlay} />
             <IconButton icon="keyboard_arrow_down" label="Back to the player" onClick={() => nowPlayingStore.setSheet(false)} />
           </div>
-          <PlayerPanel />
-        </div>
-      </div>
+        }
+      >
+        <PlayerPanel />
+      </Sheet>
       <Sheet open={ui.devices && ui.open} onClose={() => nowPlayingStore.setDevices(false)} label="Play on" closeButton={false} bodyClassName="sn-sheetbody-flush">
         <DevicePicker phone />
       </Sheet>

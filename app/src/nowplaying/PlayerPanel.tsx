@@ -42,6 +42,8 @@ function QueueRow({ c, id, abs, state, dragging, onDragStart, onDragOver, onDrop
     <div
       className={`sn-queue-item ${state ? `is-${state}` : ''} ${dragging ? 'is-dragging' : ''}`}
       draggable={cur ? undefined : true}
+      // phone sheet: a row being dragged reorders the queue, it doesn't pull the sheet
+      data-no-sheet-drag={cur ? undefined : true}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -283,7 +285,7 @@ export function PlayerPanel({ side }: { side?: boolean }) {
         />
         {side && <IconButton icon="close" label="Close panel" onClick={() => nowPlayingStore.closePanel()} />}
       </div>
-      <div className="sn-panel-body">{tab === 'lyrics' ? <LyricsTab /> : tab === 'related' ? <Related /> : dj ? <DjQueue /> : <UpNext />}</div>
+      <div className="sn-panel-body" data-sheet-scroll>{tab === 'lyrics' ? <LyricsTab /> : tab === 'related' ? <Related /> : dj ? <DjQueue /> : <UpNext />}</div>
     </aside>
   )
 }

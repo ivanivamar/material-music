@@ -444,3 +444,7 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 /* Ask queue card: the DS rule for the card's text column (".sn-ask-result-head > div") also caught the cover
    mosaic and stacked its tiles into stripes; the mosaic keeps its 2 × 2 grid */
 .sn-ask-result-head > .sn-plc { display: grid; flex-direction: initial; }
+
+/* Phone full player: Up next / Lyrics / Related in the kit Sheet; the panel (tabs + list) fills it and scrolls inside */
+.sh-body.sn-fpp-sheetbody { display: flex; flex-direction: column; overflow: hidden; padding: 0 var(--space-2) env(safe-area-inset-bottom, 0px); }
+.sh-body.sn-fpp-sheetbody > .sn-full-panel { flex: 1; min-height: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 0; }
