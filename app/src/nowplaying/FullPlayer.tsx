@@ -10,7 +10,7 @@
  * tabs that pull up a sheet over the player. Swipe down to close.
  */
 import { useEffect, useRef } from 'react'
-import { Art, IconButton, QualityBadge, SeekBar, qualityKind, qualityLabel } from '../components/ui'
+import { Art, IconButton, QualityBadge, SeekBar, Sheet, qualityKind, qualityLabel } from '../components/ui'
 import { Icon } from '../design/icons'
 import { LikeButton } from '../components/LikeButton'
 import { useCover } from '../lib/covers'
@@ -167,14 +167,9 @@ export function FullPlayerPhone() {
           <PlayerPanel />
         </div>
       </div>
-      {ui.devices && ui.open && (
-        <div className="sn-dlg-scrim sn-dlg-layer is-phone" onMouseDown={(e) => e.target === e.currentTarget && nowPlayingStore.setDevices(false)}>
-          <div className="sn-acct-sheet sn-dev-sheet">
-            <span className="sn-dlg-grab" aria-hidden />
-            <DevicePicker phone />
-          </div>
-        </div>
-      )}
+      <Sheet open={ui.devices && ui.open} onClose={() => nowPlayingStore.setDevices(false)} label="Play on" closeButton={false} bodyClassName="sn-sheetbody-flush">
+        <DevicePicker phone />
+      </Sheet>
     </div>
   )
 }

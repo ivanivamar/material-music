@@ -8,7 +8,7 @@
  * Keeps the library in sync and surfaces session / sync events as toasts.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useToast } from '../components/ui'
+import { Sheet, useToast } from '../components/ui'
 import { libraryStore, onLibraryUpdated, useLibrary } from '../state/library'
 import { FullPlayer, FullPlayerPhone } from '../nowplaying/FullPlayer'
 import { PlayerPanel } from '../nowplaying/PlayerPanel'
@@ -460,15 +460,10 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           <PhoneMiniPlayer />
           <NavBar active={navKeyOf(route) === 'concerts' ? 'home' : navKeyOf(route)} counts={{ new: newReleases }} />
           <FullPlayerPhone />
-          {np.account && (
-            <div className="sn-dlg-scrim sn-dlg-layer is-phone" onMouseDown={(e) => e.target === e.currentTarget && nowPlayingStore.setAccount(false)}>
-              <div className="sn-acct-sheet">
-                <span className="sn-dlg-grab" aria-hidden />
-                <AccountMenu phone />
-              </div>
-            </div>
-          )}
-          {np.ask && <AskSheet />}
+          <Sheet open={np.account} onClose={() => nowPlayingStore.setAccount(false)} label="Account" closeButton={false} bodyClassName="sn-sheetbody-flush">
+            <AccountMenu phone />
+          </Sheet>
+          <AskSheet open={np.ask} />
           <ActionHost />
           <ArtistPickerHost />
         </div>

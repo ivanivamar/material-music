@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom'
 import { artistPicker } from '../components/ArtistPicker'
 import { songArtists } from '../lib/songArtists'
-import { Art, Dialog, Facts, qualityLabel, useToast, type ArtProps } from '../components/ui'
+import { Art, Dialog, Facts, Sheet, qualityLabel, useToast, type ArtProps } from '../components/ui'
 import { Icon, type IconName } from '../design/icons'
 import { registerBack } from '../native/backButton'
 import { albumTrackIds, artistTrackIds, playList } from '../pages/library/playback'
@@ -337,7 +337,7 @@ export function ActionHost() {
 
   return (
     <>
-      {menu && (phone ? <MenuSheet key={menu.key} target={menu.target} picker={menu.picker} /> : <MenuPop key={menu.key} target={menu.target} at={menu.at} picker={menu.picker} />)}
+      {phone ? <MenuSheetHost menu={menu} /> : menu && <MenuPop key={menu.key} target={menu.target} at={menu.at} picker={menu.picker} />}
       {dialog?.kind === 'new' && <NewPlaylistDialog trackIds={dialog.trackIds} hint={dialog.hint} open={!!dialog.open} name={dialog.name} />}
       {dialog?.kind === 'edit' && <EditPlaylistDialog playlistId={dialog.playlistId} />}
       {dialog?.kind === 'remove' && <RemoveDialog target={dialog.target} />}
@@ -523,19 +523,22 @@ function MenuPop({ target, at, picker }: { target: ActionTarget; at: { x: number
 
 /* ── Phone: the same menu as a bottom sheet ── */
 
+/** The kit Sheet stays mounted with the last menu while it slides away. */
+function MenuSheetHost({ menu }: { menu: { key: number; target: ActionTarget; picker: boolean } | null }) {
+  const [last, setLast] = useState(menu)
+  if (menu && menu !== last) setLast(menu)
+  return (
+    <Sheet open={!!menu} onClose={() => actions.closeMenu()} label="Actions" closeButton={false} bodyClassName="sn-sheetbody-flush">
+      {last && <MenuSheet key={last.key} target={last.target} picker={last.picker} />}
+    </Sheet>
+  )
+}
+
 function MenuSheet({ target, picker }: { target: ActionTarget; picker: boolean }) {
   const spec = useSpec(target)
   const [sub, setSub] = useState(picker)
   if (!spec) return null
-  return createPortal(
-    <div className="sn-dlg-scrim sn-dlg-layer is-phone" onMouseDown={(e) => e.target === e.currentTarget && actions.closeMenu()}>
-      <div className="sn-ctx-sheet">
-        <span className="sn-dlg-grab" aria-hidden />
-        <MenuBody spec={spec} target={target} phone sub={sub} setSub={setSub} />
-      </div>
-    </div>,
-    document.body,
-  )
+  return <MenuBody spec={spec} target={target} phone sub={sub} setSub={setSub} />
 }
 
 /* ── Song / album details (menus show details, never edit them) ── */

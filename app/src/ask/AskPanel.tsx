@@ -12,7 +12,7 @@
  *               learned with Forget it, Stop the DJ
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Art, Button, Chip, Eq, IconButton, Slider, Toggle, useToast } from '../components/ui'
+import { Art, Button, Chip, Eq, IconButton, Sheet, Slider, Toggle, useToast } from '../components/ui'
 import { Icon, type IconName } from '../design/icons'
 import { CoverMosaic } from '../pages/playlists/PlaylistCover'
 import { createPlaylist, queueTracks } from '../actions/ops'
@@ -505,13 +505,21 @@ export function AskPanel({ phone }: { phone?: boolean }) {
 }
 
 /** The phone sheet: Ask Sonnar over everything, a grab handle on top. */
-export function AskSheet() {
+/**
+ * Phone: Ask Sonnar in the kit bottom Sheet (scrim, drag handle, drag down to close, Esc / Back, focus kept inside).
+ * It rests part-way up for the start screen and goes to full height for a conversation or the DJ; drag or tap the
+ * handle to change that.
+ */
+export function AskSheet({ open }: { open: boolean }) {
+  const { mode } = useAsk()
+  const tall = mode !== 'start'
+  const [expanded, setExpanded] = useState(tall)
+  useEffect(() => {
+    if (tall) setExpanded(true)
+  }, [tall])
   return (
-    <div className="sn-dlg-scrim sn-dlg-layer is-phone" onMouseDown={(e) => e.target === e.currentTarget && askStore.close()}>
-      <div className="sn-ask-sheet">
-        <span className="sn-dlg-grab" aria-hidden />
-        <AskPanel phone />
-      </div>
-    </div>
+    <Sheet open={open} onClose={() => askStore.close()} label="Ask Sonnar" closeButton={false} expandable rest="22%" expanded={expanded} onExpandedChange={setExpanded} bodyClassName="sn-ask-sheetbody">
+      <AskPanel phone />
+    </Sheet>
   )
 }
