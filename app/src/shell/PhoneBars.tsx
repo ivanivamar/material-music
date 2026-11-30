@@ -58,7 +58,8 @@ export function PhoneTopBar({ variant, scrolled }: { variant: 'home' | 'back' | 
       </div>
     )
   return (
-    <div className={`sn-phone-top ${scrolled ? 'is-scrolled' : ''}`}>
+    // DS PhoneTopBar: pages under Home have Back, Ask and Search (the account button stays on the top level)
+    <div className={`sn-phone-top ${scrolled ? 'is-scrolled' : ''}`} style={variant === 'back' ? { paddingLeft: 'var(--space-2)' } : undefined}>
       {variant === 'back' ? (
         <>
           <IconButton icon="arrow_back" label="Back" onClick={() => back(href('home'))} />
@@ -72,7 +73,7 @@ export function PhoneTopBar({ variant, scrolled }: { variant: 'home' | 'back' | 
       )}
       <IconButton icon="auto_awesome" label="Ask Sonnar" className="sn-phone-ask" onClick={() => askStore.open()} />
       <IconButton icon="search" label="Search" onClick={() => focusLibrarySearch()} />
-      <AccountButton />
+      {variant !== 'back' && <AccountButton />}
     </div>
   )
 }

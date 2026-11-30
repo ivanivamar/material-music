@@ -132,7 +132,7 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
       <IconButton icon={saved ? 'playlist_add_check' : 'playlist_add'} label={saved ? 'Saved' : 'Save as playlist'} variant="filled" pressed={saved} onClick={save} />
       <IconButton icon={playing ? 'pause' : 'play_arrow'} label={playing ? 'Pause' : 'Play'} variant="play-lg" onClick={playAll} />
       <IconButton icon="shuffle" label="Shuffle" variant="filled" onClick={() => playMix(mix, { shuffle: true })} />
-      <IconButton icon="more_horiz" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'mix', mixId: mix.id }, e.currentTarget)} />
+      <IconButton icon="more_vert" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'mix', mixId: mix.id }, e.currentTarget)} />
     </>
   )
   const tags = dayPlan && dayPlan.tags.some((t) => t.genre) && (

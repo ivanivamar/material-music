@@ -127,7 +127,7 @@ function PlaylistView({ c, p }: { c: Catalogue; p: Playlist }) {
       {!liked && <IconButton icon={smart ? 'tune' : 'edit'} label={smart ? 'Edit rules' : 'Edit details'} variant="filled" onClick={onEdit} />}
       <IconButton icon={ctx.playing ? 'pause' : 'play_arrow'} label={ctx.playing ? 'Pause' : 'Play'} variant="play-lg" disabled={!n} onClick={onPlay} />
       <IconButton icon="shuffle" label="Shuffle" variant="filled" disabled={!n} onClick={() => playPlaylist(p.id, { shuffle: true })} />
-      <IconButton icon="more_horiz" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e.currentTarget)} />
+      <IconButton icon="more_vert" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e.currentTarget)} />
     </>
   )
 

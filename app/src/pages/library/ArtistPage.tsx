@@ -355,7 +355,7 @@ export function ArtistPage({ id }: { id: string }) {
               Radio
             </Button>
             {followBtn('lg')}
-            <IconButton icon="more_horiz" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'artist', artistId: id }, e.currentTarget)} />
+            <IconButton icon="more_vert" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'artist', artistId: id }, e.currentTarget)} />
           </div>
         </div>
       </div>

@@ -144,14 +144,14 @@ export function FullPlayerPhone() {
         </div>
       </div>
       {/* Up next / Lyrics / Related: the kit Sheet (drag the handle or the now-playing row down to close, Back / Esc
-          close it); it rests just under the top of the screen and drags up to full height */}
+          close it); it rests just under the full player's header (as on the PhonePlayerQueue board) and drags up to full height */}
       <Sheet
         open={ui.open && ui.sheet}
         onClose={() => nowPlayingStore.setSheet(false)}
         label={ui.tab === 'lyrics' ? 'Lyrics' : ui.tab === 'related' ? 'Related' : 'Up next'}
         closeButton={false}
         expandable
-        rest="34%"
+        rest="56px"
         bodyClassName="sn-fpp-sheetbody"
         header={
           <div className="sn-fpp-now">

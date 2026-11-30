@@ -58,7 +58,7 @@ const ALIASES = {
   gear: ['settings'],
   alert: ['error'],
   dj: ['auto_awesome'],
-  radio: ['sensors'],
+  radio: ['radio'],
   saveList: ['playlist_add'],
   spark: ['auto_awesome', true],
   back: ['arrow_back'],

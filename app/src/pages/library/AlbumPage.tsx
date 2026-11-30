@@ -134,7 +134,7 @@ export function AlbumPage({ id }: { id: string }) {
           <IconButton icon="favorite" label={allLiked ? 'Unlike album' : 'Like album'} variant="filled" pressed={allLiked} onClick={likeAlbum} />
           <IconButton icon={ctx.playing ? 'pause' : 'play_arrow'} label={ctx.playing ? 'Pause' : 'Play'} variant="play-lg" disabled={!ids.length} onClick={onPlay} />
           <IconButton icon="shuffle" label="Shuffle" variant="filled" disabled={!ids.length} onClick={() => playList(ids, context, { shuffle: true })} />
-          <IconButton icon="more_horiz" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'album', albumId: album.id }, e.currentTarget)} />
+          <IconButton icon="more_vert" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'album', albumId: album.id }, e.currentTarget)} />
         </>
       }
     />
