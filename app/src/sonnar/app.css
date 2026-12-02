@@ -76,7 +76,7 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 .sn-toasts { position: fixed; left: calc(var(--size-sidebar) + (100vw - var(--size-sidebar)) / 2); bottom: calc(var(--size-player) + var(--space-6)); transform: translateX(-50%); z-index: 95; align-items: center; pointer-events: none; }
 .sn-toasts:not(.toasts-shell) { left: 50%; }
 .sn-toasts > * { pointer-events: auto; }
-html[data-phone] .sn-toasts { left: 50%; width: calc(100% - var(--space-8)); bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
+html[data-phone] .sn-toasts { left: 50%; width: calc(100% - var(--space-8)); bottom: calc(150px + var(--sab)); }
 html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-toast { position: relative; overflow: hidden; touch-action: pan-y; animation: sn-toast-in var(--dur-slow) var(--ease-out) both; }
 .sn-toast.is-leaving { opacity: 0; transform: translateY(8px); transition: opacity var(--dur-med), transform var(--dur-med); }
@@ -167,9 +167,9 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 
 /* Shell (shell/AppShell.tsx, PlayerBar, PhoneBars, nowplaying/*) */
 .sn-shell.sn-app { height: 100dvh; }
-.sn-phone-screen.sn-app { position: fixed; inset: 0; padding-top: env(safe-area-inset-top, 0px); }
-.sn-phone-screen.sn-app > .sn-scroll { padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)); }
-.sn-phone-screen.sn-app > .sn-navbar { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sn-phone-screen.sn-app { position: fixed; inset: 0; padding: var(--sat) var(--sar) 0 var(--sal); }
+.sn-phone-screen.sn-app > .sn-scroll { padding-bottom: calc(150px + var(--sab)); }
+.sn-phone-screen.sn-app > .sn-navbar { padding-bottom: var(--sab); }
 .sn-phone-page { position: relative; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-2) var(--space-4) var(--space-6); }
 .sn-scroll:focus { outline: none; }
 .sn-avatar { background: var(--accent); color: var(--on-accent); }
@@ -435,18 +435,18 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-artist-hero > .sn-artist-hero-cover { width: 100%; height: 100%; object-fit: cover; filter: blur(48px) saturate(1.3) brightness(.7); transform: scale(1.2); -webkit-mask-image: none; mask-image: none; }
 
 /* Phone sheets on the kit Sheet (components/ui/Sheet.tsx): menus and pickers sit flush in the card */
-.sh-body.sn-sheetbody-flush { padding: 0 0 calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+.sh-body.sn-sheetbody-flush { padding: 0 0 var(--space-3); }
 .sh-body.sn-sheetbody-flush > .sn-menu { width: auto; box-shadow: none; background: none; padding-top: 0; }
 /* Ask Sonnar: the panel fills the sheet and scrolls inside; its composer stays above the home indicator */
 .sh-body.sn-ask-sheetbody { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .sh-body.sn-ask-sheetbody > * { flex: 1; min-height: 0; }
-.sh-body.sn-ask-sheetbody .sn-ask-foot, .sh-body.sn-ask-sheetbody form:last-child { padding-bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); }
+.sh-body.sn-ask-sheetbody .sn-ask-foot, .sh-body.sn-ask-sheetbody form:last-child { padding-bottom: var(--space-3); }
 /* Ask queue card: the DS rule for the card's text column (".sn-ask-result-head > div") also caught the cover
    mosaic and stacked its tiles into stripes; the mosaic keeps its 2 × 2 grid */
 .sn-ask-result-head > .sn-plc { display: grid; flex-direction: initial; }
 
 /* Phone full player: Up next / Lyrics / Related in the kit Sheet; the panel (tabs + list) fills it and scrolls inside */
-.sh-body.sn-fpp-sheetbody { display: flex; flex-direction: column; overflow: hidden; padding: 0 var(--space-2) env(safe-area-inset-bottom, 0px); }
+.sh-body.sn-fpp-sheetbody { display: flex; flex-direction: column; overflow: hidden; padding: 0 var(--space-2); }
 .sh-body.sn-fpp-sheetbody > .sn-full-panel { flex: 1; min-height: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; padding: 0; }
 .sn-search-top-title { margin: 0 0 var(--space-3); }
 /* Playlist rows: the number column before the cover works like an album's (play button on hover) */
@@ -467,3 +467,14 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 /* pages whose DS root carries its own phone padding (Releases, Concerts, Settings, DJ, Health, Recap) sit in the
    phone page without a second inset */
 .sn-phone-page:has(> .sn-rl.is-phone, > .sn-cx.is-phone, > .sn-set.is-phone, > .sn-djpage.is-phone, > .sn-lh.is-phone, > .sn-st.is-phone) { padding: 0; }
+
+/* Safe areas on surfaces that cover the whole phone screen (the shell pads itself in .sn-phone-screen.sn-app,
+   the sheet card in overlay.css): the full player covers the shell from the screen's very top, so it
+   pads the status bar and the gesture bar itself */
+.sn-full-sheet--phone .sn-full--phone { padding: var(--sat) var(--sar) var(--sab) var(--sal); }
+/* dialogs: bottom sheets clear the gesture bar and stop below the status bar; full-screen ones pad both */
+.sn-dlg-scrim.is-phone .sn-dlg { max-height: calc(100% - 40px - var(--sat)); padding-bottom: var(--sab); }
+.sn-dlg-layer.is-full.is-phone .sn-dlg { padding-top: var(--sat); }
+/* sign-in and first run */
+.sn-auth.is-phone .sn-auth-panel { padding-bottom: calc(24px + var(--sab)); }
+.sn-fr.is-phone { padding: var(--sat) var(--sar) var(--sab) var(--sal); }
