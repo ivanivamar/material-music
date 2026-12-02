@@ -478,3 +478,9 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 /* sign-in and first run */
 .sn-auth.is-phone .sn-auth-panel { padding-bottom: calc(24px + var(--sab)); }
 .sn-fr.is-phone { padding: var(--sat) var(--sar) var(--sab) var(--sal); }
+
+/* Phone bottom navigation: the DS gradient (.78 → .96) relies on the blur behind it; in the Android WebView the
+   content shows through too much, so the bar is nearly opaque and the blur only softens what's left */
+.sn-navbar { background: linear-gradient(180deg, rgba(14,14,17,.94), rgba(10,10,12,.99)); }
+/* the mini player floats 8px above the nav; the nav grows by the gesture bar on Android, so the player moves with it */
+.sn-phone-screen.sn-app > .sn-player-phone { bottom: calc(72px + var(--sab)); }
