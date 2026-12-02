@@ -102,11 +102,10 @@ export const nowPlayingStore = {
   },
   /**
    * The bar's Up next / Lyrics / Ask buttons. Queue and lyrics open the popup over the page; with the full
-   * player open they switch its tab instead. Ask always opens its popup (and closes the full player).
+   * player open they switch its tab instead. Ask always opens its popup, over the full player when that is open (closing Ask leaves the player as it was).
    */
   togglePanel(k: NpPanel) {
     if (k === 'ask') {
-      if (state.open && state.panel !== 'ask') nowPlayingStore.close()
       set({ panel: state.panel === 'ask' ? null : 'ask', devices: false })
       return
     }
@@ -131,10 +130,9 @@ export const nowPlayingStore = {
   setAccount(account: boolean) {
     set({ account, ...(account ? { devices: false } : {}) })
   },
-  /** phone: the Ask Sonnar sheet */
+  /** phone: the Ask Sonnar sheet (over the full player and its tab sheet, which stay as they are) */
   setAsk(ask: boolean) {
-    set({ ask, ...(ask ? { sheet: false } : {}) })
-    if (ask && state.open) nowPlayingStore.close()
+    set({ ask })
   },
   /** Nothing to show (queue cleared, signed out): close without touching history beyond our entry. */
   reset() {

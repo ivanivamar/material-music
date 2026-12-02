@@ -484,3 +484,12 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-navbar { background: linear-gradient(180deg, rgba(14,14,17,.94), rgba(10,10,12,.99)); }
 /* the mini player floats 8px above the nav; the nav grows by the gesture bar on Android, so the player moves with it */
 .sn-phone-screen.sn-app > .sn-player-phone { bottom: calc(72px + var(--sab)); }
+
+/* Solid popups (tokens.css --pop-surface / --panel-surface): the DS glass (translucent fill + backdrop blur)
+   let the page show through, most of all in the Android WebView */
+.sn-ctx, .sn-ctx-sub, .sn-dev, .sn-menu, .sn-dd-pop, .sn-search-dd, .sn-toast { background: var(--pop-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sn-ctx.is-phone, .sn-dev.is-phone, .sn-acct-menu.is-phone { background: none; }
+.sn-popup-panel, .sn-djp:not(.is-inline), .sn-full-panel, .sh-card, .sh-layer.is-glass .sh-card, .sn-dlg, .sn-rl-sheet, .sn-rl-pop .sn-rl-detail { background: var(--panel-surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.sn-popup-panel .sn-full-panel, .sh-body.sn-fpp-sheetbody > .sn-full-panel { background: none; }
+/* Ask opens over the full player (which stays open underneath) */
+.sn-popup-panel.is-ask { z-index: 9; }

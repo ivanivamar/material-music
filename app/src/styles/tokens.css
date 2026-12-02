@@ -18,3 +18,9 @@
 }
 /* a page with its own album sets style="--h: …" and this class, so its accents follow that album */
 .hue-scope { --hc: 1; }
+/* Popups (menus, popovers, panels, sheets, dialogs, toasts) are solid: nothing shows through them.
+   The scrim behind modal ones stays dimmed. */
+:root {
+  --pop-surface: var(--surface-2);
+  --panel-surface: var(--surface-1);
+}
