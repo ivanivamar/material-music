@@ -93,3 +93,4 @@
 .mn-label { padding: var(--space-2) var(--space-4) var(--space-1); flex: none; }
 .sh-body.mn-sheet .sn-menu-item { height: auto; min-height: 52px; padding: 0 var(--space-6); gap: var(--space-6); }
 .mn .sn-menu-item, .mn-sheet .sn-menu-item { width: 100%; flex: none; text-align: left; cursor: pointer; }
+.sh-card [data-sheet-scroll] { overscroll-behavior: contain; }

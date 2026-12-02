@@ -21,6 +21,7 @@ import { IconButton } from './Button'
 import { Portal, useOverlayKeys, usePresence } from './overlay'
 import { gsap } from '../../lib/gsap'
 import { drag, dragFade, grab, px, release, Velocity } from '../../lib/drag'
+import { decideBodyGesture, listsAtTop, type ScrollBox } from './sheetGesture'
 
 const CLOSE_PX = 120
 const EXPAND_PX = 60
@@ -246,8 +247,8 @@ export function Sheet({
       if (e.touches.length !== 1 || !body) return
       const target = e.target as Element
       if (target.closest(NO_DRAG)) return
-      const scroller = target.closest('.sh-body, [data-sheet-scroll]')
-      if (scroller && scroller.scrollTop > 0) return
+      // any list between the finger and the sheet that isn't at its top gets the whole touch
+      if (!listsAtTop(target as unknown as ScrollBox, card as unknown as ScrollBox, (el) => getComputedStyle(el as unknown as Element).overflowY)) return
       bodyArmed = true
       const t = e.touches[0]
       begin(t.clientX, t.clientY, e.timeStamp, false, false)
@@ -255,11 +256,15 @@ export function Sheet({
     const onTouchMove = (e: TouchEvent) => {
       if (!bodyArmed) return
       const t = e.touches[0]
-      // only a downward pull takes over; an upward one is a normal scroll
-      if (!g.moved && t.clientY - g.y0 < -SLOP) {
-        bodyArmed = g.on = false
-        if (g.pinned) release_(false, 0)
-        return
+      // decided once per touch: only a downward pull takes over; up or sideways is the list's
+      if (!g.moved) {
+        const d = decideBodyGesture(t.clientX - g.x0, t.clientY - g.y0, SLOP)
+        if (d === 'pending') return
+        if (d === 'scroll') {
+          bodyArmed = g.on = false
+          if (g.pinned) release_(false, 0)
+          return
+        }
       }
       if (move(t.clientX, t.clientY, e.timeStamp) && e.cancelable) e.preventDefault()
       if (!g.on) bodyArmed = false
