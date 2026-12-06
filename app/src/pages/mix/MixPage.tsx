@@ -184,6 +184,7 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
             dim={unavailable}
             onPlay={() => playFrom(t)}
             onMore={(e) => actions.menu({ kind: 'track', trackId: t.id }, e)}
+            phoneTarget={{ kind: 'track', trackId: t.id }}
             end={dayPlan && !phone ? <IconButton icon="visibility_off" label="Not in my Day mix" size="sm" className="sn-track-more" onClick={(e) => (e.stopPropagation(), hideRow(t))} /> : undefined}
             rowProps={phone ? undefined : (trackDrag(() => [t.id], `${t.title} · ${t.artist}`) as never)}
           />

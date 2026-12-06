@@ -4,7 +4,8 @@
  * Library → Songs.
  *
  * Desktop row:  [grip] # [cover] Title / sub · column A · mono column B · ♥ · ↓ · 3:42 · ⋯
- * Phone row:    [cover | #] Title / (♥) sub · meta · [grip | ⋯]
+ * Phone row:    [cover | #] Title / (♥) sub · meta · [grip | ⋯]. Hold for actions,
+ * swipe right to like / unlike; playlist entries can also be swiped left to remove.
  *
  * The columns a list shows are set by its container class (`.sl-album`, `.sl-pl`, …) through
  * `--slc`; a cell is only drawn when its prop is given, so a list passes the same props to every row.

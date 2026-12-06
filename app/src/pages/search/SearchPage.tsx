@@ -221,6 +221,7 @@ export function SearchPage() {
         playing={ctx.playing}
         onPlay={() => playTracks(songIds, i, query)}
         onMore={(e) => actions.menu({ kind: 'track', trackId: t.id }, e)}
+        phoneTarget={{ kind: 'track', trackId: t.id }}
         rowProps={phone ? undefined : trackDrag(() => [t.id], t.title)}
       />
     )

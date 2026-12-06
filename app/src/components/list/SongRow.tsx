@@ -10,6 +10,11 @@ import { Icon } from '../../design/icons'
 import { useLazyCover } from '../../lib/covers'
 import { playerStore } from '../../state/player'
 import { isTouch } from '../../state/viewport'
+import { actions, type ActionTarget } from '../../actions/actions'
+import { setLike } from '../../actions/ops'
+import { useToast } from '../ui'
+import { isLiked, useIsLiked } from '../../state/likes'
+import { useTrackGesture } from './useTrackGesture'
 
 /** An album cover in a row (lazy: loads when the row comes near the screen). */
 export function RowCover({ fileId, size }: { fileId: string | null | undefined; size?: number }) {
@@ -54,6 +59,9 @@ export interface SongRowProps {
   phone?: boolean
   onPlay?: () => void
   onMore?: (e: MouseEvent) => void
+  /** Phone gestures for a library track; playlist context keeps its actions in the sheet. */
+  phoneTarget?: Extract<ActionTarget, { kind: 'track' }>
+  onSwipeRemove?: () => void
   /** drag handle: desktop at the start, phone at the end (in place of more) */
   grip?: ReactNode
   /** replaces the more button (e.g. remove a missing song) */
@@ -64,7 +72,16 @@ export interface SongRowProps {
 }
 
 export function SongRow(p: SongRowProps) {
-  const { n, art, title, sub, colA, colB, isNew, like, liked, download, time, meta, current, playing, played, dim, phone, onPlay, onMore, grip, end, className, style, rowProps, numbered: withNum } = p
+  const { n, art, title, sub, colA, colB, isNew, like, liked, download, time, meta, current, playing, played, dim, phone, onPlay, onMore, phoneTarget, onSwipeRemove, grip, end, className, style, rowProps, numbered: withNum } = p
+  const toast = useToast()
+  const phoneLiked = useIsLiked(phoneTarget?.trackId)
+  const { dx, swiping, down, move, end: endGesture, clickCapture } = useTrackGesture({
+    enabled: !!phone && (!!phoneTarget || !!onSwipeRemove),
+    exclude: 'button, .sn-track-grip',
+    onHold: phoneTarget ? () => actions.menu(phoneTarget) : undefined,
+    onRemove: onSwipeRemove,
+    onLike: phoneTarget ? () => setLike(toast, phoneTarget.trackId, !isLiked(phoneTarget.trackId)) : undefined,
+  })
   const numbered = n !== undefined && art === undefined
   const cls = ['sn-track', numbered && 'sn-track--album', phone && 'is-phone', current && 'is-current', played && 'is-played', dim && 'is-unavailable', className, rowProps?.className]
     .filter(Boolean)
@@ -119,13 +136,18 @@ export function SongRow(p: SongRowProps) {
     if (like !== undefined || download !== undefined) cols.push('auto')
     cols.push('56px')
   }
-  return (
+  const row = (
     <div
       {...rowProps}
-      className={cls}
-      style={{ gridTemplateColumns: cols.join(' '), ...style }}
+      className={`${cls}${swiping ? ' is-swiping' : ''}`}
+      style={{ gridTemplateColumns: cols.join(' '), ...style, ...(dx ? { transform: `translate3d(${dx}px, 0, 0)` } : {}) }}
       role="listitem"
       tabIndex={0}
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={endGesture}
+      onPointerCancel={endGesture}
+      onClickCapture={clickCapture}
       onClick={(e) => {
         if ((e.target as HTMLElement).closest('a, button')) return
         if (phone || isTouch()) toggleOrPlay()
@@ -140,7 +162,7 @@ export function SongRow(p: SongRowProps) {
       onContextMenu={(e) => {
         if (!onMore) return
         e.preventDefault()
-        onMore(e)
+        if (!phoneTarget || !phone) onMore(e)
       }}
     >
       {!phone && grip !== undefined && <span className="sn-track-grip">{grip}</span>}
@@ -170,7 +192,7 @@ export function SongRow(p: SongRowProps) {
       {phone ? (
         <>
           {meta != null && <span className="sn-track-dur">{meta}</span>}
-          {grip !== undefined ? <span className="sn-track-grip">{grip}</span> : <span className="sn-track-end">{more}</span>}
+          {end != null ? <span className="sn-track-end">{end}</span> : grip !== undefined ? <span className="sn-track-grip">{grip}</span> : <span className="sn-track-end">{more}</span>}
         </>
       ) : (
         <>
@@ -186,6 +208,16 @@ export function SongRow(p: SongRowProps) {
           {more}
         </>
       )}
+    </div>
+  )
+  if (!phone || (!phoneTarget && !onSwipeRemove)) return row
+  return (
+    <div className="sn-track-swipe">
+      <div className={`sn-queue-swipe-under ${dx < 0 ? 'is-remove' : 'is-like'}`} aria-hidden style={{ opacity: dx === 0 ? 0 : 1 }}>
+        {dx > 0 && <span><Icon name="heart" filled={phoneLiked} /> {phoneLiked ? 'Unlike' : 'Like'}</span>}
+        {dx < 0 && <span>Remove <Icon name="close" /></span>}
+      </div>
+      {row}
     </div>
   )
 }

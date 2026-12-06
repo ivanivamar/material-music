@@ -5,7 +5,9 @@
  */
 import { useMemo } from 'react'
 import { actions, trackDrag } from '../../actions/actions'
+import { removeFromPlaylist } from '../../actions/ops'
 import { LikeButton } from '../../components/LikeButton'
+import { IconButton, useToast } from '../../components/ui'
 import { ListHead, ListWindow, RowCover, SongRow, type ListGroup } from '../../components/list/SongList'
 import { fmtClock, playsLabel } from '../../components/list/listUtils'
 import type { Catalogue } from '../../state/library'
@@ -45,6 +47,7 @@ export function LikedList({
   query?: string
   onPlayIds: (ids: string[], start: number) => void
 }) {
+  const toast = useToast()
   const items = useMemo(() => {
     let list: Item[] = rows.map((r, i) => ({ r, i, at: Date.parse(r.entry.addedAt) || 0 }))
     const q = query.trim().toLowerCase()
@@ -106,6 +109,9 @@ export function LikedList({
               dim={!t}
               onPlay={t ? () => onPlayIds(playable, Math.max(0, playable.indexOf(t.id))) : undefined}
               onMore={t ? (e) => actions.menu({ kind: 'track', trackId: t.id, playlistId: LIKED_ID, entryId: x.r.entry.entryId }, e) : undefined}
+              phoneTarget={t ? { kind: 'track', trackId: t.id, playlistId: LIKED_ID, entryId: x.r.entry.entryId } : undefined}
+              onSwipeRemove={() => removeFromPlaylist(toast, LIKED_ID, [x.r.entry.entryId])}
+              end={!t ? <IconButton icon="x" label="Remove from Liked songs" size="sm" onClick={() => removeFromPlaylist(toast, LIKED_ID, [x.r.entry.entryId])} /> : undefined}
               rowProps={t && !phone ? (trackDrag(() => [t.id], `${t.title} · ${t.artist}`) as never) : undefined}
             />
           )

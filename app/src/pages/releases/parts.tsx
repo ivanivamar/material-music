@@ -10,6 +10,7 @@ import { stopPreview, togglePreview, usePreview } from '../../state/preview'
 import { releasesStore } from '../../state/releases'
 import { countdown, fmtRelShort, isOwned, type FeedItem } from '../../state/releaseViews'
 import { playList } from '../library/playback'
+import { releaseSwipeAction } from './swipeGesture'
 
 /* ── Labels ──────────────────────────────────────────── */
 
@@ -286,8 +287,6 @@ export const Countdown = ({ item, short }: { item: FeedItem; short?: boolean }) 
 
 /* ── Phone row: drag right = seen, left = dismiss, tap = sheet ── */
 
-const SWIPE = 90
-
 export function SwipeRow({
   children,
   seenWord,
@@ -304,9 +303,11 @@ export function SwipeRow({
   const [dx, setDx] = useState(0)
   const [drag, setDrag] = useState(false)
   const g = useRef<{ x: number; y: number; id: number; axis: 'x' | 'y' | null; dx: number } | null>(null)
+  const suppressClick = useRef(false)
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button > 0) return
+    suppressClick.current = false
     g.current = { x: e.clientX, y: e.clientY, id: e.pointerId, axis: null, dx: 0 }
   }
   const move = (e: PointerEvent<HTMLDivElement>) => {
@@ -332,15 +333,18 @@ export function SwipeRow({
   }
   const up = (e: PointerEvent<HTMLDivElement>) => {
     const s = g.current
-    g.current = null
     if (!s || s.id !== e.pointerId) return
+    g.current = null
     setDrag(false)
-    if (!s.axis) {
-      if (e.type === 'pointerup') onTap()
+    const action = releaseSwipeAction(s.dx, e.type === 'pointercancel')
+    if (e.type === 'pointercancel') {
+      setDx(0)
       return
     }
+    if (!s.axis) return
     if (s.axis !== 'x') return
-    if (s.dx < -SWIPE) {
+    suppressClick.current = true
+    if (action === 'dismiss') {
       setDx(-480)
       window.setTimeout(() => {
         onDismiss()
@@ -348,7 +352,7 @@ export function SwipeRow({
       }, 260)
       return
     }
-    if (s.dx > SWIPE) onSeen()
+    if (action === 'seen') onSeen()
     setDx(0)
   }
 
@@ -373,8 +377,16 @@ export function SwipeRow({
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
+        onClick={(e) => {
+          if (suppressClick.current) {
+            suppressClick.current = false
+            e.preventDefault()
+            return
+          }
+          onTap()
+        }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
+          if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
             e.preventDefault()
             onTap()
           }

@@ -413,6 +413,7 @@ function Table({
           phone={phone}
           onPlay={() => onPlay(r, i)}
           onRemove={() => onRemove(r)}
+          fixed={!!fixed}
           dragProps={
             fixed || p.smart || p.id === LIKED_ID
               ? // smart rows / Liked songs (newest first) can't be reordered; they still drag onto a sidebar playlist
@@ -445,6 +446,7 @@ function Row({
   phone,
   onPlay,
   onRemove,
+  fixed,
   dragProps,
   onGripDown,
 }: {
@@ -462,6 +464,7 @@ function Row({
   phone: boolean
   onPlay: () => void
   onRemove: () => void
+  fixed: boolean
   dragProps: { draggable: boolean; onDragStart: (e: DragEvent) => void; onDragOver: (e: DragEvent) => void; onDragEnd: () => void } | null
   onGripDown: (e: ReactPointerEvent) => void
 }) {
@@ -511,9 +514,11 @@ function Row({
       dim={missing}
       onPlay={t ? onPlay : undefined}
       onMore={target ? (e) => actions.menu(target, e) : undefined}
+      phoneTarget={target ?? undefined}
+      onSwipeRemove={!p.smart ? onRemove : undefined}
       end={missing ? <IconButton icon="x" label="Remove from playlist" size="sm" onClick={(e) => (e.stopPropagation(), onRemove())} /> : undefined}
       grip={
-        !reorder ? undefined : phone ? (
+        !reorder || fixed ? undefined : phone ? (
           <span className="sn-pl-grip" aria-label="Drag to reorder" role="button" tabIndex={-1} onPointerDown={onGripDown}>
             <Icon name="drag_indicator" />
           </span>

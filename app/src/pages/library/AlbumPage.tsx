@@ -168,6 +168,7 @@ export function AlbumPage({ id }: { id: string }) {
                   playing={ctx.playing}
                   onPlay={() => playAt(i)}
                   onMore={(e) => actions.menu({ kind: 'track', trackId: t.id }, e)}
+                  phoneTarget={{ kind: 'track', trackId: t.id }}
                   rowProps={phone ? undefined : trackDrag(() => [t.id], `${t.title} · ${t.artist}`)}
                 />
               )

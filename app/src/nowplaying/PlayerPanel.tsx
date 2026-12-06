@@ -28,7 +28,8 @@ import { askStore } from '../ask/askStore'
 import { contextLine } from './player'
 import { Lyrics } from './Lyrics'
 import { albumHref } from '../shell/routes'
-import { queueDropIndex, queueGestureAxis, queueSwipeAction } from './queueGesture'
+import { queueDropIndex } from './queueGesture'
+import { useTrackGesture } from '../components/list/useTrackGesture'
 
 /** rows shown around the current song (a whole library can be queued) */
 const SHOW_PLAYED = 30
@@ -41,61 +42,17 @@ function QueueRow({ c, id, abs, state, phone, dragging, dropLine, onGripDown, on
   const p = usePlayer()
   const liked = useIsLiked(id)
   const toast = useToast()
-  const [dx, setDx] = useState(0)
-  const [swiping, setSwiping] = useState(false)
-  const gesture = useRef<{ id: number; x: number; y: number; axis: 'x' | 'y' | null; dx: number; held: boolean; timer: number; queue: string[] } | null>(null)
-  const suppressClick = useRef(false)
-  useEffect(() => () => {
-    if (gesture.current) window.clearTimeout(gesture.current.timer)
-  }, [])
-  if (!t) return null
-  const album = c?.albums[t.albumId]
   const cur = state === 'current'
   const likeable = !isPreviewId(id)
-  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (!phone || e.pointerType === 'mouse' || !e.isPrimary || (e.target as Element).closest('.sn-queue-grip')) return
-    suppressClick.current = false
-    const g = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: null as 'x' | 'y' | null, dx: 0, held: false, timer: 0, queue: p.queue }
-    g.timer = window.setTimeout(() => {
-      g.held = true
-      suppressClick.current = true
-      actions.menu({ kind: 'track', trackId: id })
-    }, 500)
-    gesture.current = g
-  }
-  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const g = gesture.current
-    if (!g || g.id !== e.pointerId || g.held) return
-    const x = e.clientX - g.x
-    if (!g.axis) {
-      g.axis = queueGestureAxis(x, e.clientY - g.y)
-      if (!g.axis) return
-      window.clearTimeout(g.timer)
-      if (g.axis === 'x') {
-        e.currentTarget.setPointerCapture(e.pointerId)
-        setSwiping(true)
-      }
-    }
-    if (g.axis !== 'x') return
-    g.dx = Math.max(cur ? 0 : -170, Math.min(likeable ? 170 : 0, x))
-    setDx(g.dx)
-  }
-  const end = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const g = gesture.current
-    if (!g || g.id !== e.pointerId) return
-    window.clearTimeout(g.timer)
-    gesture.current = null
-    setSwiping(false)
-    setDx(0)
-    if (g.axis === 'x') {
-      suppressClick.current = true
-      if (e.type === 'pointerup') {
-        const action = queueSwipeAction(g.dx, !cur, likeable)
-        if (action === 'remove' && playerStore.get().queue === g.queue) playerStore.remove(abs)
-        if (action === 'like') setLike(toast, id, !isLiked(id))
-      }
-    }
-  }
+  const { dx, swiping, down, move, end, clickCapture } = useTrackGesture({
+    enabled: phone,
+    exclude: '.sn-queue-grip',
+    onHold: () => actions.menu({ kind: 'track', trackId: id }),
+    onRemove: cur ? undefined : () => { if (playerStore.get().queue === p.queue) playerStore.remove(abs) },
+    onLike: likeable ? () => setLike(toast, id, !isLiked(id)) : undefined,
+  })
+  if (!t) return null
+  const album = c?.albums[t.albumId]
   const row = (
     <div
       className={`sn-queue-item ${state ? `is-${state}` : ''} ${dragging ? 'is-dragging' : ''} ${dropLine ? `is-drop-${dropLine}` : ''} ${swiping ? 'is-swiping' : ''}`}
@@ -112,12 +69,7 @@ function QueueRow({ c, id, abs, state, phone, dragging, dropLine, onGripDown, on
       onPointerMove={move}
       onPointerUp={end}
       onPointerCancel={end}
-      onClickCapture={(e) => {
-        if (!phone || !suppressClick.current) return
-        suppressClick.current = false
-        e.preventDefault()
-        e.stopPropagation()
-      }}
+      onClickCapture={clickCapture}
       onClick={(e) => {
         if (!phone || (e.target as Element).closest('button')) return
         if (cur) playerStore.toggle()
@@ -158,7 +110,7 @@ function QueueRow({ c, id, abs, state, phone, dragging, dropLine, onGripDown, on
   if (!phone) return row
   return (
     <div className="sn-queue-swipe">
-      <div className={`sn-queue-swipe-under ${dx < 0 ? 'is-remove' : 'is-like'}`} aria-hidden>
+      <div className={`sn-queue-swipe-under ${dx < 0 ? 'is-remove' : 'is-like'}`} aria-hidden style={{ opacity: dx === 0 ? 0 : 1 }}>
         {dx > 0 && <span><Icon name="heart" filled={liked} /> {liked ? 'Unlike' : 'Like'}</span>}
         {dx < 0 && <span>Remove <Icon name="close" /></span>}
       </div>

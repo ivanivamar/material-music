@@ -378,7 +378,7 @@ function Row({ item, act, online, onOpen, onDetails, phone, selected }: { item: 
   const stop = (e: MouseEvent) => e.stopPropagation()
   const facts = `${relFacts(item)} · ${agoLabel(item).toLowerCase()}`
   return (
-    <div className={`sn-rl-row ${selected ? 'is-selected' : ''} ${seen && !owned ? 'is-seen' : ''} ${phone ? 'is-phone' : ''}`} role="button" tabIndex={0} onClick={() => onOpen(item)} onKeyDown={(e) => e.key === 'Enter' && onOpen(item)}>
+    <div className={`sn-rl-row ${selected ? 'is-selected' : ''} ${seen && !owned ? 'is-seen' : ''} ${phone ? 'is-phone' : ''}`} role={phone ? undefined : 'button'} tabIndex={phone ? undefined : 0} onClick={phone ? undefined : () => onOpen(item)} onKeyDown={phone ? undefined : (e) => e.key === 'Enter' && onOpen(item)}>
       <span className="sn-art">
         <ReleaseCover item={item} size="sm" />
         {item.status === 'acq' && <MatchingVeil compact />}

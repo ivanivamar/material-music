@@ -123,6 +123,14 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-empty-ic .sn-icon { font-size: 32px; }
 .sn-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); margin-top: var(--space-2); }
 .sn-card-more .sn-icon-btn--overlay { width: 32px; height: 32px; }
+.sn-card-play, .sn-card-more, .sn-quick .sn-icon-btn { pointer-events: none; }
+.sn-card:hover .sn-card-play, .sn-card.is-hover .sn-card-play, .sn-card.is-playing .sn-card-play,
+.sn-card:hover .sn-card-more, .sn-card.is-hover .sn-card-more,
+.sn-quick:hover .sn-icon-btn, .sn-quick.is-hover .sn-icon-btn { pointer-events: auto; }
+@media (hover: none) {
+  .sn-card-play, .sn-card-more { display: none; }
+  .sn-quick .sn-icon-btn { opacity: 1; pointer-events: auto; }
+}
 
 /* Song lists (components/list/SongRow.tsx) */
 .sn-track { cursor: default; }
@@ -183,14 +191,15 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-queue-item.is-drop-before { box-shadow: inset 0 2px var(--accent); }
 .sn-queue-item.is-drop-after { box-shadow: inset 0 -2px var(--accent); }
 @media (max-width: 767px) {
-  .sn-queue-swipe { position: relative; overflow: hidden; border-radius: var(--radius-sm); }
+  .sn-queue-swipe, .sn-track-swipe { position: relative; overflow: hidden; border-radius: var(--radius-sm); }
   .sn-queue-swipe-under { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--space-4); font: 600 13px/18px var(--font-sans); }
   .sn-queue-swipe-under span { display: inline-flex; align-items: center; gap: 6px; }
   .sn-queue-swipe-under.is-like { justify-content: flex-start; background: var(--accent); color: var(--on-accent); }
   .sn-queue-swipe-under.is-remove { justify-content: flex-end; background: var(--danger); color: var(--on-accent); }
-  .sn-queue-swipe .sn-queue-item { background: var(--canvas); touch-action: pan-y; transition: transform var(--dur-fast) var(--ease-std); user-select: none; -webkit-user-select: none; }
+  .sn-queue-swipe .sn-queue-item, .sn-track-swipe .sn-track { background: var(--canvas); touch-action: pan-y; transition: transform var(--dur-fast) var(--ease-std); user-select: none; -webkit-user-select: none; }
   .sn-queue-swipe .sn-queue-item.is-current { background: color-mix(in oklab, var(--accent) 16%, var(--canvas)); }
-  .sn-queue-swipe .sn-queue-item.is-swiping { transition: none; }
+  .sn-track-swipe .sn-track.is-current { background: color-mix(in oklab, var(--ink) 10%, var(--canvas)); }
+  .sn-queue-swipe .sn-queue-item.is-swiping, .sn-track-swipe .sn-track.is-swiping { transition: none; }
   .sn-queue-swipe .sn-queue-actions, .sn-queue-swipe .sn-queue-item:hover .sn-queue-actions { display: none; }
   .sn-queue-swipe .sn-queue-item:hover .sn-track-dur { display: inline; }
   .sn-queue-grip { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink-secondary); touch-action: none; cursor: grab; }
