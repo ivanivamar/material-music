@@ -7,9 +7,9 @@
  *
  * Phone: over the whole screen: header (close, where it plays from, devices, more), cover, title with the
  * quality badge, artist • album, Ask Sonnar and like, the seek bar, transport, and Up next / Lyrics / Related
- * tabs that pull up a sheet over the player. Swipe down to close.
+ * tabs that pull up a sheet over the player. Swipe the cover to change tracks, or down to close.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type PointerEvent } from 'react'
 import { Art, IconButton, QualityBadge, SeekBar, Sheet, qualityKind, qualityLabel } from '../components/ui'
 import { Icon } from '../design/icons'
 import { LikeButton } from '../components/LikeButton'
@@ -25,6 +25,8 @@ import { useFixedOrder, usePlayPause } from './parts'
 import { contextLine, useCurrent, useDuration } from './player'
 import { useSwipeDown } from './swipe'
 import { NowSubLinks } from '../shell/PlayerBar'
+import { drag, grab, release } from '../lib/drag'
+import { coverSwipeAxis, coverSwipeDirection } from './coverGesture'
 
 /** the blurred, saturated copy of the cover behind the player */
 function Ambience({ cover }: { cover: string | null }) {
@@ -75,6 +77,54 @@ function PhoneSeek() {
   return <SeekBar position={pos} duration={duration} onSeek={(s) => playerStore.seek(s)} />
 }
 
+function PhoneCover({ cover, enabled }: { cover?: string | null; enabled: boolean }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const gesture = useRef<{ id: number; x: number; y: number; dx: number; axis: 'horizontal' | 'vertical' | null; queue: string[]; index: number } | null>(null)
+  useEffect(() => {
+    if (enabled) return
+    gesture.current = null
+    if (ref.current) release(ref.current, 0, { axis: 'x', clear: true })
+  }, [enabled])
+
+  const down = (e: PointerEvent<HTMLDivElement>) => {
+    if (!enabled || !e.isPrimary || e.pointerType === 'mouse') return
+    const { queue, index } = playerStore.get()
+    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, axis: null, queue, index }
+  }
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    if (!g || g.id !== e.pointerId) return
+    const dx = e.clientX - g.x
+    if (!g.axis) {
+      g.axis = coverSwipeAxis(dx, e.clientY - g.y)
+      if (g.axis === 'horizontal') {
+        e.currentTarget.setPointerCapture(e.pointerId)
+        grab(e.currentTarget, 'x')
+      }
+    }
+    if (g.axis !== 'horizontal') return
+    g.dx = dx
+    drag(e.currentTarget, Math.max(-e.currentTarget.offsetWidth / 3, Math.min(e.currentTarget.offsetWidth / 3, dx)), 'x')
+  }
+  const end = (e: PointerEvent<HTMLDivElement>) => {
+    const g = gesture.current
+    if (!g || g.id !== e.pointerId) return
+    gesture.current = null
+    if (g.axis !== 'horizontal') return
+    release(e.currentTarget, 0, { axis: 'x', clear: true })
+    const current = playerStore.get()
+    if (e.type !== 'pointerup' || current.queue !== g.queue || current.index !== g.index) return
+    const direction = coverSwipeDirection(g.dx)
+    if (direction === 'next') playerStore.next()
+    else if (direction === 'back') playerStore.back()
+  }
+  return (
+    <div ref={ref} className="sn-cover-swipe" onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+      <Art fileId={cover} placeholder="album" />
+    </div>
+  )
+}
+
 export function FullPlayerPhone() {
   const ui = useNowPlayingUi()
   const { p, id, track, album } = useCurrent()
@@ -107,7 +157,7 @@ export function FullPlayerPhone() {
           </div>
         </header>
         <div className="sn-full-phone-body">
-          <Art fileId={album?.cover} placeholder="album" />
+          <PhoneCover cover={album?.cover} enabled={ui.open && !ui.sheet && !ui.devices} />
           <div className="sn-full-meta">
             <div className="txt">
               <h2 className="sn-full-title">

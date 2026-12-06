@@ -180,6 +180,21 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-player-on .sn-icon { font-size: 18px; }
 .sn-queue-art { all: unset; cursor: pointer; display: grid; border-radius: var(--radius-xs); }
 .sn-queue-more { margin: 0; padding: var(--space-4) var(--space-2); font: 400 13px/18px var(--font-sans); color: var(--ink-tertiary); text-align: center; }
+.sn-queue-item.is-drop-before { box-shadow: inset 0 2px var(--accent); }
+.sn-queue-item.is-drop-after { box-shadow: inset 0 -2px var(--accent); }
+@media (max-width: 767px) {
+  .sn-queue-swipe { position: relative; overflow: hidden; border-radius: var(--radius-sm); }
+  .sn-queue-swipe-under { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 var(--space-4); font: 600 13px/18px var(--font-sans); }
+  .sn-queue-swipe-under span { display: inline-flex; align-items: center; gap: 6px; }
+  .sn-queue-swipe-under.is-like { justify-content: flex-start; background: var(--accent); color: var(--on-accent); }
+  .sn-queue-swipe-under.is-remove { justify-content: flex-end; background: var(--danger); color: var(--on-accent); }
+  .sn-queue-swipe .sn-queue-item { background: var(--canvas); touch-action: pan-y; transition: transform var(--dur-fast) var(--ease-std); user-select: none; -webkit-user-select: none; }
+  .sn-queue-swipe .sn-queue-item.is-current { background: color-mix(in oklab, var(--accent) 16%, var(--canvas)); }
+  .sn-queue-swipe .sn-queue-item.is-swiping { transition: none; }
+  .sn-queue-swipe .sn-queue-actions, .sn-queue-swipe .sn-queue-item:hover .sn-queue-actions { display: none; }
+  .sn-queue-swipe .sn-queue-item:hover .sn-track-dur { display: inline; }
+  .sn-queue-grip { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--ink-secondary); touch-action: none; cursor: grab; }
+}
 .sn-panel-empty { display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-12) var(--space-6); text-align: center; color: var(--ink-secondary); }
 .sn-panel-empty .sn-icon { font-size: 40px; color: var(--ink-tertiary); }
 .sn-panel-empty p { margin: 0; font: 400 14px/20px var(--font-sans); }
