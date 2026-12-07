@@ -1,36 +1,34 @@
 /**
  * Ask Sonnar (DS AskPanel / AskSheet): a chat about your own music, and the DJ's booth.
  * Desktop: the popup over the page from the spark in the player bar. Phone: a bottom sheet.
- *   start       What do you feel like?, the DJ card (Start, Start from …, or On air with Open), suggestions in
- *               three groups (Make a mix, What plays next, Ask about it), what's playing, the input
+ *   start       What do you feel like?, the DJ card, library-based suggestions and the input
  *   thinking    your message and a thinking line
- *   chat        the answer; a queue answer shows a result card (cover, name, 6 to 9 songs, length; the songs
+ *   chat        the answer; a queue answer shows a result card (cover, name, up to 9 songs, length; the songs
  *               stay hidden; Play now, Play next, Save as playlist), follow-ups and thumbs
  *   dj          On air strip (where it started, how long, voice, settings, Stop); the DJ's lines, what played,
  *               the current song, your requests and its answers, then "Next song: a surprise"; steer chips
  *   djsettings  talks between songs and voice volume, where it picks from, mobile data (phone), what it has
  *               learned with Forget it, Stop the DJ
  */
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Art, Button, Chip, Eq, IconButton, Sheet, Slider, Toggle, useToast } from '../components/ui'
 import { Icon, type IconName } from '../design/icons'
 import { CoverMosaic } from '../pages/playlists/PlaylistCover'
 import { createPlaylist, queueTracks } from '../actions/ops'
 import { useLibrary } from '../state/library'
 import { playerStore, usePlayer, isIntroId } from '../state/player'
-import { djLearned, djStore, sessionIdOf, useDj } from '../state/dj'
+import { djLearned, djLibrary, djStore, sessionIdOf, useDj } from '../state/dj'
 import { useDjView } from '../state/djUi'
-import { DJ_TYPES, type DjType } from '../dj/engine'
+import { useGenres } from '../state/genres'
+import { useHistory } from '../state/history'
+import { useLikedIndex } from '../state/likes'
+import { DJ_TYPES, seeded, type DjType } from '../dj/engine'
 import { isNative } from '../native/bridge'
 import { fmtLength } from '../state/views'
 import { askStore, useAsk } from './askStore'
 import type { AskCard, AskMsg } from './answer'
+import { suggestions } from './mix'
 
-const SUGGEST: [string, IconName, string[]][] = [
-  ['Make a mix', 'queue_music', ['A rainy afternoon, nothing too loud', 'Songs I added but never played', 'Songs I haven’t played in a while']],
-  ['What plays next', 'playlist_play', ['More like this song next', 'Stop after this album', 'Only Hi-Res for the rest of the queue']],
-  ['Ask about it', 'help', ['What is this song about?', 'What did I play most this year?']],
-]
 const FROM: [string, DjType | null][] = [
   ['Anything', null],
   ['Never played', 'never'],
@@ -97,6 +95,19 @@ function BotMsg({ m, last }: { m: AskMsg; last: boolean }) {
       <Spark />
       <div className="sn-ask-bot-body">
         <p>{m.text}</p>
+        {m.recipeLabels && (
+          <div className="sn-ask-recipe">
+            <span className="sn-ask-k">Mix recipe</span>
+            <div className="sn-ask-follow">
+              {m.recipeLabels.length ? m.recipeLabels.map((label) => last ? (
+                <button key={`${label.kind}-${label.value ?? ''}`} type="button" className="sn-ask-chip is-small" aria-label={`Remove ${label.text} from mix`} onClick={() => askStore.removeConstraint(label)}>
+                  {label.text} ×
+                </button>
+              ) : <span key={`${label.kind}-${label.value ?? ''}`} className="sn-ask-chip is-small">{label.text}</span>) : <span>Any songs in your library</span>}
+            </div>
+            {last && m.recipeLabels.length > 0 && <span>Tap a constraint to remove it.</span>}
+          </div>
+        )}
         {m.card && <ResultCard card={m.card} />}
         {last && (m.follow?.length || m.card) && (
           <div className="sn-ask-follow">
@@ -376,13 +387,20 @@ export function AskPanel({ phone }: { phone?: boolean }) {
   const ask = useAsk()
   const run = useDj().run
   const { data } = useLibrary()
+  useGenres()
+  useHistory()
+  useLikedIndex()
   const p = usePlayer()
   const [text, setText] = useState('')
+  const [ideaRotation, setIdeaRotation] = useState(0)
   const bodyRef = useRef<HTMLDivElement>(null)
   const mode = ask.mode
   const dj = mode === 'dj' || mode === 'djsettings'
   const cur = p.index >= 0 && data ? data.tracks[p.queue[p.index]] : undefined
   const artist = cur?.artist
+  const hasCurrent = !!cur
+  const lib = djLibrary()
+  const ideas = useMemo(() => suggestions(lib, hasCurrent, seeded(ask.suggestionEpoch), ideaRotation), [lib, hasCurrent, ask.suggestionEpoch, ideaRotation])
 
   useEffect(() => {
     if (bodyRef.current) bodyRef.current.scrollTop = mode === 'start' || mode === 'djsettings' ? 0 : bodyRef.current.scrollHeight
@@ -390,7 +408,7 @@ export function AskPanel({ phone }: { phone?: boolean }) {
 
   const send = (e?: FormEvent) => {
     e?.preventDefault()
-    if (!text.trim()) return
+    if (!text.trim() || mode === 'thinking') return
     if (mode === 'dj') askStore.tellDj(text)
     else askStore.ask(text)
     setText('')
@@ -414,21 +432,21 @@ export function AskPanel({ phone }: { phone?: boolean }) {
         </div>
       </div>
       <DjCard />
-      {SUGGEST.map(([group, icon, items]) => (
-        <section key={group} className="sn-ask-group">
-          <span className="sn-ask-k">
-            <Icon name={icon} />
-            {group}
-          </span>
+      {ideas.length > 0 && (
+        <section className="sn-ask-group">
+          <div className="sn-ask-ideas-head">
+            <span className="sn-ask-k"><Icon name="auto_awesome" /> Ideas from your library</span>
+            <IconButton icon="refresh" label="Refresh suggestions" size="sm" onClick={() => setIdeaRotation((n) => n + 1)} />
+          </div>
           <div className="sn-ask-chips">
-            {items.map((s) => (
+            {ideas.map((s) => (
               <button key={s} type="button" className="sn-ask-chip" onClick={() => askStore.ask(s)}>
                 {s}
               </button>
             ))}
           </div>
         </section>
-      ))}
+      )}
     </div>
   )
 
@@ -494,7 +512,7 @@ export function AskPanel({ phone }: { phone?: boolean }) {
             </div>
           )}
           <form className="sn-ask-input" onSubmit={send}>
-            <input value={text} placeholder={mode === 'dj' ? 'Talk to the DJ' : mode === 'start' ? 'Ask about your music' : 'Ask a follow-up'} aria-label={mode === 'dj' ? 'Talk to the DJ' : 'Ask Sonnar'} onChange={(e) => setText(e.target.value)} />
+            <input value={text} disabled={mode === 'thinking'} placeholder={mode === 'dj' ? 'Talk to the DJ' : mode === 'start' ? 'Ask about your music' : 'Ask a follow-up'} aria-label={mode === 'dj' ? 'Talk to the DJ' : 'Ask Sonnar'} onChange={(e) => setText(e.target.value)} />
             {text ? <IconButton icon="arrow_upward" label="Send" variant="filled" size="sm" type="submit" /> : null}
           </form>
           <span className="sn-ask-fine">{mode === 'dj' ? 'The DJ only plays your library. It learns from what you skip.' : 'Uses only your library and listening history. It can get things wrong.'}</span>

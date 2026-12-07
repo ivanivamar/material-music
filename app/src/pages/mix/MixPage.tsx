@@ -37,6 +37,7 @@ import { ListHead, RowCover, SongRow } from '../../components/list/SongList'
 import { fmtClock, usePlayCounts, type ListSong } from '../../components/list/listUtils'
 import { LikeButton } from '../../components/LikeButton'
 import { DiscoveryPending, DiscoveryView } from './DiscoveryView'
+import { askStore } from '../../ask/askStore'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const DAY = 86_400_000
@@ -132,6 +133,7 @@ function MixView({ c, mix }: { c: Catalogue; mix: MixPlan }) {
       <IconButton icon={saved ? 'playlist_add_check' : 'playlist_add'} label={saved ? 'Saved' : 'Save as playlist'} variant="filled" pressed={saved} onClick={save} />
       <IconButton icon={playing ? 'pause' : 'play_arrow'} label={playing ? 'Pause' : 'Play'} variant="play-lg" onClick={playAll} />
       <IconButton icon="shuffle" label="Shuffle" variant="filled" onClick={() => playMix(mix, { shuffle: true })} />
+      <IconButton icon="auto_awesome" label="Refine with Ask Sonnar" variant="filled" onClick={() => askStore.refineMix(title, mix.trackIds)} />
       <IconButton icon="more_vert" label="More" variant="filled" more onClick={(e) => actions.menu({ kind: 'mix', mixId: mix.id }, e.currentTarget)} />
     </>
   )

@@ -1,18 +1,19 @@
 /**
  * Ask Sonnar's answers. Everything runs on the device, over your own library and listening history
- * (no service is asked): a request for music becomes a queue of 6 to 9 songs picked at random from what
- * matches (artists, genres, never played, not played in a while, new, liked, calm or lively by tempo);
- * a few questions about the library are answered from it; "What plays next" requests change the queue.
+ * (no service is asked): a request for music becomes a queue of up to 9 matching songs. A recipe
+ * keeps the supported constraints across follow-ups; sparse matches are never filled with unrelated songs.
+ * A few questions about the library are answered from it; "What plays next" requests change the queue.
  * The DJ's steering ("Calmer", "Less <artist>", "Surprise me") goes to the DJ run.
  */
 import { djLibrary, djStore } from '../state/dj'
-import { orderForFlow, seeded, spreadArtists, isForgotten, isNever, isNew, isLiked, type DjTrack } from '../dj/engine'
+import { orderForFlow, seeded, spreadArtists, type DjTrack } from '../dj/engine'
 import { libraryStore } from '../state/library'
 import { historyStore } from '../state/history'
 import { playerStore } from '../state/player'
 import { periodStats, MONTHS } from '../state/stats'
 import { fmtAdded } from '../state/views'
 import { fold } from '../state/search'
+import { matchingTracks, pickMix, recipeLabels, refineRecipe, type MixRecipe, type RecipeLabel } from './mix'
 
 export interface AskCard {
   title: string
@@ -29,6 +30,8 @@ export interface AskMsg {
   card?: AskCard
   /** follow-up suggestions */
   follow?: string[]
+  recipe?: MixRecipe
+  recipeLabels?: RecipeLabel[]
 }
 
 const has = (q: string, ...words: string[]) => words.some((w) => q.includes(w))
@@ -56,61 +59,8 @@ function cardOf(title: string, songs: DjTrack[]): AskCard {
   return { title, ids: songs.map((t) => t.id), covers, seconds: songs.reduce((s, t) => s + (t.duration || 0), 0) }
 }
 
-/** What a request for music asks for, and the matching songs. */
-function mixFor(text: string): { pool: DjTrack[]; why: string[] } | null {
-  const lib = djLibrary()
-  if (!lib || !lib.tracks.length) return null
-  const q = fold(text)
-  let pool = lib.tracks
-  const why: string[] = []
-  // artists named in the request
-  const artists = [...new Set(lib.tracks.map((t) => t.artistId))].filter((id) => {
-    const name = lib.tracks.find((t) => t.artistId === id)?.artist ?? ''
-    return name.length > 2 && q.includes(fold(name).trim())
-  })
-  if (artists.length) {
-    pool = pool.filter((t) => artists.includes(t.artistId))
-    why.push(`by ${[...new Set(pool.map((t) => t.artist))].join(' and ')}`)
-  }
-  // genres named in the request
-  const genres = lib.genres.filter((g) => g.name.length > 2 && q.includes(fold(g.name).trim())).map((g) => g.key)
-  if (genres.length) {
-    pool = pool.filter((t) => t.gkeys.some((k) => genres.includes(k)))
-    why.push(genres.map((k) => lib.genreByKey.get(k)?.name).join(' and '))
-  }
-  if (has(q, 'never played', 'never heard', 'not played yet', 'havent played', 'havent heard', 'unplayed')) {
-    pool = pool.filter(isNever)
-    why.push('you’ve never played')
-  } else if (has(q, 'forgot', 'a while', 'long time', 'used to')) {
-    pool = pool.filter((t) => isForgotten(t, lib.now))
-    why.push('you haven’t played in months')
-  }
-  if (has(q, 'new ', 'newly', 'recent', 'added', 'this month')) {
-    pool = pool.filter((t) => isNew(t, lib.now))
-    why.push('added in the last month')
-  }
-  if (has(q, 'liked', 'favourite', 'favorite', 'love')) {
-    pool = pool.filter(isLiked)
-    why.push('you liked')
-  }
-  const calm = has(q, 'calm', 'quiet', 'slow', 'soft', 'rain', 'sleep', 'chill', 'relax', 'nothing too loud', 'gentle', 'mellow')
-  const lively = has(q, 'energy', 'upbeat', 'fast', 'lively', 'workout', 'run', 'party', 'dance', 'loud')
-  if (calm || lively) {
-    const timed = pool.filter((t) => t.bpm)
-    const fit = timed.filter((t) => (calm ? t.bpm! < 105 : t.bpm! > 118))
-    if (fit.length >= 6) {
-      pool = fit
-      why.push(calm ? 'on the slower side' : 'with some pace')
-    }
-  }
-  // skipped early lately: left out
-  const fresh = pool.filter((t) => !t.penalty)
-  if (fresh.length >= 6) pool = fresh
-  return { pool, why }
-}
-
 /** The answer to a question in the chat. */
-export function answer(text: string): Omit<AskMsg, 'id'> {
+export function answer(text: string, previous?: MixRecipe, previousIds: string[] = []): Omit<AskMsg, 'id'> {
   const c = libraryStore.get().data
   const q = fold(text)
   const p = playerStore.get()
@@ -170,20 +120,25 @@ export function answer(text: string): Omit<AskMsg, 'id'> {
   }
 
   // ── a mix ──
-  const m = mixFor(text)
-  if (!m) return { from: 'bot', text: 'Your library is still loading. Try again in a moment.' }
-  const lib = djLibrary()!
-  const pool = m.pool.length >= 6 ? m.pool : m.pool.concat(lib.tracks.filter((t) => !m.pool.includes(t)))
-  const songs = pick(pool)
-  const title = nameOf(text)
-  const why = m.why.length ? ` ${m.why.join(', ')}` : ''
-  const thin = m.pool.length < 6 ? ` Only ${m.pool.length} matched, so I filled it out with others.` : ''
-  const artist = songs[0]?.artist
+  const lib = djLibrary()
+  if (!lib) return { from: 'bot', text: 'Your library is still loading. Try again in a moment.' }
+  if (!lib.tracks.length) return { from: 'bot', text: 'There are no available songs in your library right now.' }
+  const { recipe, unknown, changed } = refineRecipe(text, lib, previous)
+  const labels = recipeLabels(recipe, lib)
+  const warning = unknown.length ? ` I couldn’t interpret: ${unknown.join(', ')}. Those words weren’t applied.` : ''
+  if (!changed && unknown.length) return { from: 'bot', text: `I couldn’t interpret that request.${warning} Try a genre, artist, decade, listening history or tempo.`, ...(previous ? { recipe, recipeLabels: labels } : {}) }
+  const pool = matchingTracks(recipe, lib)
+  const songs = pickMix(pool, previousIds, recipe.variety, Math.random)
+  const title = previous && recipe.title === previous.title ? previous.title : nameOf(text)
+  recipe.title = title
+  const shortage = pool.length < 6 ? ` Only ${pool.length} ${pool.length === 1 ? 'song matches' : 'songs match'}; I won’t add unrelated songs. Try changing a constraint.` : ''
   return {
     from: 'bot',
-    text: `I picked ${songs.length} songs${why} from your library and left out anything you’ve skipped lately.${thin} It’s a surprise: press play and see.`,
-    card: cardOf(title, songs),
-    follow: ['Another one like it', ...(artist ? [`More ${artist}`] : []), 'Songs I added but never played'],
+    text: `${songs.length ? `I picked ${songs.length} matching ${songs.length === 1 ? 'song' : 'songs'}.` : 'No songs match this recipe.'}${shortage}${warning}`,
+    ...(songs.length ? { card: cardOf(title, songs) } : {}),
+    recipe,
+    recipeLabels: labels,
+    follow: ['Another one like it', 'More artist variety'],
   }
 }
 

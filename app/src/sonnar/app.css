@@ -468,6 +468,9 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 /* Ask queue card: the DS rule for the card's text column (".sn-ask-result-head > div") also caught the cover
    mosaic and stacked its tiles into stripes; the mosaic keeps its 2 × 2 grid */
 .sn-ask-result-head > .sn-plc { display: grid; flex-direction: initial; }
+.sn-ask-ideas-head { display: flex; align-items: center; justify-content: space-between; }
+.sn-ask-recipe { display: flex; flex-direction: column; gap: 6px; font: 400 12px/16px var(--font-sans); color: var(--ink-secondary); }
+.sn-ask-recipe span.sn-ask-chip { cursor: default; }
 
 /* Phone full player: Up next / Lyrics / Related in the kit Sheet; the panel (tabs + list) fills it and scrolls inside */
 .sh-body.sn-fpp-sheetbody { display: flex; flex-direction: column; overflow: hidden; padding: 0 var(--space-2); }
