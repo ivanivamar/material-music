@@ -9,14 +9,16 @@
  * quality badge, artist • album, Ask Sonnar and like, the seek bar, transport, and Up next / Lyrics / Related
  * tabs that pull up a sheet over the player. Swipe the cover to change tracks, or down to close.
  */
-import { useEffect, useRef, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type PointerEvent } from 'react'
 import { Art, IconButton, QualityBadge, SeekBar, Sheet, qualityKind, qualityLabel } from '../components/ui'
 import { Icon } from '../design/icons'
 import { LikeButton } from '../components/LikeButton'
 import { useCover } from '../lib/covers'
 import { actions } from '../actions/actions'
 import { nowPlayingStore, useNowPlayingUi, type NpTab } from '../state/nowPlaying'
-import { playerStore, usePlayerPosition, isIntroId } from '../state/player'
+import { playerStore, usePlayerPosition, isIntroId, type PlayerView } from '../state/player'
+import { useLibrary } from '../state/library'
+import { albumOf, trackOf } from '../state/previews'
 import { useDjView } from '../state/djUi'
 import { askStore } from '../ask/askStore'
 import { DevicePicker } from '../sync/DevicePicker'
@@ -25,8 +27,9 @@ import { useFixedOrder, usePlayPause } from './parts'
 import { contextLine, useCurrent, useDuration } from './player'
 import { useSwipeDown } from './swipe'
 import { NowSubLinks } from '../shell/PlayerBar'
-import { drag, grab, release } from '../lib/drag'
-import { coverSwipeAxis, coverSwipeDirection } from './coverGesture'
+import { drag, grab, release, Velocity } from '../lib/drag'
+import { gsap } from '../lib/gsap'
+import { coverSwipeAxis, coverSwipeDirection, coverSwipeIndex } from './coverGesture'
 
 /** the blurred, saturated copy of the cover behind the player */
 function Ambience({ cover }: { cover: string | null }) {
@@ -77,50 +80,92 @@ function PhoneSeek() {
   return <SeekBar position={pos} duration={duration} onSeek={(s) => playerStore.seek(s)} />
 }
 
-function PhoneCover({ cover, enabled }: { cover?: string | null; enabled: boolean }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const gesture = useRef<{ id: number; x: number; y: number; dx: number; axis: 'horizontal' | 'vertical' | null; queue: string[]; index: number } | null>(null)
-  useEffect(() => {
-    if (enabled) return
-    gesture.current = null
-    if (ref.current) release(ref.current, 0, { axis: 'x', clear: true })
-  }, [enabled])
+function PhoneCover({ cover, enabled, p }: { cover?: string | null; enabled: boolean; p: PlayerView }) {
+  const strip = useRef<HTMLDivElement>(null)
+  const busy = useRef(false)
+  const velocity = useRef(new Velocity())
+  const gesture = useRef<{ id: number; x: number; y: number; dx: number; axis: 'horizontal' | 'vertical' | null; queue: string[]; index: number; repeat: PlayerView['repeat'] } | null>(null)
+  const { data } = useLibrary()
+  const backIndex = coverSwipeIndex(p.queue.length, p.index, p.repeat, 'back')
+  const nextIndex = coverSwipeIndex(p.queue.length, p.index, p.repeat, 'next')
+  const coverAt = (index: number | null) => {
+    const track = index === null ? undefined : trackOf(data, p.queue[index])
+    return track ? albumOf(data, track.albumId)?.cover : null
+  }
+  const backCover = enabled ? coverAt(backIndex) : null
+  const nextCover = enabled ? coverAt(nextIndex) : null
+  const backSrc = useCover(backCover)
+  const nextSrc = useCover(nextCover)
+  useLayoutEffect(() => {
+    const el = strip.current
+    if (!el) return
+    const reset = () => {
+      gesture.current = null
+      busy.current = false
+      gsap.killTweensOf(el)
+      gsap.set(el, { clearProps: 'transform' })
+      el.style.transition = ''
+    }
+    reset()
+    return reset
+  }, [enabled, p.queue, p.index, p.repeat])
 
   const down = (e: PointerEvent<HTMLDivElement>) => {
-    if (!enabled || !e.isPrimary || e.pointerType === 'mouse') return
-    const { queue, index } = playerStore.get()
-    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, axis: null, queue, index }
+    if (!enabled || busy.current || !e.isPrimary || e.pointerType === 'mouse') return
+    const { queue, index, repeat } = playerStore.get()
+    gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, axis: null, queue, index, repeat }
+    velocity.current.reset(e.clientX, e.timeStamp)
   }
   const move = (e: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current
-    if (!g || g.id !== e.pointerId) return
+    const el = strip.current
+    if (!g || !el || g.id !== e.pointerId) return
     const dx = e.clientX - g.x
     if (!g.axis) {
       g.axis = coverSwipeAxis(dx, e.clientY - g.y)
       if (g.axis === 'horizontal') {
         e.currentTarget.setPointerCapture(e.pointerId)
-        grab(e.currentTarget, 'x')
+        grab(el, 'x')
       }
     }
     if (g.axis !== 'horizontal') return
     g.dx = dx
-    drag(e.currentTarget, Math.max(-e.currentTarget.offsetWidth / 3, Math.min(e.currentTarget.offsetWidth / 3, dx)), 'x')
+    velocity.current.add(e.clientX, e.timeStamp)
+    const distance = el.offsetWidth
+    const hasTarget = coverSwipeIndex(g.queue.length, g.index, g.repeat, dx < 0 ? 'next' : 'back') !== null
+    drag(el, Math.max(-distance, Math.min(distance, hasTarget ? dx : dx * 0.2)), 'x')
   }
   const end = (e: PointerEvent<HTMLDivElement>) => {
     const g = gesture.current
-    if (!g || g.id !== e.pointerId) return
+    const el = strip.current
+    if (!g || !el || g.id !== e.pointerId) return
     gesture.current = null
     if (g.axis !== 'horizontal') return
-    release(e.currentTarget, 0, { axis: 'x', clear: true })
     const current = playerStore.get()
-    if (e.type !== 'pointerup' || current.queue !== g.queue || current.index !== g.index) return
-    const direction = coverSwipeDirection(g.dx)
-    if (direction === 'next') playerStore.next()
-    else if (direction === 'back') playerStore.back()
+    const unchanged = current.queue === g.queue && current.index === g.index && current.repeat === g.repeat
+    const direction = e.type === 'pointerup' && unchanged ? coverSwipeDirection(g.dx) : null
+    const target = direction && coverSwipeIndex(g.queue.length, g.index, g.repeat, direction) !== null ? direction : null
+    busy.current = true
+    release(el, target ? (target === 'next' ? -el.offsetWidth : el.offsetWidth) : 0, {
+      axis: 'x',
+      velocity: velocity.current.value(e.timeStamp),
+      clear: true,
+      onComplete: () => {
+        busy.current = false
+        const now = playerStore.get()
+        if (!target || now.queue !== g.queue || now.index !== g.index || now.repeat !== g.repeat) return
+        if (target === 'next') playerStore.next()
+        else playerStore.back()
+      },
+    })
   }
   return (
-    <div ref={ref} className="sn-cover-swipe" onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
-      <Art fileId={cover} placeholder="album" />
+    <div className="sn-cover-swipe" onPointerDown={down} onPointerMove={move} onPointerUp={end} onPointerCancel={end}>
+      <div ref={strip} className="sn-cover-strip">
+        {backIndex !== null && <div className="sn-cover-neighbor sn-cover-neighbor--back" aria-hidden="true"><Art fileId={backCover} src={backSrc} placeholder="album" /></div>}
+        <Art fileId={cover} placeholder="album" />
+        {nextIndex !== null && <div className="sn-cover-neighbor sn-cover-neighbor--next" aria-hidden="true"><Art fileId={nextCover} src={nextSrc} placeholder="album" /></div>}
+      </div>
     </div>
   )
 }
@@ -157,7 +202,7 @@ export function FullPlayerPhone() {
           </div>
         </header>
         <div className="sn-full-phone-body">
-          <PhoneCover cover={album?.cover} enabled={ui.open && !ui.sheet && !ui.devices} />
+          <PhoneCover cover={album?.cover} p={p} enabled={ui.open && !ui.sheet && !ui.devices} />
           <div className="sn-full-meta">
             <div className="txt">
               <h2 className="sn-full-title">

@@ -8,3 +8,13 @@ export function coverSwipeDirection(dx: number): 'next' | 'back' | null {
   if (dx >= 64) return 'back'
   return null
 }
+
+export function coverSwipeIndex(queueLength: number, index: number, repeat: string, direction: 'next' | 'back'): number | null {
+  if (index < 0 || index >= queueLength) return null
+  if (direction === 'next') {
+    if (index < queueLength - 1) return index + 1
+    return repeat === 'all' ? 0 : null
+  }
+  if (index > 0) return index - 1
+  return repeat === 'all' && queueLength > 1 ? queueLength - 1 : null
+}

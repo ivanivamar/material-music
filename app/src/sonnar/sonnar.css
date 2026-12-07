@@ -421,8 +421,12 @@ a { color: inherit; text-decoration: none; }
 /* phone full player */
 .sn-full--phone .sn-full-head { height: 56px; padding: 0 var(--space-2); }
 .sn-full-phone-body { display: flex; flex-direction: column; gap: var(--space-6); padding: var(--space-4) var(--space-6) var(--space-6); }
-.sn-full-phone-body > .sn-cover-swipe { flex: none; touch-action: pan-y; }
-.sn-cover-swipe > .sn-art { --art-size: 100%; border-radius: var(--radius-md); box-shadow: var(--shadow-cover); }
+.sn-full-phone-body > .sn-cover-swipe { flex: none; touch-action: pan-y; overflow: hidden; }
+.sn-cover-strip { position: relative; }
+.sn-cover-neighbor { position: absolute; top: 0; width: 100%; }
+.sn-cover-neighbor--back { right: 100%; }
+.sn-cover-neighbor--next { left: 100%; }
+.sn-cover-strip .sn-art { --art-size: 100%; border-radius: var(--radius-md); box-shadow: var(--shadow-cover); }
 .sn-full-meta { display: flex; align-items: center; gap: var(--space-2); }
 .sn-full-meta .txt { flex: 1; min-width: 0; }
 .sn-full-title { font: 700 24px/30px var(--font-sans); letter-spacing: -0.01em; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1477,6 +1481,7 @@ a.sn-feature-title:hover { text-decoration: underline; }
 /* one surface for everything pinned at the top: same colour, same blur, so the top bar, the sticky title and
    the stuck filters read as one panel with no seams */
 .sn-scroll { --pin-bg: color-mix(in srgb, var(--canvas) 94%, transparent); --pin-blur: blur(24px); }
+.sn-phone-screen .sn-scroll:has(> .sn-ambience) { --pin-bg: color-mix(in srgb, var(--canvas) 60%, transparent); }
 .sn-topbar.is-scrolled, .sn-phone-top.is-scrolled, .sn-scroll[data-stuck] > .sn-topbar, .sn-scroll[data-stuck] > .sn-phone-top,
 .is-stuck, .sn-stitle { background: var(--pin-bg); backdrop-filter: var(--pin-blur); -webkit-backdrop-filter: var(--pin-blur); }
 .sn-phone-lib .sn-lib-pinact { display: none; }
