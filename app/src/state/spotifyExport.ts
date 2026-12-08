@@ -4,7 +4,8 @@
  * by ISRC, then title + artist + album, and lists what it couldn't find.
  *
  * Columns are TuneMyMusic's own export format: Track name, Artist name, Album, Playlist name, Type, ISRC.
- * - the whole library as one playlist ("Pelagic library"), album by album;
+ * - every album in the library as Type "Album" (→ Spotify saved albums), one row per album;
+ * - every album artist as Type "Artist" (→ followed artists), one row per artist;
  * - Liked songs as Type "Favorite" (→ Spotify's Liked Songs), newest first like the app;
  * - every playlist as Type "Playlist" (smart playlists as their songs right now).
  * After uploading, TuneMyMusic lets you tick which of these to transfer.
@@ -12,8 +13,6 @@
 import type { Catalogue, Track } from './library'
 import { playlistInfo } from './playlistViews'
 import { isLikedList, type Playlist } from './playlists'
-
-export const LIBRARY_PLAYLIST = 'Pelagic library'
 
 const HEADER = ['Track name', 'Artist name', 'Album', 'Playlist name', 'Type', 'ISRC']
 
@@ -26,22 +25,13 @@ function row(c: Catalogue, t: Track, playlist: string, type: 'Playlist' | 'Favor
   return [t.title, t.artist, c.albums[t.albumId]?.title, playlist, type, t.isrc].map(cell).join(',')
 }
 
-/** Library order: album artist, album, disc, track. */
-function libraryTracks(c: Catalogue): Track[] {
-  const artistName = (t: Track) => c.artists[t.artistId]?.name ?? t.artist
-  return Object.values(c.tracks).sort(
-    (a, b) =>
-      artistName(a).localeCompare(artistName(b), undefined, { sensitivity: 'base' }) ||
-      (c.albums[a.albumId]?.title ?? '').localeCompare(c.albums[b.albumId]?.title ?? '', undefined, { sensitivity: 'base' }) ||
-      a.disc - b.disc ||
-      (a.track ?? 0) - (b.track ?? 0) ||
-      a.title.localeCompare(b.title),
-  )
-}
+const line = (...cells: (string | undefined)[]) => cells.map(cell).join(',')
+const byName = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' })
 
 export interface SpotifyExport {
   csv: string
-  tracks: number
+  albums: number
+  artists: number
   liked: number
   playlists: number
   rows: number
@@ -49,8 +39,17 @@ export interface SpotifyExport {
 
 export function toSpotifyCsv(c: Catalogue, playlists: Playlist[]): SpotifyExport {
   const lines = [HEADER.join(',')]
-  const lib = libraryTracks(c)
-  for (const t of lib) lines.push(row(c, t, LIBRARY_PLAYLIST, 'Playlist'))
+  // only albums / artists that still have songs (the catalogue can keep empty ones)
+  const live = new Set(Object.values(c.tracks).map((t) => t.albumId))
+  const albums = Object.values(c.albums)
+    .filter((a) => live.has(a.id))
+    .sort((a, b) => byName(a.artist, b.artist) || (a.year ?? 0) - (b.year ?? 0) || byName(a.title, b.title))
+  for (const a of albums) lines.push(line('', a.artist, a.title, '', 'Album', ''))
+  const artistIds = new Set(albums.map((a) => a.artistId))
+  const artists = Object.values(c.artists)
+    .filter((a) => artistIds.has(a.id))
+    .sort((a, b) => byName(a.name, b.name))
+  for (const a of artists) lines.push(line('', a.name, '', '', 'Artist', ''))
 
   let liked = 0
   let lists = 0
@@ -66,7 +65,7 @@ export function toSpotifyCsv(c: Catalogue, playlists: Playlist[]): SpotifyExport
       for (const t of tracks) lines.push(row(c, t, p.name, 'Playlist'))
     }
   }
-  return { csv: lines.join('\r\n') + '\r\n', tracks: lib.length, liked, playlists: lists, rows: lines.length - 1 }
+  return { csv: lines.join('\r\n') + '\r\n', albums: albums.length, artists: artists.length, liked, playlists: lists, rows: lines.length - 1 }
 }
 
 export function downloadSpotifyCsv(c: Catalogue, playlists: Playlist[]): SpotifyExport {

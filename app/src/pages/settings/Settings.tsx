@@ -420,7 +420,7 @@ function LibrarySection() {
     toast.show({
       icon: 'download',
       text: 'Export saved. Upload it at tunemymusic.com, then choose Spotify.',
-      meta: `${fmtN(out.tracks)} songs · ${fmtN(out.liked)} liked · ${fmtN(out.playlists)} playlists`,
+      meta: `${fmtN(out.albums)} albums · ${fmtN(out.artists)} artists · ${fmtN(out.liked)} liked · ${fmtN(out.playlists)} playlists`,
       duration: 8000,
     })
   }
@@ -482,7 +482,7 @@ function LibrarySection() {
       {!isNative && (
         <Row
           label="Export for Spotify"
-          hint="CSV for TuneMyMusic · library, Liked songs and playlists"
+          hint="CSV for TuneMyMusic · albums, artists, Liked songs and playlists"
           control={<Act disabled={!lib.data} onClick={exportSpotify}>Export CSV</Act>}
         />
       )}
