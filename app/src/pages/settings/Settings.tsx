@@ -41,6 +41,7 @@ import { cloudAvailable, isMigratedHere, useCloud, whenCloud, type CloudStoreNam
 import { listLegacyFiles, trashLegacyFiles, type LegacyFile } from '../../sync/legacyDrive'
 import { useHistory } from '../../state/history'
 import { usePlaylists } from '../../state/playlists'
+import { downloadSpotifyCsv } from '../../state/spotifyExport'
 
 /* ── Page ───────────────────────────────────────────── */
 
@@ -412,6 +413,18 @@ function LibrarySection() {
     }
   }
 
+  const playlists = usePlaylists()
+  const exportSpotify = () => {
+    if (!lib.data) return
+    const out = downloadSpotifyCsv(lib.data, playlists.list)
+    toast.show({
+      icon: 'download',
+      text: 'Export saved. Upload it at tunemymusic.com, then choose Spotify.',
+      meta: `${fmtN(out.tracks)} songs · ${fmtN(out.liked)} liked · ${fmtN(out.playlists)} playlists`,
+      duration: 8000,
+    })
+  }
+
   const albums = counts ? `${fmtN(counts.albums)} albums` : ''
   const folderState = local.status === 'prompt' ? 'Asks for access on play' : local.status === 'denied' ? 'Access denied' : 'Connected'
 
@@ -466,6 +479,13 @@ function LibrarySection() {
         dot={issues === 0}
         control={<ValueBtn label="Review library health" onClick={() => go(href('health'))}><span className={issues ? 'sn-t-accent' : undefined}>{issues ? 'Review' : 'Open'}</span></ValueBtn>}
       />
+      {!isNative && (
+        <Row
+          label="Export for Spotify"
+          hint="CSV for TuneMyMusic · library, Liked songs and playlists"
+          control={<Act disabled={!lib.data} onClick={exportSpotify}>Export CSV</Act>}
+        />
+      )}
       <Row
         label="Look up lyrics for new uploads"
         hint={s.fetchLyrics ? 'Songs without lyrics get them from LRCLIB after upload' : 'Only lyrics from the file tags'}
