@@ -19,7 +19,7 @@
  */
 import { isNative, PelagicPlayer, type NativePlayerState, type NativeQueueItem } from '../native/bridge'
 import { downloadsStore, storedFileOf } from '../state/downloads'
-import { libraryStore } from '../state/library'
+import { libraryStore, type Catalogue } from '../state/library'
 import { isIntroId, playerStore, type PlayerEngine } from '../state/player'
 import { djIntroInfo } from '../state/dj'
 import { djVoice } from '../dj/voice'
@@ -98,6 +98,25 @@ function toItem(id: string, dj: boolean): NativeQueueItem {
   }
 }
 
+/**
+ * The catalogue maps track ids to Drive files. At a cold start it is still being read from
+ * IndexedDB (or downloaded) when the player restores the saved queue; a queue sent before that has
+ * a "missing" URL on every row, so the native player skipped them all, and kept skipping, because a
+ * re-send of the same ids didn't replace the items (Dec 8, 2026). Sends wait for it.
+ */
+function libraryData(): Promise<void> {
+  return libraryStore.loadCache().then(() => {
+    if (libraryStore.get().data) return
+    return new Promise<void>((resolve) => {
+      const off = libraryStore.subscribe(() => {
+        if (!libraryStore.get().data) return
+        off()
+        resolve()
+      })
+    })
+  })
+}
+
 const isStored = (trackId: string | null) => !!trackId && !!storedFileOf(downloadsStore.get(), libraryStore.get().data?.tracks[trackId])
 
 const same = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => x === b[i])
@@ -108,6 +127,9 @@ export function createNativeEngine(): PlayerEngine {
   /** queue + repeat the native player currently has from us (null: nothing sent yet) */
   let sentQueue: string[] | null = null
   let sentRepeat = playerStore.get().repeat
+  /** the catalogue the sent items were built from; a newer one (background sync) re-sends them */
+  let sentData: Catalogue | null = null
+  let itemsStale = false
   /** a load() waiting to be flushed (wins over a plain queue sync) */
   let loadReq: { autoplay: boolean; position?: number } | null = null
   let flushQueued = false
@@ -189,6 +211,7 @@ export function createNativeEngine(): PlayerEngine {
     queueMicrotask(() => {
       flushQueued = false
       void ready
+        .then(libraryData)
         .then(() => prepIntros(playerStore.get().queue))
         .then(() => prepIntros(playerStore.get().queue)) // the queue may have grown meanwhile
         // Discovery previews: their signed URLs expire, get fresh ones before handing the queue over
@@ -207,14 +230,16 @@ export function createNativeEngine(): PlayerEngine {
     }
     const req = loadReq
     loadReq = null
-    if (!req && sentQueue === s.queue && sentRepeat === s.repeat) return
-    if (!req && sentQueue === s.queue) {
+    if (!req && !itemsStale && sentQueue === s.queue && sentRepeat === s.repeat) return
+    if (!req && !itemsStale && sentQueue === s.queue) {
       sentRepeat = s.repeat
       void PelagicPlayer.setRepeat({ mode: s.repeat }).catch(() => {})
       return
     }
     sentQueue = s.queue
     sentRepeat = s.repeat
+    sentData = libraryStore.get().data
+    itemsStale = false
     void PelagicPlayer.setQueue({
       items: s.queue.map((id) => toItem(id, s.context?.kind === 'dj')),
       index: s.index,
@@ -231,6 +256,15 @@ export function createNativeEngine(): PlayerEngine {
     const s = playerStore.get()
     if (sentQueue === null && !loadReq) return
     if (s.queue !== sentQueue || s.repeat !== sentRepeat || (s.index < 0 && sentQueue)) flush()
+  })
+
+  // a new catalogue (background sync: re-uploaded files, new Opus copies): rebuild the sent items,
+  // keeping the current track playing (native only swaps rows whose URL changed)
+  libraryStore.subscribe(() => {
+    const data = libraryStore.get().data
+    if (!sentQueue || !data || data === sentData) return
+    itemsStale = true
+    flush()
   })
 
   /* ── native → store ── */

@@ -223,18 +223,23 @@ public class PelagicPlayerPlugin extends Plugin {
             }
             int target = Math.max(0, Math.min(index, items.size() - 1));
             int n = c.getMediaItemCount();
+            // same ids AND same URLs: a row whose URL changed (e.g. sent before the catalogue was
+            // loaded, so it pointed at "missing") must be replaced, or it fails forever (Dec 8, 2026)
             boolean same = n == items.size();
-            for (int i = 0; same && i < n; i++) same = c.getMediaItemAt(i).mediaId.equals(items.get(i).mediaId);
+            for (int i = 0; same && i < n; i++) same = sameItem(c.getMediaItemAt(i), items.get(i));
             MediaItem cur = c.getCurrentMediaItem();
 
             if (same) {
                 if (!keepCurrent) c.seekTo(target, positionMs);
-            } else if (keepCurrent && cur != null && cur.mediaId.equals(items.get(target).mediaId)) {
+            } else if (keepCurrent && cur != null && sameItem(cur, items.get(target))) {
                 int at = c.getCurrentMediaItemIndex();
                 if (at + 1 < n) c.removeMediaItems(at + 1, n);
                 if (at > 0) c.removeMediaItems(0, at);
                 if (target > 0) c.addMediaItems(0, new ArrayList<>(items.subList(0, target)));
                 if (target + 1 < items.size()) c.addMediaItems(target + 1, new ArrayList<>(items.subList(target + 1, items.size())));
+            } else if (keepCurrent && cur != null && cur.mediaId.equals(items.get(target).mediaId)) {
+                // same track, new URL: replace everything, staying where it is
+                c.setMediaItems(items, target, c.getCurrentPosition());
             } else {
                 c.setMediaItems(items, target, positionMs);
             }
@@ -349,6 +354,16 @@ public class PelagicPlayerPlugin extends Plugin {
      */
     private static long num(PluginCall call, String name, long fallback) {
         return call.getData().optLong(name, fallback);
+    }
+
+    /**
+     * Same track at the same URL. The URL travels in requestMetadata (the controller's copy has no
+     * localConfiguration); when it isn't there, the id alone decides.
+     */
+    private static boolean sameItem(MediaItem have, MediaItem want) {
+        if (!have.mediaId.equals(want.mediaId)) return false;
+        Uri a = have.requestMetadata.mediaUri;
+        return a == null || a.equals(want.requestMetadata.mediaUri);
     }
 
     /** Also used by the widget's Resume (WidgetState.loadQueue). */
