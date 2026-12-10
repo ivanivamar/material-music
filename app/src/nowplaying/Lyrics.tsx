@@ -57,6 +57,8 @@ const lineOpacity = (i: number, cur: number) => {
 }
 
 const IDLE_MS = 3500
+/** where the sung line's centre sits, as a fraction of the viewport's height (the mask is clear 12%–80%) */
+const ANCHOR = 0.42
 
 /** ROMAJI / ROMANIZED chip (Japanese / Korean lyrics only); the setting is shared PC ↔ phone. */
 function RomajiChip({ lines, romaji }: { lines: LyricLine[]; romaji: RomajiState }) {
@@ -83,6 +85,7 @@ function SyncedLyrics({ lines, position, playing, trackId, romaji }: { lines: Ly
   const cur = useLineIndex(lines, position, playing)
   const focus = Math.max(cur, 0)
   const motion = useMotion()
+  const viewRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const lineRefs = useRef<(HTMLButtonElement | null)[]>([])
   /** list position (translateY) that puts the focused line at 42% of the column */
@@ -97,15 +100,18 @@ function SyncedLyrics({ lines, position, playing, trackId, romaji }: { lines: Ly
   const idle = useRef(0)
   const touch = useRef({ y0: 0, y: 0, from: 0, t: 0, v: 0, moved: false, swallow: false })
 
-  // centre the focused line (measured: lines wrap, and romaji adds a line under each)
+  // put the focused line's centre at ANCHOR of the viewport (measured: lines wrap, and romaji adds a
+  // line under each). offsetTop is from the viewport (position: relative), untouched by the transform.
   useLayoutEffect(() => {
     const measure = () => {
       const el = lineRefs.current[focus]
-      if (el) setOffset(-(el.offsetTop + el.offsetHeight / 2))
+      const view = viewRef.current
+      if (el && view) setOffset(Math.round(view.clientHeight * ANCHOR - (el.offsetTop + el.offsetHeight / 2)))
     }
     measure()
     const ro = new ResizeObserver(measure)
     if (listRef.current) ro.observe(listRef.current)
+    if (viewRef.current) ro.observe(viewRef.current)
     return () => ro.disconnect()
   }, [focus, lines, roma])
 
@@ -153,8 +159,11 @@ function SyncedLyrics({ lines, position, playing, trackId, romaji }: { lines: Ly
       follow(false)
     }, IDLE_MS)
   }
-  /** keep some of the list in view: y within [-list height, 0] */
-  const bounds = () => ({ min: -(listRef.current?.offsetHeight ?? 0), max: 0 })
+  /** browse from the first line to the last one sitting at the anchor */
+  const bounds = () => {
+    const a = (viewRef.current?.clientHeight ?? 0) * ANCHOR
+    return { min: a - (listRef.current?.offsetHeight ?? 0), max: a }
+  }
   const clamp = (y: number) => {
     const { min, max } = bounds()
     return Math.max(min, Math.min(max, y))
@@ -234,7 +243,7 @@ function SyncedLyrics({ lines, position, playing, trackId, romaji }: { lines: Ly
 
   return (
     <>
-      <div className="ly-viewport" onWheel={onWheel} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+      <div ref={viewRef} className="ly-viewport" onWheel={onWheel} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
         <div ref={listRef} className="ly-list">
           {lines.map((l, i) => (
             <button
