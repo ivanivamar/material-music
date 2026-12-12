@@ -51,6 +51,25 @@ function nameIndex(c: Catalogue): Map<string, string> {
   return m
 }
 
+const compounds = new WeakMap<Catalogue, Map<string, boolean>>()
+
+/**
+ * A library artist named after several others ("Night Tide, Kiri no Oto": a collab album's album
+ * artist became an artist of its own): split into pieces, one of them is a library artist.
+ * "Tyler, The Creator" and "Simon & Garfunkel" aren't (no piece is a library artist).
+ */
+function isCompound(key: string, name: string, c: Catalogue, index: Map<string, string>): boolean {
+  let m = compounds.get(c)
+  if (!m) compounds.set(c, (m = new Map()))
+  let v = m.get(key)
+  if (v === undefined) {
+    const pieces = name.replace(/[([]\s*(?:feat\.?|ft\.?|featuring)\s+/gi, ', ').split(SEP).filter((_, i) => i % 2 === 0).map(nameKey).filter(Boolean)
+    v = pieces.length > 1 && pieces.some((k) => k !== key && index.has(k))
+    m.set(key, v)
+  }
+  return v
+}
+
 const cache = new WeakMap<Catalogue, Map<string, SongArtist[]>>()
 
 /** The artists of a song, main artist first. One entry for a single-artist song. */
@@ -69,9 +88,13 @@ function compute(t: Pick<Track, 'artist' | 'artistId'>, c: Catalogue): SongArtis
   const whole = (t.artist ?? '').trim()
   const one = (): SongArtist[] => [main ? { name: whole || main.name, id: main.id } : { name: whole }]
   if (!whole) return main ? [{ name: main.name, id: main.id }] : []
-  // the whole string is one artist (or names the main artist): nothing to split
+  // the whole string is one artist (or names the main artist): nothing to split, unless it's a
+  // compound artist ("A, B" from a collab album): then its pieces are offered, and it goes last
   const wk = nameKey(whole)
-  if (index.has(wk) || (main && nameKey(main.name) === wk)) return one()
+  const wholeId = index.get(wk) ?? (main && nameKey(main.name) === wk ? main.id : undefined)
+  if (wholeId && !isCompound(wk, c.artists[wholeId]?.name ?? whole, c, index)) return one()
+  /** compound artists met on the way, offered after the others */
+  const later: SongArtist[] = []
 
   // pieces and the separators between them: [p0, s0, p1, s1, p2 …]
   // ("A (feat. B)" / "A feat. B" at the start of a piece: the feat. word goes, the comma splits)
@@ -99,7 +122,12 @@ function compute(t: Pick<Track, 'artist' | 'artistId'>, c: Catalogue): SongArtis
     for (let j = parts.length - 1; j > i; j--) {
       if (!parts[j].trim()) continue // a run never ends on an empty piece ("…Oto)" + "")
       const name = joined(i, j)
-      const id = index.get(nameKey(name))
+      const k = nameKey(name)
+      const id = index.get(k)
+      if (id && isCompound(k, name, c, index)) {
+        later.push({ name: c.artists[id].name, id })
+        continue // look for its pieces instead
+      }
       if (id) {
         found.push({ name, id })
         i = j + 1
@@ -122,10 +150,14 @@ function compute(t: Pick<Track, 'artist' | 'artistId'>, c: Catalogue): SongArtis
     seen.add(k)
     return true
   })
-  if (list.length <= 1) return one()
+  if (wholeId && !later.some((a) => a.id === wholeId)) later.push({ name: c.artists[wholeId]?.name ?? whole, id: wholeId })
+  const compoundIds = new Set(later.map((a) => a.id))
+  for (let k = list.length - 1; k >= 0; k--) if (compoundIds.has(list[k].id)) list.splice(k, 1)
+  if (list.length <= 1 && !later.length) return one()
 
   // the main artist first; if no piece matched it, it's the first name spelled another way
-  if (main) {
+  // (not when the main artist is the combined "A, B" one: that goes last, below)
+  if (main && !compoundIds.has(main.id)) {
     const at = list.findIndex((a) => a.id === main.id)
     if (at > 0) list.unshift(...list.splice(at, 1))
     else if (at < 0) {
@@ -133,7 +165,8 @@ function compute(t: Pick<Track, 'artist' | 'artistId'>, c: Catalogue): SongArtis
       else list.unshift({ name: main.name, id: main.id })
     }
   }
-  return list
+  for (const a of later) if (!list.some((b) => b.id === a.id)) list.push(a)
+  return list.length > 1 ? list : one()
 }
 
 /** Deezer artist search, for an artist who isn't in the library. */

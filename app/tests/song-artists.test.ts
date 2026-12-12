@@ -58,3 +58,16 @@ test('main artist first, even when listed later or spelled differently', () => {
 test('duplicates are dropped', () => {
   assert.deepEqual(run('Night Tide, Kiri no Oto & Kiri no Oto'), ['Night Tide', 'Kiri no Oto'])
 })
+
+test('a collab album artist "A, B" still splits into its library artists, combined one last', () => {
+  const n2 = [...names, 'Night Tide, Kiri no Oto', 'Solo Act & Some Band']
+  const lib2 = { ...lib, artists: Object.fromEntries(n2.map((n, i) => [`a${i}`, { id: `a${i}`, name: n, addedAt: '' }])) } as unknown as Catalogue
+  const r2 = (artist: string, main: string) => songArtists({ artist, artistId: `a${n2.indexOf(main)}` }, lib2).map((a) => `${a.name}${a.id ? '' : '?'}`)
+  assert.deepEqual(r2('Night Tide, Kiri no Oto', 'Night Tide, Kiri no Oto'), ['Night Tide', 'Kiri no Oto', 'Night Tide, Kiri no Oto'])
+  assert.deepEqual(r2('Night Tide, Kiri no Oto', 'Night Tide'), ['Night Tide', 'Kiri no Oto', 'Night Tide, Kiri no Oto'])
+  assert.deepEqual(r2('Night Tide, Kiri no Oto feat. Mira Vell', 'Night Tide, Kiri no Oto'), ['Night Tide', 'Kiri no Oto', 'Mira Vell?', 'Night Tide, Kiri no Oto'])
+  // names with separators that aren't made of library artists stay whole
+  assert.deepEqual(r2('Solo Act & Some Band', 'Solo Act & Some Band'), ['Solo Act & Some Band'])
+  assert.deepEqual(r2('Tyler, The Creator', 'Tyler, The Creator'), ['Tyler, The Creator'])
+  assert.deepEqual(r2('Night Tide', 'Night Tide'), ['Night Tide'])
+})
