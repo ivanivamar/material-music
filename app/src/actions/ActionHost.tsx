@@ -189,6 +189,8 @@ function describe(
         { icon: 'new_releases', label: 'Releases', run: () => go(href('new')) },
         '-',
         { icon: 'info', label: 'About', run: () => go(artistHref(t.artistId)) },
+        '-',
+        { icon: 'delete', label: 'Remove from library', danger: true, run: () => actions.confirmRemove({ kind: 'artist', artistId: t.artistId }) },
       ],
     }
   }

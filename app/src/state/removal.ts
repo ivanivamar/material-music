@@ -1,13 +1,15 @@
 /**
  * Remove songs / albums / artists from the library altogether (Oct 16, 2026).
  *
- *   1. library.json: the entries move from `tracks` / `albums` / `artists` into `removed` (with the
- *      full entry, for Undo). An album goes when its last song goes, an artist when their last album
- *      goes. Written with the same read-merge-write as the Upload page (updateCatalogue).
+ *   1. The catalogue (Firestore since step 40): the entries move from `tracks` / `albums` / `artists`
+ *      into `removed` (with the full entry, for Undo). An album goes when its last song goes, an
+ *      artist when their last album goes. Removing an artist takes their own albums only (songs
+ *      where they're featured on someone else's album stay). Written through updateCatalogue →
+ *      libraryStore.update, which re-runs the change on top of another device's newer docs.
  *   2. Drive: the FLAC + Opus copies (and the cover / artist photo + banner of whatever went
  *      entirely) are moved to the Drive trash — recoverable there for 30 days.
- *   3. This device: the removed songs leave the play queue. Other devices see the new library.json
- *      on their next check and do the same (see the library listener below); Android's offline
+ *   3. This device: the removed songs leave the play queue. Other devices get the changed docs from
+ *      their live listener and do the same (see the library listener below); Android's offline
  *      copies go by themselves, because the download plan no longer lists them.
  *
  * Undo puts the entries back and takes the files out of the trash. The importer skips anything
@@ -209,20 +211,17 @@ export interface RemovalResult {
   trashFailed: number
 }
 
-/** Remove from library.json, then move the files to the Drive trash. Throws if library.json couldn't be written. */
+/** Remove from the catalogue, then move the files to the Drive trash. Throws if the catalogue couldn't be written. */
 export async function removeFromLibrary(t: RemoveTarget): Promise<RemovalResult> {
   const lib = libraryStore.get()
   if (!lib.data) throw new Error('The library isn’t loaded.')
   const ids = idsOf(lib.data, t)
   let done: Applied = { tracks: [], albums: [], artists: [] }
   const at = new Date().toISOString()
-  const w = await updateCatalogue(
-    (c) => {
-      done = apply(c, ids, at)
-    },
-    { data: lib.data, version: lib.fileVersion },
-  )
-  libraryStore.adopt(w.data, w.fileId, w.version)
+  // may run more than once (another device wrote meanwhile): the last run is what was written
+  const w = await updateCatalogue((c) => {
+    done = apply(c, ids, at)
+  })
   dropFromQueue(w.data)
   const files = filesOf(done)
   const trashFailed = await setTrashed(files, true)
@@ -248,13 +247,9 @@ export async function undoRemoval(ids: Ids): Promise<{ tracks: number; untrashFa
     artists: ids.artistIds.map((id) => pending?.artists?.[id]?.artist).filter((x): x is Artist => !!x),
   }
   const untrashFailed = await setTrashed(filesOf(preview), false)
-  const w = await updateCatalogue(
-    (c) => {
-      back = unapply(c, ids)
-    },
-    { data: lib.data, version: lib.fileVersion },
-  )
-  libraryStore.adopt(w.data, w.fileId, w.version)
+  await updateCatalogue((c) => {
+    back = unapply(c, ids)
+  })
   return { tracks: back.tracks.length, untrashFailed }
 }
 
@@ -266,7 +261,7 @@ function dropFromQueue(c: Catalogue) {
   if (ids.size) playerStore.dropTracks(ids)
 }
 
-// another device removed something: once its library.json arrives, the queue follows
+// another device removed something: once its docs arrive, the queue follows
 let seen: Catalogue | null = null
 libraryStore.subscribe(() => {
   const data = libraryStore.get().data
