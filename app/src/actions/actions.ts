@@ -7,7 +7,8 @@
  *   phone    bottom sheet (long-press a row or tap ⋯), Add to playlist as the sheet's second page
  *
  * Opening something from anywhere: `actions.menu(target, event)`, `actions.addTo(target, event)`,
- * `actions.newPlaylist(trackIds)`, `actions.editPlaylist(id)`, `actions.smartPlaylist(id?)`.
+ * `actions.newPlaylist(trackIds)`, `actions.editPlaylist(id)`, `actions.smartPlaylist(id?)`,
+ * `actions.editInfo({ kind: 'track' | 'album', … })`.
  */
 import { useSyncExternalStore, type MouseEvent as ReactMouseEvent } from 'react'
 import type { RemoveTarget } from '../state/removal'
@@ -43,6 +44,8 @@ export type Dialog =
   | { kind: 'remove'; target: RemoveTarget }
   /** Song details / Album details */
   | { kind: 'details'; target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }
+  /** Edit song info / Edit album info (title, artists, numbers, year, genres) */
+  | { kind: 'editInfo'; target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }
 
 export interface ActionsState {
   menu: { target: ActionTarget; at: MenuAt; /** open straight on the Add to playlist list */ picker: boolean; key: number } | null
@@ -109,6 +112,10 @@ export const actions = {
   },
   details(target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string }) {
     set({ menu: null, dialog: { kind: 'details', target } })
+  },
+  /** Edit a song's or an album's info (catalogue only; lib/metaEdit.ts). */
+  editInfo(target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string }) {
+    set({ menu: null, dialog: { kind: 'editInfo', target } })
   },
   closeDialog() {
     if (state.dialog) set({ dialog: null })

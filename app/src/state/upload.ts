@@ -30,6 +30,7 @@ import { prepareArtist, type ArtistPatch, type ArtistSources } from '../upload/a
 import { putFile, resetFolders, updateCatalogue, type Uploaded } from '../upload/driveWrite'
 import { autoFetchLyrics } from './health'
 import { libraryStore, type Album, type Catalogue, type Track } from './library'
+import { albumTagPatch, carryEdits } from '../lib/metaEdit'
 import { onAccountReset } from './session'
 import { canCommit, hasHeldDup, releaseQuality, uploadable } from './uploadViews'
 
@@ -829,12 +830,8 @@ function merge(c: Catalogue, a: UploadAlbum, ready: UploadItem[], coverId: strin
   const artist = (c.artists[a.artistId] ??= { id: a.artistId, name: first.albumArtist, addedAt: now })
   if (artistPatch) Object.assign(artist, artistPatch)
   const album: Album = (c.albums[a.albumId] ??= { id: a.albumId, title: first.album, artistId: a.artistId, artist: first.albumArtist, addedAt: now, cover: null })
-  Object.assign(album, {
-    year: first.year ?? album.year,
-    date: first.date ?? album.date,
-    genre: first.genre ?? album.genre,
-    cover: album.cover ?? coverId ?? null,
-  })
+  // a year edited in the app stays (lib/metaEdit.ts)
+  Object.assign(album, albumTagPatch(album, first), { cover: album.cover ?? coverId ?? null })
   for (const it of ready) {
     const m = effective(a, it.meta!)
     const t: Track = {
@@ -855,7 +852,8 @@ function merge(c: Catalogue, a: UploadAlbum, ready: UploadItem[], coverId: strin
       source: { path: sourcePath(it, m), size: it.size, mtime: it.file.lastModified },
       addedAt: c.tracks[it.trackId!]?.addedAt ?? now,
     }
-    c.tracks[t.id] = JSON.parse(JSON.stringify(t)) as Track // drop undefined fields like the importer's JSON
+    // fields edited in the app stay; a new song of an album whose artist was edited follows the album
+    c.tracks[t.id] = JSON.parse(JSON.stringify(carryEdits(c.tracks[t.id], t, album, m.albumArtist))) as Track // drop undefined fields like the importer's JSON
   }
   album.trackCount = Object.values(c.tracks).filter((t) => t.albumId === a.albumId).length
   // dropped again after a "Remove from library": it's wanted back (the importer stops skipping it too)

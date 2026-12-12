@@ -70,13 +70,23 @@ export interface Album {
   /** Drive file id of covers/<albumId>.jpg (600px) */
   cover: string | null
   trackCount?: number
+  /** several album artists (main first, all library artists; `artistId` / `artist` = the first / the list as text). See lib/metaEdit.ts */
+  artists?: { name: string; id: string }[]
+  /** fields edited in the app ('title' | 'artist' | 'year'): the importer and Upload keep them */
+  edited?: string[]
 }
 export interface Track {
   id: string
   title: string
+  /** display text, "A, B, C" */
   artist: string
   albumId: string
+  /** main artist */
   artistId: string
+  /** the song's artists when set in the app (main first; no id = not in the library). See lib/metaEdit.ts */
+  artists?: { name: string; id?: string }[]
+  /** fields edited in the app ('title' | 'artist' | 'track' | 'disc'): the importer and Upload keep them */
+  edited?: string[]
   disc: number
   track: number | null
   duration?: number

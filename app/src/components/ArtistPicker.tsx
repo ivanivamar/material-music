@@ -56,7 +56,7 @@ const subscribe = (f: () => void) => (subs.add(f), () => void subs.delete(f))
 const get = () => state
 
 /** The artists of a song, from the current library (one entry = a single-artist song). */
-export function useSongArtists(t: Pick<Track, 'artist' | 'artistId'> | null | undefined): SongArtist[] {
+export function useSongArtists(t: Pick<Track, 'artist' | 'artistId' | 'artists'> | null | undefined): SongArtist[] {
   const c = useLibrary().data
   return t && c ? songArtists(t, c) : []
 }

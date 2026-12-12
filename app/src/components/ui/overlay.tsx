@@ -60,6 +60,9 @@ export function useOverlayKeys(open: boolean, panel: RefObject<HTMLElement | nul
     const onKey = (e: KeyboardEvent) => {
       if (stack[stack.length - 1] !== me) return
       if (e.key === 'Escape') {
+        // an open dropdown inside (genre / artist combobox) closes first, not the whole overlay
+        const t = e.target as Element | null
+        if (t?.getAttribute?.('role') === 'combobox' && t.getAttribute('aria-expanded') === 'true') return
         e.stopPropagation()
         closeRef.current()
         return

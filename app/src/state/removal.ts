@@ -50,7 +50,8 @@ function idsOf(c: Catalogue, t: RemoveTarget): Ids {
     if (!album) return { trackIds: [], albumIds: [], artistIds: [] }
     return { trackIds: (tracksByAlbum(c).get(album.id) ?? []).map((x) => x.id), albumIds: [album.id], artistIds: [] }
   }
-  const albums = artistInfos(c).get(t.artistId)?.albums ?? []
+  // only the albums it owns: an album shared with another artist (album.artists) stays
+  const albums = (artistInfos(c).get(t.artistId)?.albums ?? []).filter((a) => a.artistId === t.artistId)
   const byAlbum = tracksByAlbum(c)
   return {
     trackIds: albums.flatMap((a) => (byAlbum.get(a.id) ?? []).map((x) => x.id)),

@@ -77,3 +77,50 @@
 .gc-plus { display: inline-flex; color: var(--ink-secondary); }
 .gc-empty { padding: var(--space-2) var(--space-3); font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); }
 html[data-phone] .gc-opt { height: 48px; }
+
+/* ── Edit song / album info (EditInfo.tsx) ──────────── */
+.ae-form .dlg-edit-fields { gap: var(--space-4); }
+.ae-from { text-align: center; max-width: 160px; }
+.ae-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.ae-field { gap: var(--space-2); }
+.ae-field .gc { width: 100%; }
+.ae-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.ae-chip { display: inline-flex; align-items: center; max-width: 100%; height: 36px; border-radius: var(--radius-full); background: var(--fill-1); color: var(--ink); }
+.ae-chip.is-main { background: var(--fill-2); }
+.ae-chip-body { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--space-2); min-width: 0; height: 100%; padding: 0 4px 0 6px; border-radius: var(--radius-full) 0 0 var(--radius-full); cursor: pointer; }
+.ae-chip-body:disabled { cursor: default; }
+.ae-chip-body:not(:disabled):hover .ae-chip-name { text-decoration: underline; }
+.ae-chip-body:focus-visible, .ae-chip-x:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ae-chip-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: 500 14px/20px var(--font-sans); }
+.ae-chip .sn-art { flex: none; }
+.ae-main, .ae-new { flex: none; font: 600 10px/14px var(--font-mono, var(--font-sans)); letter-spacing: .06em; color: var(--ink-secondary); }
+.ae-main { padding: 1px 6px; border-radius: var(--radius-full); background: var(--fill-3, var(--fill-2)); color: var(--ink); }
+.ae-chip.is-off .ae-chip-name { color: var(--ink-secondary); }
+.ae-chip-x { all: unset; box-sizing: border-box; display: grid; place-items: center; flex: none; width: 32px; height: 100%; border-radius: 0 var(--radius-full) var(--radius-full) 0; color: var(--ink-secondary); cursor: pointer; }
+.ae-chip-x:hover { color: var(--ink); background: var(--fill-2); }
+.ae-chip-x .ms, .ae-chip-x .sn-icon { font-size: 18px; }
+.ae-av { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--border); border: 1px dashed var(--ink-tertiary); box-sizing: border-box; font: 500 10px/12px var(--font-sans); color: var(--ink-secondary); }
+.ae-opt .ae-av { width: 28px; height: 28px; }
+.ae-av--new { border-style: solid; border-color: transparent; background: var(--fill-1); }
+.ae-opt { height: 48px; }
+.ae-opt-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ae-opt-text .gc-n { font-size: 11px; letter-spacing: .04em; }
+.ae-split { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--space-2); align-self: flex-start; min-height: 36px; padding: 0 var(--space-3); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--ink); font: 400 14px/20px var(--font-sans); cursor: pointer; }
+.ae-split:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.ae-split:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ae-split b { font-weight: 500; }
+.ae-split .ms, .ae-split .sn-icon { font-size: 18px; color: var(--accent); }
+.ae-check { display: flex; align-items: center; gap: var(--space-3); font: 400 14px/20px var(--font-sans); color: var(--ink-secondary); cursor: pointer; }
+.ae-check b { font-weight: 500; color: var(--ink); }
+.ae-note { margin: 0; font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); }
+.ae-form > .dlg-hint { grid-column: 1 / -1; text-align: right; }
+html[data-phone] .ae-opt { height: 56px; }
+html[data-phone] .ae-chip { height: 40px; }
+html[data-phone] .ae-form .dlg-edit-cover { display: none; }
+
+/* album header with several artists (AlbumPage) */
+.sn-header-artist.is-many { flex-wrap: wrap; justify-content: center; row-gap: 2px; }
+.sn-header-artist.is-many a { color: inherit; text-decoration: none; }
+.sn-header-artist.is-many a:hover { text-decoration: underline; }
+.sn-header-artists-av { display: inline-flex; }
+.sn-header-artists-av .sn-art + .sn-art { margin-left: -8px; box-shadow: 0 0 0 2px var(--surface-1, var(--bg)); }

@@ -10,6 +10,8 @@
  *   npm run import -- --include-removed  # also bring back songs removed in the app
  *
  * Re-runnable: unchanged files (same path, size, mtime) are skipped.
+ * Song / album info edited in the app (title, artists, numbers, year: `edited` on the entry) is kept
+ * even when a file is processed again (--force, or a changed file).
  * Songs removed in the app ("Remove from library", listed in the catalogue's `removed`) are skipped
  * by source path or track id, unless --include-removed.
  * Never deletes anything from Drive.
@@ -43,6 +45,41 @@ const { values: args } = parseArgs({
 
 const fmtMB = (b) => `${(b / 1024 / 1024).toFixed(1)} MB`;
 const fmtGB = (b) => `${(b / 1024 ** 3).toFixed(2)} GB`;
+
+/* ── Song / album info edited in the app (copy of app/src/lib/metaEdit.ts carryEdits: keep in step) ── */
+
+const TRACK_KEYS = { title: ['title'], artist: ['artist', 'artists', 'artistId'], track: ['track'], disc: ['disc'] };
+const foldName = (s) =>
+  String(s ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/['’‘`´]/g, '')
+    .replace(/ß/g, 'ss')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/**
+ * `next` is the entry rebuilt from the file's tags: fields edited in the app (prev.edited) are put back,
+ * and a new song of an album whose artist was edited in the app follows the album.
+ */
+function carryEdits(prev, next, album, tagAlbumArtist) {
+  if (prev?.edited?.length) {
+    for (const f of prev.edited)
+      for (const k of TRACK_KEYS[f] ?? []) {
+        if (prev[k] === undefined) delete next[k];
+        else next[k] = prev[k];
+      }
+    next.edited = [...prev.edited];
+  } else if (!prev && album?.edited?.includes('artist')) {
+    next.artistId = album.artistId;
+    if (foldName(next.artist) === foldName(tagAlbumArtist)) {
+      next.artist = album.artist;
+      if (album.artists?.length) next.artists = album.artists.map((x) => ({ ...x }));
+    }
+  }
+  return next;
+}
 
 function emptyCatalogue() {
   return { version: CATALOGUE_VERSION, updatedAt: null, artists: {}, albums: {}, tracks: {} };
@@ -188,15 +225,17 @@ async function main() {
       artist: m.albumArtist,
       addedAt: ts,
     });
+    // a year edited in the app stays (app/src/lib/metaEdit.ts albumTagPatch)
+    const yearEdited = album.edited?.includes('year');
     Object.assign(album, {
-      year: m.year ?? album.year,
-      date: m.date ?? album.date,
+      year: yearEdited ? album.year : (m.year ?? album.year),
+      date: yearEdited ? album.date : (m.date ?? album.date),
       genre: m.genre ?? album.genre,
       cover: coverId ?? album.cover ?? null,
     });
     if (ts < album.addedAt) album.addedAt = ts;
 
-    cat.tracks[trackId] = {
+    cat.tracks[trackId] = carryEdits(existing, {
       id: trackId,
       title: m.title,
       artist: m.artist,
@@ -213,7 +252,7 @@ async function main() {
       mobile: { id: opusUp.id, size: opusUp.size, codec: 'opus', bitrate: args.bitrate },
       source: { path: f.rel, size: f.size, mtime: f.mtime },
       addedAt: ts,
-    };
+    }, album, m.albumArtist);
 
     stats.done++;
     stats.flac += flacUp.size;

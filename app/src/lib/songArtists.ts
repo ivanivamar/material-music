@@ -10,6 +10,8 @@
  * An unknown multi-word piece is kept as one name. Names are matched folded (case, accents,
  * apostrophes, width / NFKC), so "Beyonce" finds "Beyoncé".
  *
+ * A song whose artists were set in the app (`track.artists`, lib/metaEdit.ts) uses that list as is.
+ *
  * Only type imports, so tests can load it with node --experimental-strip-types.
  */
 import type { Catalogue, Track } from '../state/library'
@@ -73,16 +75,30 @@ function isCompound(key: string, name: string, c: Catalogue, index: Map<string, 
 const cache = new WeakMap<Catalogue, Map<string, SongArtist[]>>()
 
 /** The artists of a song, main artist first. One entry for a single-artist song. */
-export function songArtists(t: Pick<Track, 'artist' | 'artistId'>, c: Catalogue): SongArtist[] {
+export function songArtists(t: Pick<Track, 'artist' | 'artistId' | 'artists'>, c: Catalogue): SongArtist[] {
   let byKey = cache.get(c)
   if (!byKey) cache.set(c, (byKey = new Map()))
-  const key = `${t.artistId}\u0000${t.artist}`
+  const key = `${t.artistId}\u0000${t.artist}${t.artists?.length ? `\u0000${JSON.stringify(t.artists)}` : ''}`
   let out = byKey.get(key)
   if (!out) byKey.set(key, (out = compute(t, c)))
   return out
 }
 
-function compute(t: Pick<Track, 'artist' | 'artistId'>, c: Catalogue): SongArtist[] {
+function compute(t: Pick<Track, 'artist' | 'artistId' | 'artists'>, c: Catalogue): SongArtist[] {
+  // set in the app (Edit song info): the list as picked, with library names for linked artists
+  if (t.artists?.length) {
+    const seen = new Set<string>()
+    const out: SongArtist[] = []
+    for (const a of t.artists) {
+      const lib = a.id ? c.artists[a.id] : undefined
+      const e: SongArtist = lib ? { name: lib.name, id: lib.id } : { name: a.name }
+      const k = e.id ?? `?${nameKey(e.name)}`
+      if (!e.name || seen.has(k)) continue
+      seen.add(k)
+      out.push(e)
+    }
+    if (out.length) return out
+  }
   const index = nameIndex(c)
   const main = c.artists[t.artistId]
   const whole = (t.artist ?? '').trim()

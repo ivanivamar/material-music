@@ -5,7 +5,7 @@
  * Like, Play, Shuffle, More. Right: the tracklist (number, title, your plays, a heart on liked songs, time),
  * then a More by shelf. The phone stacks the same pieces.
  */
-import { useMemo } from 'react'
+import { Fragment, useMemo } from 'react'
 import { Art, Empty, IconButton, MediaCard, SideHeader, QualityBadge, Shelf, artistArt, formatTime, qualityKind, qualityLabel, useToast } from '../../components/ui'
 import { LikeButton } from '../../components/LikeButton'
 import { ListSection, SongRow } from '../../components/list/SongList'
@@ -106,10 +106,29 @@ export function AlbumPage({ id }: { id: string }) {
       art={<Art fileId={album.cover} variant="header" placeholder="album" />}
       title={album.title}
       who={
-        <a className="sn-header-artist" href={artistHref(album.artistId)}>
-          <Art {...artistArt(data.artists[album.artistId])} />
-          <span>{album.artist}</span>
-        </a>
+        album.artists && album.artists.length > 1 ? (
+          // several album artists (set in Edit album info): each name is its own link
+          <span className="sn-header-artist is-many">
+            <span className="sn-header-artists-av">
+              {album.artists.slice(0, 2).map((x) => (
+                <Art key={x.id} {...artistArt(data.artists[x.id])} />
+              ))}
+            </span>
+            <span>
+              {album.artists.map((x, i) => (
+                <Fragment key={x.id}>
+                  {i > 0 && ', '}
+                  <a href={artistHref(x.id)}>{data.artists[x.id]?.name ?? x.name}</a>
+                </Fragment>
+              ))}
+            </span>
+          </span>
+        ) : (
+          <a className="sn-header-artist" href={artistHref(album.artistId)}>
+            <Art {...artistArt(data.artists[album.artistId])} />
+            <span>{album.artist}</span>
+          </a>
+        )
       }
       meta={
         <>

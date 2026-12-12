@@ -4,8 +4,8 @@
  * the item on top, three quick actions, then the rest; Add to playlist (and Download quality) open a side
  * menu. Phone: the same as a bottom sheet; a side menu replaces the list, with a back row.
  *
- * Kinds: song, album, playlist, smart, liked, artist, mix, player (the song playing). Menus show details,
- * never edit them (editing song / album info is in Upload). No pinning, sleep timer or equalizer.
+ * Kinds: song, album, playlist, smart, liked, artist, mix, player (the song playing). Song and album
+ * menus have Details and Edit info (actions/EditInfo.tsx). No pinning, sleep timer or equalizer.
  *
  * Mounted once by AppShell, outside the inert shell layer. Also renders the action dialogs.
  */
@@ -27,6 +27,7 @@ import { useIsPhone } from '../state/viewport'
 import { albumInfos, artistInfos, fmtAdded, fmtBytes, fmtTotal } from '../state/views'
 import { actions, useActions, type ActionTarget } from './actions'
 import { EditPlaylistDialog, NewPlaylistDialog, RemoveDialog } from './Dialogs'
+import { EditAlbumDialog, EditSongDialog } from './EditInfo'
 import { SmartDialog } from './SmartDialog'
 import { addToPlaylist, createPlaylist, deletePlaylist, downloadTrack, playPlaylist, queueTracks, removeFromPlaylist, removeTrackDownload, setLike } from './ops'
 import { radioStore } from '../state/radio'
@@ -88,6 +89,7 @@ function describe(
     const artists = songArtists(tr, c)
     const goArtist = () => (artists.length > 1 ? artistPicker.open(tr.id) : go(artistHref(album?.artistId ?? tr.artistId)))
     const details: Item = { icon: 'info', label: 'Song details', end: trackQuality(c, tr.id), run: () => actions.details({ kind: 'track', trackId: tr.id }) }
+    const edit: Item = { icon: 'edit', label: 'Edit song info', run: () => actions.editInfo({ kind: 'track', trackId: tr.id }) }
     const head = { title: tr.title, sub: `${tr.artist} · ${album?.title ?? ''}`, art: { fileId: album?.cover } }
     const isLiked = liked.has(tr.id)
     const likeItem: Item = { icon: 'favorite', label: isLiked ? 'Liked' : 'Like', on: isLiked, run: () => setLike(toast, tr.id, !isLiked) }
@@ -107,6 +109,7 @@ function describe(
           { icon: 'speaker_group', label: 'Play on another device', run: () => nowPlayingStore.setDevices(true) },
           '-',
           details,
+          edit,
         ],
       }
     const items: Row[] = [
@@ -119,7 +122,7 @@ function describe(
       if (off.pinned) items.push({ icon: 'download_done', label: 'Remove download', end: off.bytes ? fmtBytes(off.bytes) : undefined, run: () => removeTrackDownload(toast, tr.id) })
       else if (!off.viaAlbum) items.push({ icon: 'download', label: 'Download', run: () => downloadTrack(toast, tr.id) })
     }
-    items.push('-', { icon: 'album', label: 'Go to album', run: () => go(albumHref(tr.albumId)) }, { icon: 'person', label: 'Go to artist', run: goArtist }, '-', details, '-')
+    items.push('-', { icon: 'album', label: 'Go to album', run: () => go(albumHref(tr.albumId)) }, { icon: 'person', label: 'Go to artist', run: goArtist }, '-', details, edit, '-')
     const pl = t.playlistId ? lists.get(t.playlistId) : undefined
     if (pl && t.entryId && pl.id !== LIKED_ID && !pl.smart) items.push({ icon: 'remove_circle_outline', label: 'Remove from this playlist', run: () => removeFromPlaylist(toast, pl.id, [t.entryId!]) })
     else items.push({ icon: 'delete', label: 'Remove from library', danger: true, run: () => actions.confirmRemove({ kind: 'track', trackIds: [tr.id] }) })
@@ -148,6 +151,7 @@ function describe(
       '-',
       { icon: 'person', label: 'Go to artist', run: () => go(artistHref(album.artistId)) },
       { icon: 'info', label: 'Album details', end: info?.bitDepth ? qualityLabel('flac', { bitDepth: info.bitDepth, sampleRate: info.sampleRate }) : undefined, run: () => actions.details({ kind: 'album', albumId: album.id }) },
+      { icon: 'edit', label: 'Edit album info', run: () => actions.editInfo({ kind: 'album', albumId: album.id }) },
       '-',
       { icon: 'delete', label: 'Remove from library', danger: true, run: () => actions.confirmRemove({ kind: 'album', albumId: album.id }) },
     )
@@ -345,6 +349,8 @@ export function ActionHost() {
       {dialog?.kind === 'remove' && <RemoveDialog target={dialog.target} />}
       {dialog?.kind === 'smart' && <SmartDialog key={dialog.playlistId ?? 'new'} playlistId={dialog.playlistId} />}
       {dialog?.kind === 'details' && <DetailsDialog target={dialog.target} />}
+      {dialog?.kind === 'editInfo' && dialog.target.kind === 'track' && <EditSongDialog key={dialog.target.trackId} trackId={dialog.target.trackId} />}
+      {dialog?.kind === 'editInfo' && dialog.target.kind === 'album' && <EditAlbumDialog key={dialog.target.albumId} albumId={dialog.target.albumId} />}
     </>
   )
 }
@@ -543,7 +549,7 @@ function MenuSheet({ target, picker }: { target: ActionTarget; picker: boolean }
   return <MenuBody spec={spec} target={target} phone sub={sub} setSub={setSub} />
 }
 
-/* ── Song / album details (menus show details, never edit them) ── */
+/* ── Song / album details (editing: actions/EditInfo.tsx) ── */
 
 function DetailsDialog({ target }: { target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }) {
   const { data } = useLibrary()

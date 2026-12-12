@@ -132,6 +132,14 @@ export const artistInfos = memo((c) => {
     info.albums.push(album)
     info.tracks += ai?.tracks.length ?? 0
     info.seconds += ai?.seconds ?? 0
+    // an album with several artists (set in the app) is on each of their pages too
+    for (const co of album.artists ?? []) {
+      const other = co.id !== album.artistId ? map.get(co.id) : undefined
+      if (!other || other.albums.includes(album)) continue
+      other.albums.push(album)
+      other.tracks += ai?.tracks.length ?? 0
+      other.seconds += ai?.seconds ?? 0
+    }
   }
   for (const info of map.values()) {
     info.albums.sort((a, b) => yearOf(b).localeCompare(yearOf(a)) || byName(a.title, b.title))
