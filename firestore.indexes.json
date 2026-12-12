@@ -1,0 +1,11 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    { "collectionGroup": "library_albums", "fieldPath": "album", "indexes": [] },
+    { "collectionGroup": "library_albums", "fieldPath": "tracks", "indexes": [] },
+    { "collectionGroup": "library_albums", "fieldPath": "rmAlbum", "indexes": [] },
+    { "collectionGroup": "library_albums", "fieldPath": "rmTracks", "indexes": [] },
+    { "collectionGroup": "library_artists", "fieldPath": "artist", "indexes": [] },
+    { "collectionGroup": "library_artists", "fieldPath": "rmArtist", "indexes": [] }
+  ]
+}

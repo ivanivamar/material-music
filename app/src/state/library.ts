@@ -21,7 +21,9 @@ import {
   allDocs,
   chunks,
   diff,
+  halving,
   join,
+  tooBig,
   newRev,
   split,
   type Body,
@@ -32,7 +34,7 @@ import {
 } from '../lib/catalogueDocs'
 import { isNative } from '../native/bridge'
 import { cloudAvailable, cloudFailed, cloudStore, onCloud, whenCloud, withTimeout } from '../sync/cloud'
-import type { Changed, SyncBackend } from '../sync/firebase'
+import type { Changed, CommitResult, SyncBackend } from '../sync/firebase'
 import { onAccountReset, sessionStore } from './session'
 
 /* ── Catalogue types (mirror tools/import/src/import.js) ── */
@@ -363,8 +365,8 @@ async function migrateFromDrive(b: SyncBackend, first: boolean, my: number): Pro
   // someone else may have finished in the meantime
   const again = await b.read<MetaDoc>(META)
   if (again?.migratedAt) return true
-  for (const part of chunks(allDocs(data), 400)) {
-    await withTimeout(b.putAll(part.map((w) => ({ path: `${w.col}/${w.id}`, data: { ...w.body, rev: newRev() } }))), 120_000)
+  for (const part of chunks(allDocs(data))) {
+    await halving(part, (p) => withTimeout(b.putAll(p.map((w) => ({ path: `${w.col}/${w.id}`, data: { ...w.body, rev: newRev() } }))), 120_000))
     if (my !== gen) return false
   }
   await b.set(META, { migratedAt: Date.now(), by: isNative ? 'Phone' : 'PC', fromVersion: meta.version ?? null } satisfies MetaDoc)
@@ -478,9 +480,20 @@ export const libraryStore = {
       const writes = diff(frags, next)
       if (!writes.length) return state.data ?? next
       let conflict = false
-      for (const part of chunks(writes)) {
+      const parts = chunks(writes)
+      while (parts.length) {
+        const part = parts.shift()!
         const revs = part.map(() => newRev())
-        const res = await withTimeout(b.commitIf(part.map((w, i) => ({ path: `${w.col}/${w.id}`, data: { ...w.body, rev: revs[i] }, expect: w.expect }))), 60_000)
+        let res: CommitResult
+        try {
+          res = await withTimeout(b.commitIf(part.map((w, i) => ({ path: `${w.col}/${w.id}`, data: { ...w.body, rev: revs[i] }, expect: w.expect }))), 60_000)
+        } catch (e) {
+          // Firestore found the commit too big: the two halves on their own
+          if (part.length < 2 || !tooBig(e)) throw e
+          const mid = Math.ceil(part.length / 2)
+          parts.unshift(part.slice(0, mid), part.slice(mid))
+          continue
+        }
         if (my !== gen) throw new Error('Signed out.')
         if (!res.ok) {
           for (const cur of res.current) {

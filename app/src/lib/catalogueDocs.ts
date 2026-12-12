@@ -7,7 +7,7 @@
  *   users/<uid>/meta/library                   { migratedAt, by, fromVersion }
  *
  * - An album's tracks (and removed tracks, the `removed` part of library.json) go with the album.
- *   A very big album spills into `<albumId>~1`, `~2`… (≤ 600 KB and ≤ 250 tracks per doc).
+ *   A very big album spills into `<albumId>~1`, `~2`… (≤ 300 KB and ≤ 100 tracks per doc).
  * - Docs are never deleted: an album that's gone (or a spill doc no longer needed) becomes
  *   `{ key, gone: true }`, so other devices see the change through the "changed since" listener.
  * - `u` is the server time of the last write (the listener asks for docs with u > last seen);
@@ -60,8 +60,8 @@ export interface MetaDoc {
   fromVersion?: string | null
 }
 
-const MAX_BYTES = 600_000
-const MAX_TRACKS = 250
+const MAX_BYTES = 300_000
+const MAX_TRACKS = 100
 const enc = new TextEncoder()
 const size = (v: unknown) => enc.encode(JSON.stringify(v)).length
 
@@ -197,21 +197,54 @@ export function allDocs(c: Catalogue): Write[] {
 
 export const newRev = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
-/** Group writes for one transaction / batch each: ≤ `maxOps` docs and ≤ ~8 MB of data. */
-export function chunks(writes: Write[], maxOps = 200, maxBytes = 8_000_000): Write[][] {
+/** Number of leaf values (each is an index entry unless exempted: firestore.indexes.json). */
+export function leaves(v: unknown): number {
+  if (v && typeof v === 'object') {
+    let n = 0
+    for (const x of Object.values(v as Record<string, unknown>)) n += leaves(x)
+    return n
+  }
+  return 1
+}
+
+/**
+ * Group writes for one transaction / batch each. Firestore refuses a commit that is too big ("Transaction
+ * too big"), counting its index entries too: ≤ `maxOps` docs, ≤ ~2 MB and ≤ `maxLeaves` field values.
+ * A single doc over the limits goes alone.
+ */
+export function chunks(writes: Write[], maxOps = 100, maxBytes = 2_000_000, maxLeaves = 6_000): Write[][] {
   const out: Write[][] = []
   let cur: Write[] = []
   let bytes = 0
+  let fields = 0
   for (const w of writes) {
     const b = size(w.body)
-    if (cur.length && (cur.length >= maxOps || bytes + b > maxBytes)) {
+    const f = leaves(w.body)
+    if (cur.length && (cur.length >= maxOps || bytes + b > maxBytes || fields + f > maxLeaves)) {
       out.push(cur)
       cur = []
       bytes = 0
+      fields = 0
     }
     cur.push(w)
     bytes += b
+    fields += f
   }
   if (cur.length) out.push(cur)
   return out
+}
+
+/** Firestore said the commit was too big. */
+export const tooBig = (e: unknown) => /too big|too large|exceeds the maximum|INVALID_ARGUMENT/i.test(String((e as Error)?.message ?? e))
+
+/** Run `fn` on `part`; if Firestore finds it too big, on each half instead (down to single docs). */
+export async function halving<T>(part: T[], fn: (p: T[]) => Promise<void>): Promise<void> {
+  try {
+    await fn(part)
+  } catch (e) {
+    if (part.length < 2 || !tooBig(e)) throw e
+    const mid = Math.ceil(part.length / 2)
+    await halving(part.slice(0, mid), fn)
+    await halving(part.slice(mid), fn)
+  }
 }

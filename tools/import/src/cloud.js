@@ -15,19 +15,8 @@
  */
 import { deleteApp, initializeApp } from 'firebase/app';
 import { getAuth, signInWithCustomToken } from 'firebase/auth';
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  initializeFirestore,
-  runTransaction,
-  serverTimestamp,
-  setDoc,
-  terminate,
-  writeBatch,
-} from 'firebase/firestore';
-import { ALBUMS, ARTISTS, META, allDocs, chunks, diff, join, newRev, stable } from './catalogueDocs.js';
+import { collection, doc, getDoc, getDocs, initializeFirestore, runTransaction, serverTimestamp, setDoc, terminate, writeBatch } from 'firebase/firestore';
+import { ALBUMS, ARTISTS, META, allDocs, chunks, diff, halving, join, newRev, stable, tooBig } from './catalogueDocs.js';
 import { API_BASE, CATALOGUE_NAME, FIREBASE_CONFIG } from './config.js';
 
 const clone = (v) => (v === undefined ? undefined : structuredClone(v));
@@ -72,11 +61,18 @@ export async function openCloudCatalogue(oauth, drive) {
     const cat = await drive.readJson(CATALOGUE_NAME);
     if (!cat) return; // new account: nothing to copy, the first write creates the docs
     console.log(`  copying ${CATALOGUE_NAME} into the cloud (once)…`);
-    for (const part of chunks(allDocs(cat), 400)) {
-      const b = writeBatch(db);
-      for (const w of part) b.set(ref(`${w.col}/${w.id}`), { ...w.body, rev: newRev(), u: serverTimestamp() });
-      await b.commit();
+    const docs = allDocs(cat);
+    let done = 0;
+    for (const part of chunks(docs)) {
+      await halving(part, async (p) => {
+        const b = writeBatch(db);
+        for (const w of p) b.set(ref(`${w.col}/${w.id}`), { ...w.body, rev: newRev(), u: serverTimestamp() });
+        await b.commit();
+      });
+      done += part.length;
+      process.stdout.write(`\r  copied ${done} / ${docs.length} docs`);
     }
+    process.stdout.write('\n');
     await setDoc(ref(META), { migratedAt: Date.now(), by: 'Importer', fromVersion: null });
   }
 
@@ -165,22 +161,33 @@ export async function openCloudCatalogue(oauth, drive) {
         const writes = diff(frags, next);
         if (!writes.length) return 0;
         let conflict = null;
-        for (const part of chunks(writes)) {
+        const parts = chunks(writes);
+        while (parts.length) {
+          const part = parts.shift();
           const revs = part.map(() => newRev());
-          const res = await runTransaction(db, async (tx) => {
-            const snaps = await Promise.all(part.map((w) => tx.get(ref(`${w.col}/${w.id}`))));
-            const current = [];
-            snaps.forEach((s, i) => {
-              const w = part[i];
-              const data = s.exists() ? s.data() : null;
-              const live = data && !data.gone;
-              const ok = w.expect === null ? !live : (data?.rev ?? null) === w.expect;
-              if (!ok) current.push({ col: w.col, id: w.id, data });
+          let res;
+          try {
+            res = await runTransaction(db, async (tx) => {
+              const snaps = await Promise.all(part.map((w) => tx.get(ref(`${w.col}/${w.id}`))));
+              const current = [];
+              snaps.forEach((s, i) => {
+                const w = part[i];
+                const data = s.exists() ? s.data() : null;
+                const live = data && !data.gone;
+                const ok = w.expect === null ? !live : (data?.rev ?? null) === w.expect;
+                if (!ok) current.push({ col: w.col, id: w.id, data });
+              });
+              if (current.length) return current;
+              part.forEach((w, i) => tx.set(ref(`${w.col}/${w.id}`), { ...w.body, rev: revs[i], u: serverTimestamp() }));
+              return null;
             });
-            if (current.length) return current;
-            part.forEach((w, i) => tx.set(ref(`${w.col}/${w.id}`), { ...w.body, rev: revs[i], u: serverTimestamp() }));
-            return null;
-          });
+          } catch (e) {
+            // Firestore found the commit too big: the two halves on their own
+            if (part.length < 2 || !tooBig(e)) throw e;
+            const mid = Math.ceil(part.length / 2);
+            parts.unshift(part.slice(0, mid), part.slice(mid));
+            continue;
+          }
           if (res) {
             conflict = res;
             break;

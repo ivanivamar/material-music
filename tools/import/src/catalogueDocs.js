@@ -9,8 +9,8 @@
 export const ALBUMS = 'library_albums';
 export const ARTISTS = 'library_artists';
 export const META = 'meta/library';
-const MAX_BYTES = 600_000;
-const MAX_TRACKS = 250;
+const MAX_BYTES = 300_000;
+const MAX_TRACKS = 100;
 const enc = new TextEncoder();
 const size = (v) => enc.encode(JSON.stringify(v)).length;
 /** Firestore doc id for a catalogue id ('/' isn't allowed, '' / '.' / '..' neither, '~' marks spill docs). */
@@ -146,22 +146,55 @@ export function allDocs(c) {
     ];
 }
 export const newRev = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-/** Group writes for one transaction / batch each: ≤ `maxOps` docs and ≤ ~8 MB of data. */
-export function chunks(writes, maxOps = 200, maxBytes = 8_000_000) {
+/** Number of leaf values (each is an index entry unless exempted: firestore.indexes.json). */
+export function leaves(v) {
+    if (v && typeof v === 'object') {
+        let n = 0;
+        for (const x of Object.values(v))
+            n += leaves(x);
+        return n;
+    }
+    return 1;
+}
+/**
+ * Group writes for one transaction / batch each. Firestore refuses a commit that is too big ("Transaction
+ * too big"), counting its index entries too: ≤ `maxOps` docs, ≤ ~2 MB and ≤ `maxLeaves` field values.
+ * A single doc over the limits goes alone.
+ */
+export function chunks(writes, maxOps = 100, maxBytes = 2_000_000, maxLeaves = 6_000) {
     const out = [];
     let cur = [];
     let bytes = 0;
+    let fields = 0;
     for (const w of writes) {
         const b = size(w.body);
-        if (cur.length && (cur.length >= maxOps || bytes + b > maxBytes)) {
+        const f = leaves(w.body);
+        if (cur.length && (cur.length >= maxOps || bytes + b > maxBytes || fields + f > maxLeaves)) {
             out.push(cur);
             cur = [];
             bytes = 0;
+            fields = 0;
         }
         cur.push(w);
         bytes += b;
+        fields += f;
     }
     if (cur.length)
         out.push(cur);
     return out;
+}
+/** Firestore said the commit was too big. */
+export const tooBig = (e) => /too big|too large|exceeds the maximum|INVALID_ARGUMENT/i.test(String(e?.message ?? e));
+/** Run `fn` on `part`; if Firestore finds it too big, on each half instead (down to single docs). */
+export async function halving(part, fn) {
+    try {
+        await fn(part);
+    }
+    catch (e) {
+        if (part.length < 2 || !tooBig(e))
+            throw e;
+        const mid = Math.ceil(part.length / 2);
+        await halving(part.slice(0, mid), fn);
+        await halving(part.slice(mid), fn);
+    }
 }
