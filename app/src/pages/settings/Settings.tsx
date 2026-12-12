@@ -581,7 +581,9 @@ function CloudSection() {
   const [moved, setMoved] = useState<MigrationDoc['devices'] | null>(null)
   const [busy, setBusy] = useState(false)
   const available = cloudAvailable()
-  const here = MIGRATED.every((st) => isMigratedHere(st))
+  const lib = useLibrary()
+  // the catalogue is copied once for every device (meta/library); here it only has to be loaded from the cloud
+  const here = MIGRATED.every((st) => isMigratedHere(st)) && lib.live
 
   useEffect(() => {
     if (cloud.status !== 'on') return
@@ -639,11 +641,11 @@ function CloudSection() {
   return (
     <SectionGroup label="Cloud data" note="Firestore">
       <Row
-        label="Playlists, history, DJ and Jump back in"
+        label="Library, playlists, history, DJ and Jump back in"
         hint={status}
         dot={available && cloud.status === 'on'}
         muted={!available}
-        below={<span className="sn-t-caption sn-t-faint">Kept in the cloud and shared by your devices, as are these settings: motion, particles, texture, lyrics fetching and the New releases hour. Music and the library stay on Drive.</span>}
+        below={<span className="sn-t-caption sn-t-faint">Kept in the cloud and shared by your devices, as are these settings: motion, particles, texture, lyrics fetching and the New releases hour. The music files and covers stay on Drive.</span>}
       />
       <Row
         label="Old Drive copies"
@@ -667,7 +669,7 @@ function CloudSection() {
           <>
             {legacy?.length && !here ? <span className="sn-t-caption sn-t-faint">This device is still copying them to the cloud.</span> : null}
             {c.box(
-              `Move ${legacy?.length ?? 0} old files to the Drive trash? Their contents are in the cloud now. Update the app on every device first; playlist covers stay in Drive.`,
+              `Move ${legacy?.length ?? 0} old files to the Drive trash? Their contents are in the cloud now. Update the app on every device first, and the importer on the computer; playlist covers stay in Drive.`,
               'Move to trash',
               () => void trash(),
             )}

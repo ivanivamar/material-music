@@ -5,7 +5,10 @@ Syncs your local FLAC library to Google Drive (`/Pelagic`) for the Pelagic app:
 - `library/Artist/Album/*.flac` — originals
 - `mobile/Artist/Album/*.opus` — 160 kbps phone copies (~5x smaller)
 - `covers/<albumId>.jpg` — 600px album art
-- `library.json` — catalogue (artists, albums, tracks, Drive file IDs, lyrics)
+- the catalogue (artists, albums, tracks, Drive file IDs, lyrics) — in **Firestore** since step 40,
+  shared live with the app (one doc per album / artist). The first run on the new version copies an
+  existing Drive `library.json` in once. Sign-in to Firestore reuses the Google sign-in below
+  (through the app's `/api/sync/token`); `--out` still writes a local `library.json`.
 
 Safe to re-run: unchanged files are skipped, nothing is ever deleted from Drive.
 

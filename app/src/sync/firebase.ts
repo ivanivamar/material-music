@@ -19,6 +19,11 @@
  *   state/dj             the DJ's learning + prefs + voice usage
  *   state/settings       values + stamps of the settings shared by every device
  *   meta/migration       devices that copied their Drive JSON into Firestore
+ *
+ * The catalogue (step 40, lib/catalogueDocs.ts + state/library.ts), also under users/<uid>/:
+ *   library_albums/<id>  one album with its tracks      (u = server time of the last write)
+ *   library_artists/<id> one artist
+ *   meta/library         when library.json was copied in
  */
 import { initializeApp, type FirebaseApp } from 'firebase/app'
 import { indexedDBLocalPersistence, initializeAuth, inMemoryPersistence, signInWithCustomToken, signOut, type Auth } from 'firebase/auth'
@@ -34,8 +39,11 @@ import {
   onSnapshot,
   query,
   runTransaction,
+  serverTimestamp,
   setDoc,
+  Timestamp,
   where,
+  writeBatch,
   type Firestore,
   type Unsubscribe,
 } from 'firebase/firestore'
@@ -48,6 +56,25 @@ export interface Docs<T> {
   id: string
   data: T
 }
+
+/** A doc of a "changed since" listener (step 40). `u`: server time of its last write, in ms. */
+export interface Changed<T> {
+  id: string
+  data: T
+  u: number
+  /** our own write, not on the server yet */
+  pending: boolean
+}
+
+/** A write for `commitIf` / `putAll`: `data` gets `u` (server time) added. */
+export interface DocWrite {
+  path: string
+  data: Record<string, unknown>
+  /** commitIf: the `rev` the doc must still have; null = must not exist (or be `gone`) */
+  expect?: string | null
+}
+
+export type CommitResult = { ok: true } | { ok: false; current: { path: string; data: Record<string, unknown> | null; u: number }[] }
 
 export interface SyncBackend {
   uid: string
@@ -68,7 +95,19 @@ export interface SyncBackend {
   update<T>(path: string, fn: (cur: T | null) => T | null): Promise<T | null>
   /** add strings to an array field (creates the doc) */
   union(path: string, field: string, values: string[]): Promise<void>
+  /* ── catalogue (step 40) ── */
+  /**
+   * Docs of a collection written after `sinceMs` (every doc when 0), live. `initial`: the listener's
+   * first answer from the server (with since 0, the whole collection).
+   */
+  watchChanged<T>(path: string, sinceMs: number, cb: (docs: Changed<T>[], initial: boolean) => void, onError: (e: Error) => void): Unsubscribe
+  /** One transaction: every doc must still have its `expect` rev, else nothing is written and the current versions come back. */
+  commitIf(writes: DocWrite[]): Promise<CommitResult>
+  /** Plain batch write (no checks). */
+  putAll(writes: DocWrite[]): Promise<void>
 }
+
+const millis = (v: unknown): number => (v instanceof Timestamp ? v.toMillis() : typeof v === 'number' ? v : 0)
 
 let app: FirebaseApp | null = null
 /** one sign-in at a time (the player sync and the data stores both connect) */
@@ -165,6 +204,48 @@ async function connectOnce(email: string, accessToken: () => Promise<string | nu
         return next
       }),
     union: (path, field, values) => setDoc(doc(d, `${base}/${path}`), { [field]: arrayUnion(...values) }, { merge: true }),
+    watchChanged: (path, sinceMs, cb, onError) => {
+      const col = collection(d, `${base}/${path}`)
+      const q = sinceMs > 0 ? query(col, where('u', '>', Timestamp.fromMillis(sinceMs))) : col
+      let first = true
+      return onSnapshot(
+        q,
+        (s) => {
+          const initial = first && !s.metadata.fromCache
+          if (!s.metadata.fromCache) first = false
+          // the first server answer: every doc (cached ones from before may not be in docChanges)
+          const list = initial ? s.docs : s.docChanges().filter((c) => c.type !== 'removed').map((c) => c.doc)
+          const docs = list.map((x) => {
+            const raw = x.data({ serverTimestamps: 'estimate' })
+            return { id: x.id, data: raw as never, u: millis(raw.u), pending: x.metadata.hasPendingWrites }
+          })
+          if (docs.length || initial) cb(docs, initial)
+        },
+        onError,
+      )
+    },
+    commitIf: (writes) =>
+      runTransaction(d, async (tx) => {
+        const refs = writes.map((w) => doc(d, `${base}/${w.path}`))
+        const snaps = await Promise.all(refs.map((r) => tx.get(r)))
+        const current: { path: string; data: Record<string, unknown> | null; u: number }[] = []
+        snaps.forEach((s, i) => {
+          const w = writes[i]
+          if (w.expect === undefined) return
+          const data = s.exists() ? (s.data() as Record<string, unknown>) : null
+          const live = data && !data.gone
+          const ok = w.expect === null ? !live : (data?.rev ?? null) === w.expect
+          if (!ok) current.push({ path: w.path, data, u: millis(data?.u) })
+        })
+        if (current.length) return { ok: false, current } as CommitResult
+        writes.forEach((w, i) => tx.set(refs[i], { ...w.data, u: serverTimestamp() }))
+        return { ok: true } as CommitResult
+      }),
+    putAll: async (writes) => {
+      const b = writeBatch(d)
+      for (const w of writes) b.set(doc(d, `${base}/${w.path}`), { ...w.data, u: serverTimestamp() })
+      await b.commit()
+    },
   }
 }
 

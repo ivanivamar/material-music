@@ -1,7 +1,7 @@
 /**
  * Cloud data (step 39): the small stores that change often — play history, Jump back in, the DJ's
  * learning, playlists and the shared settings — live in Firestore instead of Drive JSON files.
- * The music, covers and library.json stay on Drive.
+ * The music and covers stay on Drive. The catalogue moved too (step 40, state/library.ts).
  *
  * Each store keeps its local copy (IndexedDB / localStorage) and its own merge rules; this module
  * only hands out a signed-in Firestore backend (the same Firebase session as the player sync, but

@@ -312,7 +312,7 @@ const FLUSH_MS = 8000
 const patchLyric = (id: string, s: LyricState) => set({ lyricState: { ...state.lyricState, [id]: s } })
 const errMsg = (e: unknown) => (e instanceof AuthError ? 'Google session expired — sign in again' : ((e as Error)?.message ?? 'Something went wrong'))
 
-/** Write found lyrics into library.json (songs that got lyrics meanwhile keep theirs). */
+/** Write found lyrics into the catalogue (songs that got lyrics meanwhile keep theirs). */
 async function commitLyrics(batch: Map<string, { text: string; synced: boolean }>): Promise<number> {
   if (!batch.size) return 0
   let n = 0

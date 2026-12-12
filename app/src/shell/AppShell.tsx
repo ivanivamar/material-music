@@ -60,17 +60,17 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     return () => document.documentElement.removeAttribute('data-phone')
   }, [phone])
 
-  // Check Drive for a newer library.json whenever we (re)gain a valid session.
+  // Connect the live cloud library whenever we (re)gain a valid session.
   useEffect(() => {
     if (session.status === 'signed-in') void libraryStore.sync()
   }, [session.status])
 
-  // "Library updated" after a background refresh
+  // "Library updated" when another device or the importer added music
   useEffect(
     () =>
       onLibraryUpdated(({ added }) => {
         const parts = [added.albums && plural(added.albums, 'album', 'albums'), added.tracks && plural(added.tracks, 'song', 'songs')].filter(Boolean)
-        toast.show({ icon: 'check', text: 'Library updated from Drive.', meta: parts.length ? `${parts.join(' and ')} added` : 'Tags changed' })
+        toast.show({ icon: 'check', text: 'Library updated.', meta: parts.length ? `${parts.join(' and ')} added` : 'Tags changed' })
       }),
     [toast],
   )
@@ -396,7 +396,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const lastError = useRef<string | null>(null)
   useEffect(() => {
     if (lib.error && lib.data && lib.error !== lastError.current) {
-      toast.show({ icon: 'alert', tone: 'danger', text: 'Couldn’t reach Drive. Check your connection.', meta: 'Using the library on this device', action: { label: 'Retry', onClick: () => void libraryStore.sync() } })
+      toast.show({ icon: 'alert', tone: 'danger', text: 'Couldn’t reach your library. Check your connection.', meta: 'Using the copy on this device', action: { label: 'Retry', onClick: () => void libraryStore.sync() } })
     }
     lastError.current = lib.error
   }, [lib.error, lib.data, toast])

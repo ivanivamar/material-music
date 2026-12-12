@@ -10,9 +10,12 @@
  *   npm run import -- --include-removed  # also bring back songs removed in the app
  *
  * Re-runnable: unchanged files (same path, size, mtime) are skipped.
- * Songs removed in the app ("Remove from library", listed in library.json `removed`) are skipped
+ * Songs removed in the app ("Remove from library", listed in the catalogue's `removed`) are skipped
  * by source path or track id, unless --include-removed.
  * Never deletes anything from Drive.
+ *
+ * The catalogue (artists / albums / tracks) is in Firestore since step 40 (cloud.js); music, phone
+ * copies and covers still go to Drive. With --out it stays a library.json in that folder.
  */
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -57,14 +60,24 @@ async function main() {
   if (args['dry-run']) return dryRun(files);
 
   let store;
-  if (args.out) store = await new LocalStore(args.out).init();
-  else {
+  let catalogue;
+  if (args.out) {
+    store = await new LocalStore(args.out).init();
+    catalogue = {
+      describe: () => `${CATALOGUE_NAME} in that folder`,
+      read: () => store.readJson(CATALOGUE_NAME),
+      write: (c) => store.writeJson(CATALOGUE_NAME, c),
+    };
+  } else {
     const { getAuth } = await import('./auth.js');
-    store = await new DriveStore(await getAuth(), DEFAULTS.driveRoot).init();
+    const oauth = await getAuth();
+    store = await new DriveStore(oauth, DEFAULTS.driveRoot).init();
+    const { openCloudCatalogue } = await import('./cloud.js');
+    catalogue = await openCloudCatalogue(oauth, store);
   }
-  console.log(`  target: ${store.describe()}\n`);
+  console.log(`  target: ${store.describe()}\n  catalogue: ${catalogue.describe()}\n`);
 
-  const cat = (await store.readJson(CATALOGUE_NAME)) ?? emptyCatalogue();
+  const cat = (await catalogue.read()) ?? emptyCatalogue();
   const byPath = new Map(Object.values(cat.tracks).map((t) => [t.source?.path, t]));
 
   // Removed in the app: skip unless asked to bring them back (then the tombstone goes on import)
@@ -98,8 +111,8 @@ async function main() {
     if (!force && ++dirty < 10) return saving;
     dirty = 0;
     cat.updatedAt = new Date().toISOString();
-    const snapshot = structuredClone(cat);
-    saving = saving.then(() => store.writeJson(CATALOGUE_NAME, snapshot));
+    // the cloud catalogue copies `cat` when its turn comes and writes only the docs that changed
+    saving = saving.then(() => catalogue.write(cat));
     return saving;
   };
 
@@ -244,6 +257,7 @@ async function main() {
       `\n  uploaded ${fmtGB(stats.flac)} FLAC + ${fmtGB(stats.opus)} Opus` +
       `\n  library: ${Object.keys(cat.artists).length} artists, ${Object.keys(cat.albums).length} albums, ${Object.keys(cat.tracks).length} tracks`,
   );
+  await catalogue.close?.();
   if (failures.length) {
     console.log('\nFailures:');
     for (const [p, msg] of failures) console.log(`  ${p}: ${msg}`);

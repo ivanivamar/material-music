@@ -1,14 +1,14 @@
 /**
  * Writing to Drive for the Upload page (step 10): folders under Pelagic/, resumable uploads with
- * progress (FLAC files are 30–70 MB), and library.json written back with a merge.
+ * progress (FLAC files are 30–70 MB). The catalogue is saved through `updateCatalogue` (Firestore since step 40).
  *
  * Same layout and rules as tools/import/src/stores.js: a file with the same name in the same folder
  * is replaced in place (keeps its id), folders are created on demand and cached.
  */
-import { CATALOGUE_NAME, DRIVE_ROOT } from '../config'
-import { AuthError, DriveError, FOLDER_MIME, download, driveFetch, findChild } from '../lib/drive'
+import { DRIVE_ROOT } from '../config'
+import { AuthError, DriveError, FOLDER_MIME, driveFetch, findChild } from '../lib/drive'
 import { sessionStore } from '../state/session'
-import type { Catalogue } from '../state/library'
+import { libraryStore, type Catalogue } from '../state/library'
 
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -244,36 +244,17 @@ type Cached = { data: Catalogue | null; version: string | null }
 let writeChain: Promise<unknown> = Promise.resolve()
 
 /**
- * Read the newest library.json, apply `change`, write it back. Starts from `cached` when Drive's
- * version still matches it, otherwise downloads (the importer or another device may have written).
- * If Drive's version moved while we were writing, does it again on top of the newer copy.
- * `cached` may be a function, read when this write's turn comes (writes are queued).
+ * Apply `change` to the newest catalogue and save it. Since step 40 the catalogue is in Firestore
+ * (state/library.ts `update`: only the album / artist docs that changed are written, and `change`
+ * runs again if another device wrote one of them meanwhile). `cached` is no longer needed — the
+ * live copy is always current — and is kept so the callers stay as they were.
  */
-export function updateCatalogue(change: (c: Catalogue) => void, cached: Cached | (() => Cached)): Promise<CatalogueWrite> {
-  const run = writeChain.then(() => writeCatalogue(change, typeof cached === 'function' ? cached() : cached))
+export function updateCatalogue(change: (c: Catalogue) => void, _cached?: Cached | (() => Cached)): Promise<CatalogueWrite> {
+  const run = writeChain.then(async () => {
+    const data = await libraryStore.update(change)
+    const s = libraryStore.get()
+    return { data, fileId: 'firestore', version: s.fileVersion }
+  })
   writeChain = run.catch(() => undefined)
   return run
-}
-
-async function writeCatalogue(change: (c: Catalogue) => void, cached: Cached): Promise<CatalogueWrite> {
-  const rootId = await folder([])
-  for (let attempt = 1; ; attempt++) {
-    const meta = await findChild(CATALOGUE_NAME, rootId, false)
-    if (!meta) throw new DriveError(404, 'Pelagic/library.json is missing on Drive')
-    let base: Catalogue
-    if (cached.data && meta.version && meta.version === cached.version) base = structuredClone(cached.data)
-    else base = JSON.parse(new TextDecoder().decode(await download(meta.id))) as Catalogue
-    change(base)
-    base.updatedAt = new Date().toISOString()
-    // check right before writing: someone else wrote in the meantime → merge again
-    const now = await findChild(CATALOGUE_NAME, rootId, false)
-    if (now?.version && meta.version && now.version !== meta.version && attempt < 4) continue
-    const res = await driveFetch(`${UPLOAD}/${meta.id}?uploadType=media&fields=id,version`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(base),
-    })
-    const j = (await res.json()) as { id: string; version?: string }
-    return { data: base, fileId: j.id, version: j.version ?? null }
-  }
 }

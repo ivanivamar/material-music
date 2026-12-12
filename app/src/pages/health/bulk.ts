@@ -103,7 +103,7 @@ export function clearBulk() {
   if (!state.running) set({ kind: null })
 }
 
-/** Pull the latest library.json and re-run the scan. */
+/** Catch up with the cloud library and re-run the scan. */
 export async function checkAgain(): Promise<void> {
   if (state.checking) return
   set({ checking: true })

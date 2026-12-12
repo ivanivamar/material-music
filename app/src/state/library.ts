@@ -1,13 +1,38 @@
 /**
- * The catalogue (Drive `Pelagic/library.json`, written by tools/import).
+ * The catalogue: artists, albums, tracks (with their Drive file ids and lyrics) and what was removed.
  *
- * Launch: show the IndexedDB copy straight away, then ask Drive whether library.json changed
- * (file `version`) and download it in the background if so. With no cached copy the app shows
- * the "Charting your library" screen while it downloads.
+ * Step 40: it lives in Firestore, one doc per album (with its tracks) and per artist
+ * (lib/catalogueDocs.ts). It used to be Drive `Pelagic/library.json`; the first device (or importer
+ * run) on the new version copies that file in once, and Settings → Cloud data can then move it to
+ * the Drive trash. The music and covers stay on Drive.
+ *
+ * Launch: show the IndexedDB copy straight away, then attach a live listener that asks only for the
+ * docs changed since the newest one held (all of them the first time on a device). Changes from the
+ * other device or the importer arrive by themselves. Writes (`update`) go doc by doc in a
+ * transaction that checks nobody else wrote those docs in the meantime.
  */
 import { useSyncExternalStore } from 'react'
 import { AuthError, download, findCatalogue, type DriveFile } from '../lib/drive'
 import { idbClear, idbGet, idbSet } from '../lib/idb'
+import {
+  ALBUMS,
+  ARTISTS,
+  META,
+  allDocs,
+  chunks,
+  diff,
+  join,
+  newRev,
+  split,
+  type Body,
+  type Frags,
+  type Held,
+  type MetaDoc,
+  type Write,
+} from '../lib/catalogueDocs'
+import { isNative } from '../native/bridge'
+import { cloudAvailable, cloudFailed, cloudStore, onCloud, whenCloud, withTimeout } from '../sync/cloud'
+import type { Changed, SyncBackend } from '../sync/firebase'
 import { onAccountReset, sessionStore } from './session'
 
 /* ── Catalogue types (mirror tools/import/src/import.js) ── */
@@ -88,36 +113,49 @@ export type LibraryStatus =
   | 'idle' // nothing cached, not started
   | 'loading' // first download (no cached copy)
   | 'ready'
-  | 'missing' // signed in but Drive has no Pelagic/library.json
+  | 'missing' // signed in, but there is no library (no Firestore catalogue, no Drive library.json)
   | 'error'
 
 export interface LibraryState {
   status: LibraryStatus
   data: Catalogue | null
   /** where `data` came from this session */
-  source: 'cache' | 'drive' | null
-  /** first-download progress */
+  source: 'cache' | 'cloud' | null
+  /** first-download progress (docs or bytes) */
   received: number
   total: number
-  /** a background check/download is running */
+  /** connecting / catching up in the background */
   refreshing: boolean
-  /** Drive file version of `data` */
+  /** server time (ms) of the newest change seen, as a string (was the Drive file version) */
   fileVersion: string | null
   syncedAt: number | null
   error: string | null
   /** the IndexedDB copy has been looked at (avoids flashing the loading screen at boot) */
   cacheChecked: boolean
+  /** the live Firestore listener has the whole catalogue (writes wait for this) */
+  live: boolean
 }
 
+/** IndexedDB copy (step 40): the docs as last seen, so the next start only asks for what changed. */
 interface CacheRecord {
-  fileId: string
-  version: string | null
+  email: string | null
+  frags: Frags
+  lastU: number
+  syncedAt: number
+}
+/** The library.json-era cache (whole catalogue); read once to show something at the first start. */
+interface OldCacheRecord {
   email: string | null
   syncedAt: number
   data: Catalogue
 }
 
-const CACHE_KEY = 'catalogue'
+const CACHE_KEY = 'catalogue.v2'
+const OLD_CACHE_KEY = 'catalogue'
+/** re-ask for docs a little older than the newest seen (cheap insurance for writes landing out of order) */
+const OVERLAP_MS = 2 * 60_000
+/** our own write: ignore older versions of that doc arriving in this window */
+const OWN_WRITE_MS = 30_000
 
 let state: LibraryState = {
   status: 'idle',
@@ -130,6 +168,7 @@ let state: LibraryState = {
   syncedAt: null,
   error: null,
   cacheChecked: false,
+  live: false,
 }
 const listeners = new Set<() => void>()
 function set(patch: Partial<LibraryState>) {
@@ -142,7 +181,7 @@ export interface SyncResult {
   added: { albums: number; tracks: number }
 }
 const syncListeners = new Set<(r: SyncResult) => void>()
-/** Fires after a background refresh replaced the cached catalogue. */
+/** Fires (debounced) when another device or the importer added albums / songs. */
 export function onLibraryUpdated(l: (r: SyncResult) => void) {
   syncListeners.add(l)
   return () => {
@@ -158,9 +197,182 @@ function validate(x: unknown): Catalogue {
   return c
 }
 
+/* ── Docs held here ── */
+
+let frags: Frags = { albums: {}, artists: {} }
+let lastU = 0
+/**
+ * doc path → our last write to it. Until the listener brings that version back, another version of
+ * the doc is either older (delivered late) or newer (someone wrote after us): listeners deliver in
+ * order, so it is kept aside and used only if ours hasn't shown up within OWN_WRITE_MS.
+ */
+const ownWrites = new Map<string, { rev: string; at: number; skipped?: { d: Record<string, unknown> | null; u: number } }>()
+
+function markOwn(col: Write['col'], id: string, rev: string) {
+  const path = `${col}/${id}`
+  ownWrites.set(path, { rev, at: Date.now() })
+  const my = gen
+  window.setTimeout(() => {
+    const o = ownWrites.get(path)
+    if (my !== gen || !o || o.rev !== rev) return
+    ownWrites.delete(path)
+    if (o.skipped) {
+      hold(col, id, o.skipped.d, o.skipped.u)
+      rebuild()
+    }
+  }, OWN_WRITE_MS)
+}
+
+const iso = (ms: number) => (ms ? new Date(ms).toISOString() : null)
+
+function rebuild(patch: Partial<LibraryState> = {}) {
+  const data = join(frags, iso(lastU))
+  set({ data, fileVersion: lastU ? String(lastU) : null, ...patch })
+  saveCacheSoon()
+}
+
+let cacheTimer = 0
+function saveCacheSoon() {
+  window.clearTimeout(cacheTimer)
+  cacheTimer = window.setTimeout(() => {
+    void idbSet('kv', CACHE_KEY, { email: sessionStore.get().account?.email ?? null, frags, lastU, syncedAt: state.syncedAt ?? Date.now() } satisfies CacheRecord)
+  }, 1500)
+}
+
+const strip = (d: Record<string, unknown>) => {
+  const { u: _u, rev: _rev, ...body } = d
+  return body as unknown as Body
+}
+
+/** Store a server version of a doc. Returns true if it was someone else's change. */
+function hold(col: Write['col'], id: string, d: Record<string, unknown> | null, u: number): boolean {
+  const target = (col === ALBUMS ? frags.albums : frags.artists) as Record<string, Held>
+  const path = `${col}/${id}`
+  const rev = (d?.rev as string | undefined) ?? null
+  const own = ownWrites.get(path)
+  if (own) {
+    if (rev !== own.rev) {
+      own.skipped = { d, u }
+      return false
+    }
+    ownWrites.delete(path)
+    if (target[id]) target[id] = { ...target[id], u }
+    if (u > lastU) lastU = u
+    return false
+  }
+  if (!d) delete target[id]
+  else target[id] = { body: strip(d), rev, u }
+  if (u > lastU) lastU = u
+  return true
+}
+
+/* ── Live listener ── */
+
+let gen = 0 // bumps on sign-out so stale work is dropped
+let detach: (() => void) | null = null
+let liveWaiters: (() => void)[] = []
+let pendingAdded = { albums: 0, tracks: 0 }
+let addedTimer = 0
+
+function announce(prev: Catalogue | null) {
+  const now = state.data
+  if (!prev || !now) return
+  pendingAdded.albums += Object.keys(now.albums).filter((k) => !prev.albums[k]).length
+  pendingAdded.tracks += Object.keys(now.tracks).filter((k) => !prev.tracks[k]).length
+  window.clearTimeout(addedTimer)
+  addedTimer = window.setTimeout(() => {
+    const added = pendingAdded
+    pendingAdded = { albums: 0, tracks: 0 }
+    if (added.albums || added.tracks) syncListeners.forEach((l) => l({ changed: true, added }))
+  }, 3000)
+}
+
+function listen() {
+  detach?.()
+  const my = gen
+  detach = onCloud((b) => {
+    const since = lastU ? lastU - OVERLAP_MS : 0
+    const done = { [ALBUMS]: false, [ARTISTS]: false }
+    const onBatch = (col: Write['col']) => (docs: Changed<Record<string, unknown>>[], initial: boolean) => {
+      if (my !== gen) return
+      const prev = state.data
+      let remote = false
+      if (initial && since === 0) {
+        // full load: what the server has is the whole truth (drops anything only the old cache had)
+        if (col === ALBUMS) frags.albums = {}
+        else frags.artists = {}
+      }
+      for (const x of docs) {
+        if (x.pending) continue
+        if (hold(col, x.id, x.data, x.u)) remote = true
+      }
+      if (initial) done[col] = true
+      const live = done[ALBUMS] && done[ARTISTS]
+      if (!live && !state.live) return // wait for both collections before showing a full load
+      const patch: Partial<LibraryState> = { syncedAt: Date.now(), error: null }
+      if (live && !state.live) Object.assign(patch, { live: true, status: 'ready', source: 'cloud', refreshing: false })
+      rebuild(patch)
+      if (live) {
+        liveWaiters.forEach((w) => w())
+        liveWaiters = []
+      }
+      if (remote && prev && state.live && !(initial && since === 0)) announce(prev)
+    }
+    const failed = (e: Error) => {
+      set({ live: false })
+      cloudFailed(e)
+    }
+    const offA = b.watchChanged<Record<string, unknown>>(ALBUMS, since, onBatch(ALBUMS), failed)
+    const offB = b.watchChanged<Record<string, unknown>>(ARTISTS, since, onBatch(ARTISTS), failed)
+    return () => {
+      offA()
+      offB()
+      set({ live: false })
+    }
+  })
+}
+
+/** Resolves when the listener holds the whole catalogue (rejects after `ms`). */
+function whenLive(ms = 60_000): Promise<void> {
+  if (state.live) return Promise.resolve()
+  return new Promise((resolve, reject) => {
+    const t = window.setTimeout(() => {
+      liveWaiters = liveWaiters.filter((w) => w !== ok)
+      reject(new Error('The cloud library took too long to load.'))
+    }, ms)
+    const ok = () => {
+      window.clearTimeout(t)
+      resolve()
+    }
+    liveWaiters.push(ok)
+  })
+}
+
+/* ── Migration from Drive library.json (once, by the first device or importer run) ── */
+
+async function migrateFromDrive(b: SyncBackend, first: boolean, my: number): Promise<boolean> {
+  const meta: DriveFile | null = await findCatalogue()
+  if (my !== gen) return false
+  if (!meta) return false
+  const bytes = await download(meta.id, {
+    total: Number(meta.size) || 0,
+    onProgress: first ? (received, total) => my === gen && set({ received, total }) : undefined,
+  })
+  if (my !== gen) return false
+  const data = validate(JSON.parse(new TextDecoder().decode(bytes)))
+  // someone else may have finished in the meantime
+  const again = await b.read<MetaDoc>(META)
+  if (again?.migratedAt) return true
+  for (const part of chunks(allDocs(data), 400)) {
+    await withTimeout(b.putAll(part.map((w) => ({ path: `${w.col}/${w.id}`, data: { ...w.body, rev: newRev() } }))), 120_000)
+    if (my !== gen) return false
+  }
+  await b.set(META, { migratedAt: Date.now(), by: isNative ? 'Phone' : 'PC', fromVersion: meta.version ?? null } satisfies MetaDoc)
+  return true
+}
+
 let cacheLoaded: Promise<void> | null = null
 let inflight: Promise<void> | null = null
-let generation = 0 // bumps on sign-out so stale downloads are dropped
 
 export const libraryStore = {
   get: () => state,
@@ -172,80 +384,73 @@ export const libraryStore = {
   /** Read the IndexedDB copy (once). Independent of the session so it works offline / expired. */
   loadCache(): Promise<void> {
     cacheLoaded ??= (async () => {
-      const rec = await idbGet<CacheRecord>('kv', CACHE_KEY)
       const email = sessionStore.get().account?.email ?? null
-      if (rec?.data && (!email || !rec.email || rec.email === email) && state.data === null) {
-        set({ status: 'ready', data: rec.data, source: 'cache', fileVersion: rec.version, syncedAt: rec.syncedAt })
+      const mine = (e: string | null) => !email || !e || e === email
+      const rec = await idbGet<CacheRecord>('kv', CACHE_KEY)
+      if (state.data === null && rec?.frags && mine(rec.email)) {
+        frags = rec.frags
+        lastU = rec.lastU || 0
+        set({ status: 'ready', data: join(frags, iso(lastU)), source: 'cache', fileVersion: lastU ? String(lastU) : null, syncedAt: rec.syncedAt })
+      } else if (state.data === null) {
+        // first start after the move: show the library.json copy; the first cloud load replaces it whole
+        const old = await idbGet<OldCacheRecord>('kv', OLD_CACHE_KEY)
+        if (old?.data && mine(old.email)) {
+          const s = split(old.data)
+          frags = {
+            albums: Object.fromEntries(Object.entries(s.albums).map(([id, body]) => [id, { body, rev: null, u: 0 }])),
+            artists: Object.fromEntries(Object.entries(s.artists).map(([id, body]) => [id, { body, rev: null, u: 0 }])),
+          }
+          lastU = 0
+          set({ status: 'ready', data: old.data, source: 'cache', fileVersion: null, syncedAt: old.syncedAt })
+        }
       }
       set({ cacheChecked: true })
     })()
     return cacheLoaded
   },
 
-  /** Check Drive and download library.json if it changed (or `force`). Safe to call repeatedly. */
+  /**
+   * Connect to the cloud catalogue (copying Drive library.json in the first time) and keep it live.
+   * Safe to call repeatedly; `force` restarts the listener (catches up from the last change seen).
+   */
   sync(opts: { force?: boolean } = {}): Promise<void> {
     if (inflight) return inflight
-    const gen = generation
+    if (state.live && !opts.force) return Promise.resolve()
+    const my = gen
     inflight = (async () => {
       await libraryStore.loadCache()
       const first = !state.data
       set(first ? { status: 'loading', received: 0, total: 0, error: null } : { refreshing: true, error: null })
       try {
-        const meta: DriveFile | null = await findCatalogue()
-        if (gen !== generation) return
-        if (!meta) {
-          // Keep a cached library usable if the Drive file vanished; otherwise show "No library".
+        const b = await whenCloud()
+        if (my !== gen) return
+        if (!b) {
+          const why = !cloudAvailable() ? 'The cloud isn’t set up in this build (config.ts).' : sessionStore.get().status !== 'signed-in' ? null : (cloudStore.get().error ?? 'Couldn’t reach the cloud.')
+          if (!why) set(first ? { status: 'idle', refreshing: false } : { refreshing: false })
+          else set(first ? { status: 'error', error: why, refreshing: false } : { refreshing: false, error: why })
+          return
+        }
+        const meta = await withTimeout(b.read<MetaDoc>(META))
+        if (my !== gen) return
+        if (!meta?.migratedAt && !(await migrateFromDrive(b, first, my))) {
+          if (my !== gen) return
           set(first ? { status: 'missing', refreshing: false } : { refreshing: false })
           return
         }
-        if (!first && !opts.force && meta.version && meta.version === state.fileVersion) {
-          set({ refreshing: false, syncedAt: Date.now() })
-          return
+        if (my !== gen) return
+        if (opts.force || !detach) {
+          set({ live: false })
+          listen()
         }
-        const bytes = await download(meta.id, {
-          total: Number(meta.size) || 0,
-          onProgress: first ? (received, total) => gen === generation && set({ received, total }) : undefined,
-        })
-        if (gen !== generation) return
-        const data = validate(JSON.parse(new TextDecoder().decode(bytes)))
-        const prev = state.data
-        const syncedAt = Date.now()
-        set({
-          status: 'ready',
-          data,
-          source: 'drive',
-          fileVersion: meta.version ?? null,
-          syncedAt,
-          refreshing: false,
-          received: bytes.byteLength,
-          total: bytes.byteLength,
-        })
-        void idbSet('kv', CACHE_KEY, {
-          fileId: meta.id,
-          version: meta.version ?? null,
-          email: sessionStore.get().account?.email ?? null,
-          syncedAt,
-          data,
-        } satisfies CacheRecord)
-        if (prev) {
-          syncListeners.forEach((l) =>
-            l({
-              changed: true,
-              added: {
-                albums: Object.keys(data.albums).filter((k) => !prev.albums[k]).length,
-                tracks: Object.keys(data.tracks).filter((k) => !prev.tracks[k]).length,
-              },
-            }),
-          )
-        }
+        await whenLive()
       } catch (e) {
-        if (gen !== generation) return
+        if (my !== gen) return
         if (e instanceof AuthError) {
           set(first ? { status: 'idle', refreshing: false } : { refreshing: false })
           return
         }
         const msg = (e as Error).message || 'Could not load the library.'
-        set(first ? { status: 'error', error: msg, refreshing: false } : { refreshing: false, error: msg })
+        set(state.data ? { refreshing: false, error: msg } : { status: 'error', error: msg, refreshing: false })
       }
     })().finally(() => {
       inflight = null
@@ -254,26 +459,78 @@ export const libraryStore = {
   },
 
   /**
-   * This device just wrote library.json itself (Upload page): take the written copy as current,
-   * with its new Drive version, so the next sync doesn't download it again. No "updated" toast.
+   * Apply `change` to the newest catalogue and write the docs it changed (step 40; was a
+   * read-merge-write of library.json). If another device or the importer wrote one of those docs in
+   * the meantime, takes their version and runs `change` again on top of it.
    */
-  adopt(data: Catalogue, fileId: string, version: string | null) {
-    const syncedAt = Date.now()
-    set({ status: 'ready', data, source: 'drive', fileVersion: version, syncedAt, error: null })
-    void idbSet('kv', CACHE_KEY, { fileId, version, email: sessionStore.get().account?.email ?? null, syncedAt, data } satisfies CacheRecord)
+  async update(change: (c: Catalogue) => void): Promise<Catalogue> {
+    const my = gen
+    const b = await whenCloud()
+    if (!b) throw new Error('Not connected to the cloud. Try again when you’re online.')
+    if (!state.live) {
+      await libraryStore.sync()
+      await whenLive()
+    }
+    for (let attempt = 1; ; attempt++) {
+      if (my !== gen) throw new Error('Signed out.')
+      const next = structuredClone(state.data ?? join(frags))
+      change(next)
+      const writes = diff(frags, next)
+      if (!writes.length) return state.data ?? next
+      let conflict = false
+      for (const part of chunks(writes)) {
+        const revs = part.map(() => newRev())
+        const res = await withTimeout(b.commitIf(part.map((w, i) => ({ path: `${w.col}/${w.id}`, data: { ...w.body, rev: revs[i] }, expect: w.expect }))), 60_000)
+        if (my !== gen) throw new Error('Signed out.')
+        if (!res.ok) {
+          for (const cur of res.current) {
+            const [col, id] = cur.path.split('/') as [Write['col'], string]
+            ownWrites.delete(cur.path)
+            hold(col, id, cur.data, cur.u)
+          }
+          conflict = true
+          break
+        }
+        part.forEach((w, i) => {
+          const target = (w.col === ALBUMS ? frags.albums : frags.artists) as Record<string, Held>
+          target[w.id] = { body: w.body, rev: revs[i], u: target[w.id]?.u ?? 0 }
+          markOwn(w.col, w.id, revs[i])
+        })
+      }
+      rebuild()
+      if (!conflict) return state.data!
+      if (attempt >= 5) throw new Error('The library kept changing on another device. Try again.')
+    }
   },
+
+  /** Kept for callers of the library.json era: `update` already put the result in place. */
+  adopt(_data: Catalogue, _fileId?: string, _version?: string | null) {},
 
   /** Drop the catalogue and the cover cache (sign-out / account switch). */
   async reset() {
-    generation++
+    gen++
+    detach?.()
+    detach = null
     inflight = null
     cacheLoaded = Promise.resolve()
-    set({ status: 'idle', data: null, source: null, received: 0, total: 0, refreshing: false, fileVersion: null, syncedAt: null, error: null, cacheChecked: true })
+    frags = { albums: {}, artists: {} }
+    lastU = 0
+    ownWrites.clear()
+    liveWaiters = []
+    window.clearTimeout(cacheTimer)
+    set({ status: 'idle', data: null, source: null, received: 0, total: 0, refreshing: false, fileVersion: null, syncedAt: null, error: null, cacheChecked: true, live: false })
     await Promise.all([idbClear('kv'), idbClear('covers')])
   },
 }
 
 onAccountReset(() => void libraryStore.reset())
+
+// The cloud came (back) after a failed first try: load the library then.
+cloudStore.subscribe(() => {
+  if (cloudStore.get().status !== 'on' || detach || inflight) return
+  if (state.status === 'missing' || sessionStore.get().status !== 'signed-in') return
+  void libraryStore.sync()
+})
 
 export function useLibrary(): LibraryState {
   return useSyncExternalStore(libraryStore.subscribe, libraryStore.get, libraryStore.get)

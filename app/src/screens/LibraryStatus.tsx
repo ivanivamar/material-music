@@ -253,8 +253,8 @@ export function NoLibrary() {
         <h1>No music here yet</h1>
         <p className="sn-fr-sub">
           {phone
-            ? 'Your Drive has no Sonnar library yet (My Drive / Pelagic). Open Sonnar on a computer to add your albums, then check again.'
-            : 'Your Drive has no Sonnar library yet (My Drive / Pelagic). Add your albums with the importer on your computer, then check again.'}
+            ? 'There is no Sonnar library on this account yet. Open Sonnar on a computer to add your albums, then check again.'
+            : 'There is no Sonnar library on this account yet. Add your albums on the Upload page or with the importer on your computer, then check again.'}
         </p>
         <div className="sn-fr-acts is-center">
           <Button variant="outlined" icon="switch_account" disabled={pending} onClick={() => void sessionStore.signIn({ switchAccount: true })}>
@@ -280,7 +280,7 @@ export function LibraryError() {
           <Icon name="cloud_off" />
         </div>
         <h1>Couldn’t reach your library</h1>
-        <p className="sn-fr-sub">Sonnar couldn’t read your library from Google Drive. Check your connection and try again.</p>
+        <p className="sn-fr-sub">Sonnar couldn’t load your library from the cloud. Check your connection and try again.</p>
         {error && <p className="sn-fr-fine">{error}</p>}
         <div className="sn-fr-acts is-center">
           <Button variant="outlined" icon="switch_account" disabled={pending} onClick={() => void sessionStore.signIn({ switchAccount: true })}>
