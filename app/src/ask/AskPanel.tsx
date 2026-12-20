@@ -66,7 +66,7 @@ function ResultCard({ card }: { card: AskCard }) {
         </div>
       </div>
       <div className="sn-ask-result-acts">
-        <Button variant="primary" size="sm" icon="play_arrow" onClick={() => playerStore.playQueue(card.ids, 0, { kind: 'queue', label: card.title })}>
+        <Button variant="primary" size="sm" icon="play_arrow" onClick={() => askStore.playSet(card.ids, card.title)}>
           Play now
         </Button>
         <Button variant="outlined" size="sm" icon="queue_play_next" onClick={() => queueTracks(toast, card.ids, true)}>

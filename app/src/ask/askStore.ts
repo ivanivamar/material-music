@@ -7,6 +7,7 @@ import { nowPlayingStore } from '../state/nowPlaying'
 import { PHONE_QUERY } from '../state/viewport'
 import { onAccountReset } from '../state/session'
 import { djStore } from '../state/dj'
+import { playerStore } from '../state/player'
 import { answer, steerDj, type AskMsg } from './answer'
 import { newRecipe, removeConstraint, type MixRecipe, type RecipeLabel } from './mix'
 
@@ -53,6 +54,13 @@ export const askStore = {
   close() {
     if (phone()) nowPlayingStore.setAsk(false)
     else nowPlayingStore.closePanel()
+  },
+  /** Play now on a queue Ask made. On the phone the sheet gets out of the way and the full player opens. */
+  playSet(ids: string[], title: string) {
+    playerStore.playQueue(ids, 0, { kind: 'queue', label: title })
+    if (!phone()) return
+    nowPlayingStore.setAsk(false)
+    nowPlayingStore.open()
   },
   /** Start DJ / Talk to the DJ: Ask Sonnar on its DJ part */
   openDj() {
