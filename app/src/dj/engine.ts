@@ -57,11 +57,37 @@ const LIKED_STALE_MS = 30 * DAY
 export const MIN_SIZE = 6
 export const MAX_SIZE = 9
 /**
- * Songs shorter than this (seconds) never go into a DJ set, a mix or a radio (Ivan, Dec 2026):
- * intros, interludes, skits. They stay in `byId` (a short song can still seed a radio or be "this
- * song" in Ask), but not in `tracks`, the pool every generator picks from. Unknown length (0) stays.
+ * Songs shorter than this (seconds) don't go into a DJ set, a mix or a radio (Ivan, Dec 2026), unless
+ * short songs are normal where they come from (see `isFiller`). Left-out songs stay in `byId` (a
+ * short song can still seed a radio or be "this song" in Ask), but not in `tracks`, the pool every
+ * generator picks from. Unknown length (0) always stays.
  */
 export const MIN_SONG_SECONDS = 180
+
+/** Titles that say "not really a song": Intro, Outro, Interlude, Skit, Prelude… */
+const FILLER_TITLE = /(^|[\s([\-–—:/])(intro|outro|interlude|intermission|skit|prelude|prologue|epilogue|segue|interludio|interlúdio|zwischenspiel)(?=$|[\s)\]\-–—:.,/])/i
+/** genres where songs under three minutes are the norm (but not post-hardcore) */
+const SHORT_GENRES = /(^|\s)(punk|hardcore|grind|grindcore|powerviolence|crust|d beat|crossover|oi|garage|surf|ska|thrashcore|fastcore|emoviolence|screamo)(\s|$)/
+
+/**
+ * Is a song filler (an intro, an interlude, a skit) rather than a song to put in a set?
+ *   - a filler title under four minutes: always
+ *   - three minutes or more: never
+ *   - shorter, on an album of normal-length songs and not in a short-song genre: filler
+ *   - shorter, where short songs are normal (punk, hardcore, grind…, or the album's songs are
+ *     mostly short): only the ones far shorter than the rest of the album (under ~45 % of its
+ *     median), or under 30 s when the album's length isn't known
+ */
+export function isFiller(t: { title: string; duration: number }, albumMedian: number | null, genreKeys: readonly string[]): boolean {
+  const d = t.duration
+  if (!d) return false
+  if (d < 240 && FILLER_TITLE.test(t.title)) return true
+  if (d >= MIN_SONG_SECONDS) return false
+  const shortAlbum = albumMedian !== null && albumMedian < 170
+  const shortGenre = genreKeys.some((k) => !k.startsWith('post ') && SHORT_GENRES.test(k))
+  if (!shortAlbum && !shortGenre) return true
+  return albumMedian !== null ? d < albumMedian * 0.45 : d < 30
+}
 
 /* ── Random ─────────────────────────────────────────── */
 
@@ -143,7 +169,7 @@ export interface DjLibrary {
   withGenre: number
   /** liked songs (in the allowed set) */
   likedCount: number
-  /** songs left out of `tracks` for being shorter than MIN_SONG_SECONDS (still in `byId`) */
+  /** songs left out of `tracks` as filler (intros, interludes, short songs; still in `byId`) */
   shortCount: number
 }
 
@@ -161,8 +187,8 @@ export interface LibraryInput {
   /** trackId → when it was liked (ms): the Liked songs playlist */
   liked?: ReadonlyMap<string, number>
   now: number
-  /** shortest song (seconds) the generators may pick; default MIN_SONG_SECONDS, 0 = no limit */
-  minSeconds?: number
+  /** false = keep every song, short or not (default: leave filler out, see `isFiller`) */
+  dropFiller?: boolean
 }
 
 export const foldKey = (s: string) =>
@@ -194,11 +220,22 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
   const pairs = new Map<string, Map<string, number>>()
   const seenAlbum = new Set<string>()
   const short: DjTrack[] = []
-  const minSeconds = input.minSeconds ?? MIN_SONG_SECONDS
+  const dropFiller = input.dropFiller ?? true
+  const inputTracks = [...input.tracks]
+  // median song length per album (3+ known lengths): tells a short-song album from an interlude
+  const lengths = new Map<string, number[]>()
+  for (const t of inputTracks) {
+    if (!t.duration) continue
+    let l = lengths.get(t.albumId)
+    if (!l) lengths.set(t.albumId, (l = []))
+    l.push(t.duration)
+  }
+  const albumMedian = new Map<string, number>()
+  for (const [id, l] of lengths) if (l.length >= 3) albumMedian.set(id, l.sort((a, b) => a - b)[Math.floor(l.length / 2)])
   /** albums per genre (for how strongly two genres go together) */
   const galbums = new Map<string, number>()
   let withGenre = 0
-  for (const t of input.tracks) {
+  for (const t of inputTracks) {
     if (input.allowed && !input.allowed.has(t.id)) continue
     let g = genreCache.get(t.albumId)
     if (!g) {
@@ -233,7 +270,7 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
       penalty: (input.penalties?.[t.id] ?? 0) > input.now,
       liked: input.liked?.get(t.id) ?? 0,
     }
-    if (duration > 0 && duration < minSeconds) {
+    if (dropFiller && isFiller(fact, albumMedian.get(t.albumId) ?? null, g.keys)) {
       short.push(fact)
       continue
     }

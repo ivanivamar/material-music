@@ -1,13 +1,13 @@
 /**
  * Guard rails for every generator (DJ, Daily Mixes, radio), Dec 2026:
- *   - no song under three minutes (MIN_SONG_SECONDS) is ever picked
+ *   - no filler (intros, interludes, short songs outside short-song genres; isFiller) is ever picked
  *   - a genre session / mix / radio keeps to what it's about: songs mostly of those genres first,
  *     albums that only list the genre third come in only when nothing closer is left, and never
  *     songs from unrelated genres to fill a gap
  */
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { buildLibrary, buildSession, genreFamily, genreFit, MIN_SONG_SECONDS, seeded, type DjLibrary, type Mode, type Theme } from '../src/dj/engine.ts'
+import { buildLibrary, buildSession, genreFamily, genreFit, isFiller, MIN_SONG_SECONDS, seeded, type DjLibrary, type Mode, type Theme } from '../src/dj/engine.ts'
 import { buildMixSet, mixDay, neighbourWeights, radioBatch, radioProfile, type MixInput } from '../src/lib/mixing.ts'
 
 const DAY = 86_400_000
@@ -54,6 +54,8 @@ function makeLib(): DjLibrary {
 const LIB = makeLib()
 const sceneOf = (id: string) => id.replace(/\d.*$/, '')
 const dur = (id: string) => LIB.byId.get(id)!.duration
+/** pop punk is a short-song genre: its short songs may stay; every other scene here has normal-length albums */
+const okLength = (id: string) => dur(id) >= MIN_SONG_SECONDS || sceneOf(id) === 'pp'
 
 function runDj(m: Mode, sessions: number, seed: number) {
   const rng = seeded(seed)
@@ -73,19 +75,60 @@ function runDj(m: Mode, sessions: number, seed: number) {
 }
 
 describe('short songs', () => {
-  test('are known by id but never in the pool', () => {
+  test('are known by id but not in the pool (outside short-song genres)', () => {
     assert.ok(LIB.shortCount > 0)
-    assert.ok(LIB.tracks.every((t) => t.duration === 0 || t.duration >= MIN_SONG_SECONDS))
+    assert.ok(LIB.tracks.every((t) => okLength(t.id)))
     assert.ok(LIB.byId.size === LIB.tracks.length + LIB.shortCount)
   })
 
   test('never come up in DJ runs, mixes or radios', () => {
     for (let seed = 1; seed <= 10; seed++)
-      for (const s of runDj({ types: ['genre', 'never', 'forgotten', 'new'], genres: [], endless: true }, 8, seed)) for (const id of s.songs) assert.ok(dur(id) >= MIN_SONG_SECONDS, id)
-    for (const m of buildMixSet(mixInput()).items) for (const id of m.trackIds) assert.ok(dur(id) >= MIN_SONG_SECONDS, id)
+      for (const s of runDj({ types: ['genre', 'never', 'forgotten', 'new'], genres: [], endless: true }, 8, seed)) for (const id of s.songs) assert.ok(okLength(id), id)
+    for (const m of buildMixSet(mixInput()).items) for (const id of m.trackIds) assert.ok(okLength(id), id)
     const prof = radioProfile(LIB, { type: 'song', id: 'mc0-0.0' })! // a short seed still starts a radio
     const picks = radioBatch(LIB, prof, { used: new Set(), neighbours: neighbourWeights(LIB, prof, null), size: 25, rng: seeded(1) })
-    for (const t of picks) assert.ok(t.duration >= MIN_SONG_SECONDS, t.id)
+    for (const t of picks) assert.ok(okLength(t.id), t.id)
+  })
+})
+
+describe('what counts as filler', () => {
+  const song = (title: string, duration: number) => ({ title, duration })
+  test('titles that say intro / interlude / skit, under four minutes', () => {
+    for (const title of ['Intro', 'Outro', 'Interlude', 'Skit', 'Prelude', 'The Prologue', 'Lost (Interlude)', 'Intro - Awakening', 'Interlude: Rain'])
+      assert.ok(isFiller(song(title, 95), 230, ['metalcore']), title)
+    assert.ok(!isFiller(song('Introduction to Pain', 150), 120, ['hardcore']))
+    assert.ok(!isFiller(song('Prelude to Ruin', 320), 230, ['metalcore']), 'long songs keep their title')
+    assert.ok(!isFiller(song('Intro', 0), null, []), 'unknown length stays')
+  })
+  test('short songs on normal albums are filler; short-song albums and genres keep theirs', () => {
+    assert.ok(isFiller(song('Untitled', 150), 230, ['metalcore']))
+    assert.ok(isFiller(song('Untitled', 150), null, ['jazz']))
+    assert.ok(!isFiller(song('Fast song', 125), 140, ['hardcore']), 'hardcore album of 2-minute songs')
+    assert.ok(!isFiller(song('Blast', 50), 65, ['grindcore']), 'grind album')
+    assert.ok(!isFiller(song('Short one', 140), 150, ['rock']), 'an album of short songs, any genre')
+    assert.ok(!isFiller(song('Pop punk song', 165), 190, ['pop punk']))
+    assert.ok(isFiller(song('Noise', 20), 140, ['hardcore']), 'a 20 s bit on a hardcore album')
+    assert.ok(isFiller(song('Untitled', 150), 230, ['post hardcore']), 'post-hardcore is not a short-song genre')
+    assert.ok(!isFiller(song('Anything', 181), 300, ['metalcore']))
+  })
+  test('in a library: the punk album stays whole, the metalcore intro goes', () => {
+    const tr = (id: string, albumId: string, title: string, duration: number) => ({ id, title, artist: albumId, artistId: albumId, albumId, track: 1, duration, addedAt: '2026-01-01T00:00:00Z' })
+    const lib = buildLibrary({
+      tracks: [
+        ...[110, 125, 98, 140, 132, 105].map((d, i) => tr(`punk.${i}`, 'punk', `Song ${i}`, d)),
+        tr('mc.0', 'mc', 'Intro', 70),
+        ...[240, 225, 260, 250].map((d, i) => tr(`mc.${i + 1}`, 'mc', `Song ${i}`, d)),
+        tr('mc.5', 'mc', 'Breather', 120),
+      ],
+      albums: {},
+      genreOf: (id) => (id === 'punk' ? ['Hardcore Punk'] : ['Metalcore']),
+      plays: [],
+      now: NOW,
+    })
+    assert.deepEqual(lib.tracks.filter((t) => t.albumId === 'punk').length, 6)
+    assert.deepEqual(lib.tracks.filter((t) => t.albumId === 'mc').map((t) => t.id), ['mc.1', 'mc.2', 'mc.3', 'mc.4'])
+    assert.equal(lib.shortCount, 2)
+    assert.ok(lib.byId.has('mc.0'))
   })
 })
 
