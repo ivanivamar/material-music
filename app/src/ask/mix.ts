@@ -1,4 +1,4 @@
-import { foldKey, isForgotten, isLiked, isNever, isNew, orderForFlow, spreadArtists, type DjLibrary, type DjTrack, type Rng } from '../dj/engine.ts'
+import { foldKey, genreFamily, genreFit, genreTiers, isForgotten, isLiked, isNever, isNew, orderForFlow, spreadArtists, type DjLibrary, type DjTrack, type Rng } from '../dj/engine.ts'
 
 export interface MixRecipe {
   title: string
@@ -11,6 +11,8 @@ export interface MixRecipe {
   added: boolean
   liked: boolean
   tempo: 'calm' | 'lively' | null
+  /** "heavy", "brutal", "aggressive": the heavier songs of the match (by their genre tags and tempo) */
+  heavy?: boolean
   variety: boolean
 }
 
@@ -71,16 +73,18 @@ export function refineRecipe(text: string, lib: DjLibrary, previous?: MixRecipe)
   take(/\b(?:liked|favourite|favorite|favorites|favourites|love)\b/, () => { recipe.liked = true })
   take(/\b(?:calm|calmer|quiet|slow|slower|soft|softer|chill|gentle|mellow)\b/, () => { recipe.tempo = 'calm' })
   take(/\b(?:lively|upbeat|fast|faster|more energy|energy)\b/, () => { recipe.tempo = 'lively' })
+  // after the genre names, so "heavy metal" stays a genre
+  take(/\b(?:heavy|heavier|heaviest|brutal|aggressive|crushing|intense|hard hitting|harder|angry|filthy)\b/, () => { recipe.heavy = true })
   take(/\b(?:more variety|fewer repeats|less repetition|fewer songs from the same artist|more artist variety)\b/, () => { recipe.variety = true })
   take(/\b(?:another one like it|another one|regenerate|try again|shuffle)\b/, () => {})
 
-  const filler = new Set('a an and but the i me my have want would like some play make give put on songs song music mix of from by in with for please focus only more start over another one it this that to can you'.split(' '))
+  const filler = new Set('a an and but the i me my have want would like some play make give put on songs song music mix of from by in with for please focus only more start over another one it this that to can you set sets playlist queue tracks something stuff just really very'.split(' '))
   const unknown = rest.trim().split(/\s+/).filter((word) => word && !filler.has(word))
   return { recipe, unknown: [...new Set(unknown)], changed }
 }
 
 export interface RecipeLabel {
-  kind: 'source' | 'genre' | 'artist' | 'excludedArtist' | 'decade' | 'history' | 'added' | 'liked' | 'tempo' | 'variety'
+  kind: 'source' | 'genre' | 'artist' | 'excludedArtist' | 'decade' | 'history' | 'added' | 'liked' | 'tempo' | 'heavy' | 'variety'
   text: string
   value?: string
 }
@@ -96,6 +100,7 @@ export function recipeLabels(recipe: MixRecipe, lib: DjLibrary): RecipeLabel[] {
   if (recipe.added) labels.push({ kind: 'added', text: 'Added in the last month' })
   if (recipe.liked) labels.push({ kind: 'liked', text: 'Liked' })
   if (recipe.tempo) labels.push({ kind: 'tempo', text: recipe.tempo === 'calm' ? 'Below 105 BPM' : 'Above 118 BPM' })
+  if (recipe.heavy) labels.push({ kind: 'heavy', text: 'Heavier songs' })
   if (recipe.variety) labels.push({ kind: 'variety', text: 'More artist variety' })
   return labels
 }
@@ -112,16 +117,90 @@ export function removeConstraint(recipe: MixRecipe, label: RecipeLabel): MixReci
     case 'added': next.added = false; break
     case 'liked': next.liked = false; break
     case 'tempo': next.tempo = null; break
+    case 'heavy': next.heavy = false; break
     case 'variety': next.variety = false; break
   }
   return next
 }
 
+/* ── How heavy a song is (from its genre tags; tempo as a hint) ── */
+
+const HEAVY: [RegExp, number][] = [
+  [/deathcore|death metal|black metal|grind|slam|beatdown|mathcore|brutal|war metal|blackened/, 1.3],
+  [/djent|thrash|sludge|groove metal|nu ?metal|industrial metal|metallic hardcore|crossover/, 1],
+  [/^hardcore$|hardcore punk|powerviolence|metalcore|^metal$|heavy metal|speed metal|doom/, 0.7],
+  [/industrial|hard rock|post metal|progressive metal/, 0.4],
+  [/pop|easycore|acoustic|ballad|soft rock|lo ?fi|ambient|singer songwriter/, -1.2],
+  [/emo|alternative rock|indie|electronic|synth|dance/, -0.5],
+  [/post hardcore|symphonic|power metal/, -0.4],
+]
+/** qualifiers that stack on top of the genre ("melodic metalcore" is lighter than "metalcore") */
+const LIGHTER: [RegExp, number][] = [
+  [/melodic|atmospheric|progressive|alternative/, -0.5],
+  [/brutal|technical|blackened/, 0.3],
+]
+const RANK = [1, 0.6, 0.35, 0.25, 0.2]
+
+/** Roughly −1.2 (pop punk, ballads) … 1.3 (deathcore, death metal). 0 = no idea / neutral. */
+export function heaviness(t: DjTrack): number {
+  let s = 0
+  let all = 0
+  t.gkeys.forEach((k, i) => {
+    const w = RANK[Math.min(i, RANK.length - 1)]
+    all += w
+    const hit = HEAVY.find(([re]) => re.test(k))
+    let v = hit ? hit[1] : 0
+    for (const [re, d] of LIGHTER) if (re.test(k)) v += d
+    s += w * v
+  })
+  let h = all ? s / all : 0
+  if (t.bpm) h += t.bpm >= 150 ? 0.25 : t.bpm < 100 ? -0.25 : 0
+  return h
+}
+
+/** The genre keys a recipe asks for, with their sub-genres ("metalcore" → also "melodic metalcore"). */
+const recipeGenres = (recipe: MixRecipe, lib: DjLibrary) => (recipe.genres.length ? genreFamily(lib, recipe.genres) : [])
+
+/**
+ * The songs that match every constraint, closest first in spirit: with genres asked for, only songs
+ * that are mostly those genres when there are enough of them (an album tagged "Pop Punk, Emo,
+ * Metalcore" isn't a metalcore album); with "heavy", the heavier part of the match.
+ */
 export function matchingTracks(recipe: MixRecipe, lib: DjLibrary): DjTrack[] {
+  let pool = constraintMatches(recipe, lib)
+  const genres = recipeGenres(recipe, lib)
+  if (genres.length) {
+    const { strong, weak } = genreTiers(pool, genres)
+    pool = strong.length >= 6 ? strong : [...strong, ...weak]
+  }
+  if (recipe.heavy) {
+    if (!genres.length) pool = pool.filter((t) => heaviness(t) >= 0.5)
+    else {
+      // inside a genre: drop the clearly lighter songs, and keep the heavier part of a big match
+      const notLight = pool.filter((t) => heaviness(t) > -0.2)
+      if (notLight.length >= 6) pool = notLight
+      if (pool.length >= 15) {
+        const sorted = [...pool].sort((a, b) => heaviness(b) - heaviness(a))
+        const cut = heaviness(sorted[Math.floor(sorted.length * 0.6) - 1])
+        pool = pool.filter((t) => heaviness(t) >= cut)
+      }
+    }
+  }
+  return pool
+}
+
+/** How well a song fits the recipe beyond its yes/no constraints (closest genre, heaviest): picking order. */
+export function recipeScore(recipe: MixRecipe, lib: DjLibrary): (t: DjTrack) => number {
+  const genres = new Set(recipeGenres(recipe, lib))
+  return (t) => (genres.size ? 0.3 + genreFit(t, genres) : 1) * (recipe.heavy ? Math.exp(0.8 * heaviness(t)) : 1)
+}
+
+function constraintMatches(recipe: MixRecipe, lib: DjLibrary): DjTrack[] {
   const source = recipe.source && new Set(recipe.source.ids)
+  const genres = recipeGenres(recipe, lib)
   return lib.tracks.filter((t) =>
     (!source || source.has(t.id)) &&
-    (!recipe.genres.length || t.gkeys.some((key) => recipe.genres.includes(key))) &&
+    (!genres.length || t.gkeys.some((key) => genres.includes(key))) &&
     (!recipe.artists.length || recipe.artists.includes(t.artistId)) &&
     !recipe.excludedArtists.includes(t.artistId) &&
     (recipe.decade === null || (t.year !== null && t.year >= recipe.decade && t.year < recipe.decade + 10)) &&
@@ -132,9 +211,11 @@ export function matchingTracks(recipe: MixRecipe, lib: DjLibrary): DjTrack[] {
   )
 }
 
-export function pickMix(pool: DjTrack[], previousIds: string[], variety: boolean, rng: Rng): DjTrack[] {
+export function pickMix(pool: DjTrack[], previousIds: string[], variety: boolean, rng: Rng, score?: (t: DjTrack) => number): DjTrack[] {
   const previous = new Set(previousIds)
+  // closest fit first (with some chance, so "another one" differs); no score: a plain shuffle
   const shuffle = (tracks: DjTrack[]) => {
+    if (score) return tracks.map((t) => ({ t, s: score(t) * (0.6 + 0.8 * rng()) })).sort((a, b) => b.s - a.s).map((x) => x.t)
     const result = tracks.slice()
     for (let i = result.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1))

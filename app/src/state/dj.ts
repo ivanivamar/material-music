@@ -732,7 +732,25 @@ export const djStore = {
   setTypes(types: DjType[]) {
     const run = state.run
     if (!run || !types.length) return
-    const mode: Mode = { ...run.mode, types: DJ_TYPES.filter((t) => types.includes(t)), endless: run.mode.endless || types.length === DJ_TYPES.length }
+    djStore.setMode({ ...run.mode, types: DJ_TYPES.filter((t) => types.includes(t)), endless: run.mode.endless || types.length === DJ_TYPES.length })
+  },
+
+  /**
+   * "Play some heavy metalcore" while the DJ is on (Ask Sonnar): the rest of the run is Genre
+   * sessions of those genres only, from the next set. Returns false when none of them has songs.
+   */
+  setGenres(keys: string[]): boolean {
+    const run = state.run
+    const lib = djLibrary()
+    if (!run || !lib || !keys.some((k) => lib.genreByKey.has(k))) return false
+    djStore.setMode({ types: ['genre'], genres: keys.filter((k) => lib.genreByKey.has(k)), endless: false })
+    return true
+  },
+
+  /** A new mode for the run (from the next session): the prepared next set is rebuilt. */
+  setMode(mode: Mode) {
+    const run = state.run
+    if (!run) return
     let next: DjRun = { ...run, mode }
     // rebuild the prepared next session with the new types
     const p = playerStore.get()

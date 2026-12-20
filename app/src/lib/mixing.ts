@@ -12,7 +12,7 @@
  *   radioBatch()    the next picks of a radio run
  *   flowOrder()     long-list ordering: drift between neighbours, never the same artist twice in a row
  */
-import { seeded, type DjLibrary, type DjTrack, type Rng } from '../dj/engine'
+import { genreFit, genreTiers, seeded, STRONG_FIT, type DjLibrary, type DjTrack, type Rng } from '../dj/engine.ts'
 
 const DAY = 86_400_000
 export const MIX_HOUR = 6
@@ -322,7 +322,8 @@ export function genreClusters(input: MixInput): { keys: string[]; songs: DjTrack
     const near = ranked
       .filter((x) => x !== g && !used.has(x))
       .map((x) => ({ x, j: jac(g, x) }))
-      .filter((r) => r.j >= 0.12)
+      // genres that really share artists and albums (0.12 let loosely tagged neighbours in)
+      .filter((r) => r.j >= 0.2)
       .sort((a, b) => b.j - a.j || weight(b.x) - weight(a.x))
     for (const { x } of near) {
       if (keys.length >= 3) break
@@ -330,8 +331,10 @@ export function genreClusters(input: MixInput): { keys: string[]; songs: DjTrack
       if (keys.length === 2 && countSongs(lib, keys) >= DAILY_SIZE * 1.6) break
       keys.push(x)
     }
-    const set = new Set(keys)
-    const songs = lib.tracks.filter((t) => t.gkeys.some((k) => set.has(k)))
+    // songs that are mostly these genres; weak matches (the genre only third on the album) only
+    // when the cluster would be too small without them
+    const { strong, weak } = genreTiers(lib.tracks, keys)
+    const songs = strong.length >= MIN_DAILY ? strong : [...strong, ...weak]
     if (songs.length < MIN_DAILY) continue
     keys.forEach((k) => used.add(k))
     out.push({ keys, songs, plays: songs.reduce((s, t) => s + (recent90.get(t.id) ?? 0), 0) })
@@ -342,7 +345,7 @@ export function genreClusters(input: MixInput): { keys: string[]; songs: DjTrack
 function countSongs(lib: DjLibrary, keys: string[]) {
   const set = new Set(keys)
   let n = 0
-  for (const t of lib.tracks) if (t.gkeys.some((k) => set.has(k))) n++
+  for (const t of lib.tracks) if (genreFit(t, set) >= STRONG_FIT) n++
   return n
 }
 
@@ -364,7 +367,8 @@ function dailyMix(input: MixInput, cluster: { keys: string[]; songs: DjTrack[] }
   const fav = cluster.songs.filter((t) => t.plays >= 2)
   const known = cluster.songs.filter((t) => t.plays === 1)
   const never = cluster.songs.filter((t) => t.plays === 0)
-  const w = (t: DjTrack) => songWeight(t, now, rng) * (t.plays >= 2 ? Math.log2(2 + t.plays) : 1)
+  const keys = new Set(cluster.keys)
+  const w = (t: DjTrack) => songWeight(t, now, rng) * (t.plays >= 2 ? Math.log2(2 + t.plays) : 1) * (0.4 + genreFit(t, keys))
   let picked: DjTrack[] = []
   for (const [bucket, share] of [
     [fav, 0.4],
@@ -584,13 +588,40 @@ export interface RadioBatchOpts {
   /** seed-artist songs so far in the run, and the run length (max 1 in 4 from the seed artist) */
   seedArtistSoFar?: number
   runSoFar?: number
+  /** Deezer-related library artists of the seed (they may come in without sharing a genre tag) */
+  related?: ReadonlySet<string>
 }
 
 /** Similarity of a candidate to the seed: genre 40 %, related artists 25 %, era 15 %, seed artist 15 %, bpm 5 %. */
+/**
+ * How close a song's genres are to the seed's (0 … 1): each of its genres counts by its rank on its
+ * album (the first says most) and by how much of the seed has it.
+ */
+export function radioGenreFit(t: DjTrack, prof: RadioProfile): number {
+  if (!t.gkeys.length || !prof.genres.size) return 0
+  let hit = 0
+  let all = 0
+  t.gkeys.forEach((k, i) => {
+    const w = [1, 0.6, 0.35, 0.25, 0.2][Math.min(i, 4)]
+    all += w
+    hit += w * Math.min(1, (prof.genres.get(k) ?? 0) * 1.5)
+  })
+  return hit / all
+}
+
+/**
+ * May this song be on this radio at all? Only songs that share the seed's genres, the seed artist,
+ * or (Deezer) related artists. A seed with no genres falls back to related / genre-sharing artists.
+ */
+export function radioEligible(t: DjTrack, prof: RadioProfile, neighbours: Map<string, number>, related?: ReadonlySet<string>): boolean {
+  if (t.artistId === prof.artistId) return true
+  if (related?.has(t.artistId)) return true
+  if (!prof.genres.size) return (neighbours.get(t.artistId) ?? 0) > 0.2
+  return radioGenreFit(t, prof) >= 0.15
+}
+
 export function radioScore(t: DjTrack, prof: RadioProfile, neighbours: Map<string, number>): number {
-  let g = 0
-  for (const k of t.gkeys) g = Math.max(g, prof.genres.get(k) ?? 0)
-  const gen = t.gkeys.length ? Math.min(1, g * 1.25) : 0
+  const gen = radioGenreFit(t, prof)
   const rel = neighbours.get(t.artistId) ?? 0
   const era = prof.year && t.year ? Math.max(0, 1 - Math.abs(prof.year - t.year) / 15) : 0.4
   const self = t.artistId === prof.artistId ? 1 : 0
@@ -601,7 +632,7 @@ export function radioScore(t: DjTrack, prof: RadioProfile, neighbours: Map<strin
 export function radioBatch(lib: DjLibrary, prof: RadioProfile, o: RadioBatchOpts): DjTrack[] {
   const now = lib.now
   const scored = lib.tracks
-    .filter((t) => !o.used.has(t.id))
+    .filter((t) => !o.used.has(t.id) && radioEligible(t, prof, o.neighbours, o.related))
     .map((t) => {
       let s = radioScore(t, prof, o.neighbours)
       if (t.last > now - RECENT_MS) s *= 0.5
@@ -625,8 +656,10 @@ export function radioBatch(lib: DjLibrary, prof: RadioProfile, o: RadioBatchOpts
     }
     return out
   }
-  let out = pick(0.3, [])
-  if (out.length < o.size) out = [...out, ...pick(0.12, out)]
-  if (out.length < o.size) out = [...out, ...pick(0, out)]
+  // closest first; no "anything at all" tier any more: a short batch is better than off-genre songs
+  // (state/radio.ts brings back songs heard long ago in the run when the close ones are used up)
+  let out = pick(0.4, [])
+  if (out.length < o.size) out = [...out, ...pick(0.25, out)]
+  if (out.length < o.size) out = [...out, ...pick(0.15, out)]
   return flowOrder(out.slice(0, o.size), o.rng)
 }

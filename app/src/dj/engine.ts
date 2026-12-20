@@ -56,6 +56,12 @@ const RECENT_MS = 3 * DAY
 const LIKED_STALE_MS = 30 * DAY
 export const MIN_SIZE = 6
 export const MAX_SIZE = 9
+/**
+ * Songs shorter than this (seconds) never go into a DJ set, a mix or a radio (Ivan, Dec 2026):
+ * intros, interludes, skits. They stay in `byId` (a short song can still seed a radio or be "this
+ * song" in Ask), but not in `tracks`, the pool every generator picks from. Unknown length (0) stays.
+ */
+export const MIN_SONG_SECONDS = 180
 
 /* ── Random ─────────────────────────────────────────── */
 
@@ -137,6 +143,8 @@ export interface DjLibrary {
   withGenre: number
   /** liked songs (in the allowed set) */
   likedCount: number
+  /** songs left out of `tracks` for being shorter than MIN_SONG_SECONDS (still in `byId`) */
+  shortCount: number
 }
 
 export interface LibraryInput {
@@ -153,6 +161,8 @@ export interface LibraryInput {
   /** trackId → when it was liked (ms): the Liked songs playlist */
   liked?: ReadonlyMap<string, number>
   now: number
+  /** shortest song (seconds) the generators may pick; default MIN_SONG_SECONDS, 0 = no limit */
+  minSeconds?: number
 }
 
 export const foldKey = (s: string) =>
@@ -183,6 +193,10 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
   const gcount = new Map<string, { name: string; n: number }>()
   const pairs = new Map<string, Map<string, number>>()
   const seenAlbum = new Set<string>()
+  const short: DjTrack[] = []
+  const minSeconds = input.minSeconds ?? MIN_SONG_SECONDS
+  /** albums per genre (for how strongly two genres go together) */
+  const galbums = new Map<string, number>()
   let withGenre = 0
   for (const t of input.tracks) {
     if (input.allowed && !input.allowed.has(t.id)) continue
@@ -200,7 +214,8 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
     }
     const album = input.albums[t.albumId]
     const added = Date.parse(t.addedAt || album?.addedAt || '') || 0
-    tracks.push({
+    const duration = t.duration ?? 0
+    const fact: DjTrack = {
       id: t.id,
       title: t.title,
       artist: t.artist,
@@ -208,7 +223,7 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
       albumId: t.albumId,
       no: (t.disc ?? 1) * 1000 + (t.track ?? 0),
       year: yearOf(album),
-      duration: t.duration ?? 0,
+      duration,
       bpm: t.bpm && t.bpm > 30 && t.bpm < 260 ? t.bpm : null,
       addedAt: added,
       genres: g.names,
@@ -217,7 +232,12 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
       last: last.get(t.id) ?? 0,
       penalty: (input.penalties?.[t.id] ?? 0) > input.now,
       liked: input.liked?.get(t.id) ?? 0,
-    })
+    }
+    if (duration > 0 && duration < minSeconds) {
+      short.push(fact)
+      continue
+    }
+    tracks.push(fact)
     if (g.keys.length) withGenre++
     g.keys.forEach((k, i) => {
       const cur = gcount.get(k)
@@ -226,6 +246,7 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
     })
     if (!seenAlbum.has(t.albumId)) {
       seenAlbum.add(t.albumId)
+      for (const k of g.keys) galbums.set(k, (galbums.get(k) ?? 0) + 1)
       for (const a of g.keys)
         for (const b of g.keys) {
           if (a === b) continue
@@ -236,10 +257,16 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
     }
   }
   const genres = [...gcount].map(([key, v]) => ({ key, name: v.name, count: v.n })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+  // neighbours: genres that really go together. One album tagged "Metalcore, Pop" doesn't make pop a
+  // neighbour of metalcore: they need 2+ shared albums that are at least a fifth of the smaller one's
   const neighbours = new Map<string, string[]>()
-  for (const [k, m] of pairs) neighbours.set(k, [...m].sort((a, b) => b[1] - a[1]).map(([x]) => x))
+  for (const [k, m] of pairs) {
+    const close = [...m].filter(([x, n]) => n >= 2 && n / Math.max(1, Math.min(galbums.get(k) ?? 1, galbums.get(x) ?? 1)) >= 0.2)
+    if (close.length) neighbours.set(k, close.sort((a, b) => b[1] - a[1]).map(([x]) => x))
+  }
   const likedCount = tracks.reduce((n, t) => n + (t.liked ? 1 : 0), 0)
-  return { tracks, byId: new Map(tracks.map((t) => [t.id, t])), genres, genreByKey: new Map(genres.map((g) => [g.key, g])), neighbours, now: input.now, withGenre, likedCount }
+  const byId = new Map([...short, ...tracks].map((t) => [t.id, t]))
+  return { tracks, byId, genres, genreByKey: new Map(genres.map((g) => [g.key, g])), neighbours, now: input.now, withGenre, likedCount, shortCount: short.length }
 }
 
 /* ── Pools ──────────────────────────────────────────── */
@@ -275,6 +302,57 @@ export function genreSongCount(lib: DjLibrary, keys: string[]): number {
   let n = 0
   for (const t of lib.tracks) if (t.gkeys.some((k) => set.has(k))) n++
   return n
+}
+
+/**
+ * How much a song is "of" these genres, 0 … 1. An album's genres are ranked (tag order, or
+ * MusicBrainz votes), so the first one says most: an album tagged "Pop Punk, Emo, Metalcore" is a
+ * weak metalcore match (~0.18), "Metalcore, Post-Hardcore" a strong one (~0.65). 0 = no match.
+ */
+const RANK_WEIGHT = [1, 0.6, 0.35, 0.25, 0.2]
+export function genreFit(t: DjTrack, keys: ReadonlySet<string> | readonly string[]): number {
+  if (!t.gkeys.length) return 0
+  const has = Array.isArray(keys) ? (k: string) => (keys as readonly string[]).includes(k) : (k: string) => (keys as ReadonlySet<string>).has(k)
+  let hit = 0
+  let all = 0
+  t.gkeys.forEach((k, i) => {
+    const w = RANK_WEIGHT[Math.min(i, RANK_WEIGHT.length - 1)]
+    all += w
+    if (has(k)) hit += w
+  })
+  return hit / all
+}
+/** A song whose first genre is in the set, or most of whose genres are. */
+export const STRONG_FIT = 0.5
+
+/**
+ * A requested genre and its sub-genres in the library: "metalcore" also takes "melodic metalcore",
+ * "metal" takes "heavy metal" and "death metal" (whole words only: "metal" doesn't take "metalcore").
+ */
+export function genreFamily(lib: DjLibrary, keys: readonly string[]): string[] {
+  const out = new Set(keys)
+  for (const k of keys) {
+    const re = new RegExp(`(^|\\s)${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)
+    // "post hardcore" is not hardcore
+    for (const g of lib.genres) if (g.key !== k && re.test(g.key) && !g.key.startsWith('post ')) out.add(g.key)
+  }
+  return [...out]
+}
+
+/**
+ * The songs of a genre selection in tiers, closest first: strong matches, then the rest of the
+ * matches. Generators fill from the first tier and only reach the next when it runs short.
+ */
+export function genreTiers(pool: readonly DjTrack[], keys: readonly string[]): { strong: DjTrack[]; weak: DjTrack[] } {
+  const set = new Set(keys)
+  const strong: DjTrack[] = []
+  const weak: DjTrack[] = []
+  for (const t of pool) {
+    const f = genreFit(t, set)
+    if (f >= STRONG_FIT) strong.push(t)
+    else if (f > 0) weak.push(t)
+  }
+  return { strong, weak }
 }
 
 /* ── Sessions ───────────────────────────────────────── */
@@ -506,17 +584,32 @@ export const KINDS: Record<ThemeKind, KindDef> = {
     theme: (p) => {
       const genres = pickGenres(p.lib, p.mode, p.avail, p.ctx, p.rng)
       if (!genres?.length) return null
-      const pool = p.avail.filter((t) => t.gkeys.some((k) => genres.includes(k)))
+      // songs that are mostly these genres first; a song that only lists one of them third is a
+      // weak match and only comes in when the strong ones run short (see `wide`)
+      const fam = p.mode.genres.length ? genreFamily(p.lib, genres) : genres
+      const { strong, weak } = genreTiers(p.avail, fam)
+      const all = [...strong, ...weak]
+      const base = strong.length >= p.size ? strong : all
       // a big pool may narrow to one era so sessions of the same genres differ
-      const sub = pool.length > p.size * 4 && p.rng() < 0.35 ? subTheme(pool, p.size, p.rng) : {}
-      if (!sub.decade) return { theme: { kind: 'genre', genres }, pool }
+      const sub = base.length > p.size * 4 && p.rng() < 0.35 ? subTheme(base, p.size, p.rng) : {}
+      if (!sub.decade) return { theme: { kind: 'genre', genres }, pool: base, ...(base === all ? {} : { wide: { theme: { kind: 'genre', genres }, pool: all } }) }
       const theme: Theme = { kind: 'genre', genres, decade: sub.decade }
-      return { theme, pool: pool.filter((t) => inTheme(t, theme)), wide: { theme: { kind: 'genre', genres }, pool } }
+      return { theme, pool: base.filter((t) => inTheme(t, theme)), wide: { theme: { kind: 'genre', genres }, pool: all } }
     },
-    // neighbouring genres (they share albums), then anything
+    // closest fit first within the pool
+    fit: (t, theme) => 0.4 + genreFit(t, theme.genres ?? []),
+    // genres you picked are a promise: never anything outside them. The DJ's own picks may borrow
+    // from close neighbours (genres that share a good part of their albums), never the whole library
     fallback: (p, theme) => {
-      const near = new Set((theme.genres ?? []).flatMap((k) => (p.lib.neighbours.get(k) ?? []).slice(0, 5)))
-      return [p.avail.filter((t) => t.gkeys.some((k) => near.has(k))), p.avail]
+      // ...except a genre you picked that only one or two artists play: then close neighbours, or
+      // the whole session would be one artist back to back
+      if (p.mode.genres.length) {
+        const fam = new Set(genreFamily(p.lib, theme.genres ?? []))
+        const artists = new Set(p.avail.filter((t) => genreFit(t, fam) > 0).map((t) => t.artistId))
+        if (artists.size >= minArtists(p.size)) return []
+      }
+      const near = new Set((theme.genres ?? []).flatMap((k) => (p.lib.neighbours.get(k) ?? []).slice(0, 3)))
+      return [p.avail.filter((t) => genreFit(t, near) >= STRONG_FIT)]
     },
   },
   never: {
@@ -974,9 +1067,29 @@ function featuresOf(theme: Theme, songs: DjTrack[], now: number): string[] {
   return f
 }
 
+/**
+ * A Genre run on genres you picked keeps to them for good: once (almost) every song of them has
+ * played in this run, the ones heard longest ago come back, rather than the DJ wandering off into
+ * other genres (it used to fall back to a Wildcard). The last session's songs never come straight back.
+ */
+function recycleGenres(lib: DjLibrary, mode: Mode, ctx: BuildContext): BuildContext {
+  if (!mode.genres.length || mode.endless || mode.types.some((t) => t !== 'genre')) return ctx
+  const fam = new Set(genreFamily(lib, mode.genres))
+  const inGenre = lib.tracks.filter((t) => genreFit(t, fam) > 0)
+  const left = inGenre.filter((t) => !ctx.used.has(t.id)).length
+  if (left >= MAX_SIZE || inGenre.length <= left) return ctx
+  // keep the newest half of what's been played (in run order) blocked, free the rest
+  const ids = new Set(inGenre.map((t) => t.id))
+  const order = [...ctx.used].filter((id) => ids.has(id))
+  const keep = new Set([...order.slice(Math.floor(order.length / 2)), ...(ctx.lastSongs ?? [])])
+  const used = new Set([...ctx.used].filter((id) => !ids.has(id) || keep.has(id)))
+  return { ...ctx, used }
+}
+
 /** The next session of a run. Null only when nothing in the library can be played. */
 export function buildSession(lib: DjLibrary, mode: Mode, ctx: BuildContext): SessionPlan | null {
   const rng = ctx.rng ?? Math.random
+  ctx = recycleGenres(lib, mode, ctx)
   const avail = lib.tracks.filter((t) => !ctx.used.has(t.id))
   if (!avail.length) return null
   const size = MIN_SIZE + Math.floor(rng() * (MAX_SIZE - MIN_SIZE + 1))

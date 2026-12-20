@@ -24,6 +24,8 @@ import { onAccountReset } from './session'
 const KEY = 'pelagic.radio.v1'
 const BATCH = 10
 const REFILL_AT = 5
+/** a song comes back in a long radio run only after this many others */
+const RECENT_KEEP = 60
 
 interface RadioRun {
   id: string
@@ -61,16 +63,24 @@ function nextBatch(r: RadioRun, size: number): string[] {
   if (!c || !lib) return []
   const prof = radioProfile(lib, r.seed)
   if (!prof) return []
-  const used = new Set([...r.used, ...playerStore.get().queue])
+  const queue = playerStore.get().queue
   const rng = rngFor(r.id, String(r.startedAt), String(r.used.length), String(Math.random()))
-  const picks = radioBatch(lib, prof, {
-    used,
-    neighbours: neighbourWeights(lib, prof, relatedOf(c, prof.artistId)),
+  const related = relatedOf(c, prof.artistId)
+  const opts = {
+    neighbours: neighbourWeights(lib, prof, related),
+    related: new Set(related ?? []),
     size,
     rng,
     runSoFar: r.used.length,
     seedArtistSoFar: r.seedArtistN,
-  })
+  }
+  let picks = radioBatch(lib, prof, { ...opts, used: new Set([...r.used, ...queue]) })
+  if (picks.length < size) {
+    // the songs close to the seed are used up: the ones heard longest ago in this run come back
+    // (never the last RECENT_KEEP), rather than the radio stopping or drifting off-genre
+    const recent = new Set([...r.used.slice(-RECENT_KEEP), ...queue, ...picks.map((t) => t.id)])
+    picks = [...picks, ...radioBatch(lib, prof, { ...opts, size: size - picks.length, used: recent })]
+  }
   r.used = [...r.used, ...picks.map((t) => t.id)].slice(-2000)
   r.seedArtistN += picks.filter((t) => t.artistId === prof.artistId).length
   return picks.map((t) => t.id)

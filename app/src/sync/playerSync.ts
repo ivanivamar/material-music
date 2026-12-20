@@ -322,6 +322,13 @@ async function publish(): Promise<void> {
 
 let prev: PlayerState = playerStore.get()
 let prevAt = Date.now()
+/**
+ * Playback started here while the sync wasn't connected yet (cold start: the Firebase sign-in takes a
+ * few seconds, and people press Play at once). Without this the device never claimed `sync/active`,
+ * so the old active device (paused PC) silently took this device's queue and, once it published that,
+ * this device saw an active, "recently changed" PC and started following it — playback jumped there.
+ */
+let playedOffline = false
 
 function onPlayer() {
   const p = playerStore.get()
@@ -330,6 +337,10 @@ function onPlayer() {
   const beforeAt = prevAt
   prev = p
   prevAt = t
+  if (!be && applying === 0 && !p.remote && p.playing !== before.playing) {
+    playedOffline = p.playing
+    if (p.playing) setChangedAt(t)
+  }
   if (!be || applying > 0 || p.remote) return
   const expected = before.position + (before.playing ? (t - beforeAt) / 1000 : 0)
   const changed =
@@ -369,7 +380,14 @@ function decide() {
   // 1. another device is the active one and is playing (or just paused): follow it
   const actId = active && active.deviceId !== device.id ? active.deviceId : null
   const act = actId ? devices.get(actId) : undefined
-  if (actId && act && fresh(act, now) && act.now && !act.following && (act.now.playing || now - act.now.changedAt < FOLLOW_PAUSED_MS)) {
+  // playing here while the active device is paused: this one plays, so it is the active one.
+  // (Never give way to a paused device — its `changedAt` can be recent only because it silently
+  // took this device's queue.) Only once that device has published since its claim: right after a
+  // claim its doc still shows the old, paused state for a moment, and taking it back would ping-pong.
+  const settled = !act || !fresh(act, now) || act.seenAt >= active!.at
+  if (actId && !p.remote && p.playing && !act?.now?.playing && settled) {
+    claimActive()
+  } else if (actId && act && fresh(act, now) && act.now && !act.following && (act.now.playing || now - act.now.changedAt < FOLLOW_PAUSED_MS)) {
     const shared = sharedOf(actId, act, now)
     if (shared) {
       const was = p.remote?.id
@@ -701,6 +719,11 @@ async function start() {
     if (my !== gen) return
     be = b
     everConnected = true
+    // Play was pressed before the sync connected: claim now, before the first snapshots arrive,
+    // so decide() doesn't follow the previous active device.
+    const atStart = playerStore.get()
+    if (playedOffline && atStart.playing && !atStart.remote) claimActive()
+    playedOffline = false
     const fail = (e: Error) => {
       if (my !== gen) return
       setState({ status: 'error', error: e.message })

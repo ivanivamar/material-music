@@ -6,14 +6,14 @@
  * The DJ's steering ("Calmer", "Less <artist>", "Surprise me") goes to the DJ run.
  */
 import { djLibrary, djStore } from '../state/dj'
-import { orderForFlow, seeded, spreadArtists, type DjTrack } from '../dj/engine'
+import { genreTiers, orderForFlow, seeded, spreadArtists, type DjTrack } from '../dj/engine'
 import { libraryStore } from '../state/library'
 import { historyStore } from '../state/history'
 import { playerStore } from '../state/player'
 import { periodStats, MONTHS } from '../state/stats'
 import { fmtAdded } from '../state/views'
 import { fold } from '../state/search'
-import { matchingTracks, pickMix, recipeLabels, refineRecipe, type MixRecipe, type RecipeLabel } from './mix'
+import { heaviness, matchingTracks, pickMix, recipeLabels, recipeScore, refineRecipe, type MixRecipe, type RecipeLabel } from './mix'
 
 export interface AskCard {
   title: string
@@ -87,8 +87,14 @@ export function answer(text: string, previous?: MixRecipe, previousIds: string[]
     const lib = djLibrary()
     const t = lib?.byId.get(cur.id)
     if (lib && t) {
-      const pool = lib.tracks.filter((x) => x.id !== t.id && (x.artistId === t.artistId || x.gkeys.some((k) => t.gkeys.includes(k))))
-      const songs = pick(pool.length >= 6 ? pool : lib.tracks)
+      // songs mostly of this one's genres first, then looser matches; never the whole library
+      const others = lib.tracks.filter((x) => x.id !== t.id)
+      const { strong, weak } = genreTiers(others, t.gkeys.slice(0, 2))
+      const own = others.filter((x) => x.artistId === t.artistId)
+      const close = [...new Set([...strong, ...own])]
+      const pool = close.length >= 6 ? close : [...new Set([...close, ...weak])]
+      if (!pool.length) return { from: 'bot', text: `I couldn’t find songs close to ${cur.title} in your library.` }
+      const songs = pick(pool)
       playerStore.playNext(songs.map((s) => s.id))
       return { from: 'bot', text: `Coming up next: ${songs.length} songs close to ${cur.title}. They’re a surprise.`, follow: ['Only Hi-Res for the rest of the queue', 'Stop after this album'] }
     }
@@ -128,7 +134,7 @@ export function answer(text: string, previous?: MixRecipe, previousIds: string[]
   const warning = unknown.length ? ` I couldn’t interpret: ${unknown.join(', ')}. Those words weren’t applied.` : ''
   if (!changed && unknown.length) return { from: 'bot', text: `I couldn’t interpret that request.${warning} Try a genre, artist, decade, listening history or tempo.`, ...(previous ? { recipe, recipeLabels: labels } : {}) }
   const pool = matchingTracks(recipe, lib)
-  const songs = pickMix(pool, previousIds, recipe.variety, Math.random)
+  const songs = pickMix(pool, previousIds, recipe.variety, Math.random, recipeScore(recipe, lib))
   const title = previous && recipe.title === previous.title ? previous.title : nameOf(text)
   recipe.title = title
   const shortage = pool.length < 6 ? ` Only ${pool.length} ${pool.length === 1 ? 'song matches' : 'songs match'}; I won’t add unrelated songs. Try changing a constraint.` : ''
@@ -156,6 +162,18 @@ export function steerDj(text: string): string {
     return 'Something you’d never guess is coming up next.'
   }
   if (has(q, 'keep it like this', 'keep going', 'this is good')) return 'Staying on this course.'
+  // "a heavy metalcore set": the rest of the run keeps to those genres (and leaves the light ones out)
+  if (lib) {
+    const { recipe } = refineRecipe(text, lib)
+    if (recipe.genres.length && djStore.setGenres(recipe.genres)) {
+      const names = recipe.genres.map((k) => lib.genreByKey.get(k)?.name ?? k)
+      if (recipe.heavy) {
+        const light = lib.tracks.filter((t) => heaviness(t) <= -0.2).map((t) => t.id)
+        if (light.length) djStore.avoid(light)
+      }
+      return `Got it. ${recipe.heavy ? 'The heavier side of ' : ''}${names.join(' and ')} from the next set, and only that.`
+    }
+  }
   if (has(q, 'less ', 'no more ', 'not ') && lib) {
     const name = q.replace(/^(less|no more|not)\s+/, '').trim()
     const ids = lib.tracks.filter((t) => fold(t.artist).trim() === name || (cur && name === fold(cur.artist).trim() && t.artistId === cur.artistId)).map((t) => t.id)

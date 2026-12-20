@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { buildLibrary, seeded } from '../src/dj/engine.ts'
-import { matchingTracks, newRecipe, pickMix, recipeLabels, refineRecipe, removeConstraint, suggestions } from '../src/ask/mix.ts'
+import { matchingTracks, newRecipe, pickMix, recipeLabels, recipeScore, refineRecipe, removeConstraint, suggestions } from '../src/ask/mix.ts'
 
 const now = Date.parse('2026-12-01T00:00:00Z')
 const tracks = Array.from({ length: 18 }, (_, i) => ({
@@ -25,9 +25,12 @@ const lib = buildLibrary({
 
 describe('Ask mix recipes', () => {
   test('keeps the genre while applying a follow-up and reports unsupported words', () => {
-    const initial = refineRecipe('heavy metalcore', lib)
+    const initial = refineRecipe('heavy metalcore set', lib)
     assert.deepEqual(initial.recipe.genres, ['metalcore'])
-    assert.deepEqual(initial.unknown, ['heavy'])
+    assert.equal(initial.recipe.heavy, true)
+    assert.deepEqual(initial.unknown, [])
+    const odd = refineRecipe('metalcore with kazoos', lib)
+    assert.deepEqual(odd.unknown, ['kazoos'])
     const next = refineRecipe('focus on the 2000s and more artist variety', lib, initial.recipe)
     assert.deepEqual(next.recipe.genres, ['metalcore'])
     assert.equal(next.recipe.decade, 2000)
@@ -84,5 +87,61 @@ describe('Ask mix recipes', () => {
       assert.deepEqual(parsed.unknown, [], idea)
       assert.ok(matchingTracks(parsed.recipe, lib).length > 0, idea)
     }
+  })
+})
+
+/* ── Closer to what was asked (Dec 2026) ───────────── */
+
+describe('Ask mixes stay close to the request', () => {
+  // 4 artists × 8 songs each of: real metalcore, deathcore-leaning metalcore, melodic metalcore,
+  // pop punk albums that list metalcore third, and an interlude-heavy album
+  const shapes: [string, string[]][] = [
+    ['core', ['Metalcore', 'Post-Hardcore']],
+    ['heavy', ['Metalcore', 'Deathcore', 'Djent']],
+    ['melodic', ['Melodic Metalcore']],
+    ['poppunk', ['Pop Punk', 'Emo', 'Metalcore']],
+    ['rock', ['Rock']],
+  ]
+  const ts: Parameters<typeof buildLibrary>[0]['tracks'] extends Iterable<infer T> ? T[] : never = []
+  const als: Record<string, { id: string; title: string; year: number }> = {}
+  const gen: Record<string, string[]> = {}
+  for (const [kind, genres] of shapes)
+    for (let a = 0; a < 4; a++) {
+      const albumId = `${kind}${a}`
+      als[albumId] = { id: albumId, title: albumId, year: 2012 }
+      gen[albumId] = genres
+      for (let n = 0; n < 8; n++) ts.push({ id: `${albumId}.${n}`, title: `${albumId} ${n}`, artist: `${kind} band ${a}`, artistId: `${kind}-${a}`, albumId, track: n + 1, duration: n === 0 ? 75 : 230, addedAt: '2026-01-01T00:00:00Z' })
+    }
+  const big = buildLibrary({ tracks: ts, albums: als, genreOf: (id) => gen[id] ?? [], plays: [], now })
+  const kindOf = (id: string) => id.replace(/\d.*$/, '')
+
+  test('songs under three minutes are never picked, but stay known by id', () => {
+    assert.equal(big.shortCount, 20)
+    assert.ok(big.tracks.every((t) => t.duration >= 180))
+    assert.ok(big.byId.get('core0.0'))
+  })
+
+  test('metalcore: real metalcore albums (and sub-genres), not albums that list it third', () => {
+    const pool = matchingTracks(refineRecipe('metalcore', big).recipe, big)
+    const kinds = new Set(pool.map((t) => kindOf(t.id)))
+    assert.deepEqual([...kinds].sort(), ['core', 'heavy', 'melodic'])
+  })
+
+  test('heavy metalcore leans to the heaviest of it', () => {
+    const recipe = refineRecipe('heavy metalcore set', big).recipe
+    const pool = matchingTracks(recipe, big)
+    assert.ok(pool.length >= 6)
+    assert.ok(pool.every((t) => kindOf(t.id) !== 'poppunk'), pool.map((t) => t.id).join(' '))
+    assert.ok(pool.some((t) => kindOf(t.id) === 'heavy'))
+    for (let s = 1; s <= 10; s++) {
+      const picked = pickMix(pool, [], false, seeded(s), recipeScore(recipe, big))
+      const heavyN = picked.filter((t) => kindOf(t.id) === 'heavy').length
+      assert.ok(heavyN >= picked.length / 2, `seed ${s}: ${heavyN} of ${picked.length}`)
+    }
+  })
+
+  test('a weak match still counts when nothing closer exists', () => {
+    const pool = matchingTracks(refineRecipe('emo', big).recipe, big)
+    assert.ok(pool.length > 0 && pool.every((t) => kindOf(t.id) === 'poppunk'))
   })
 })
