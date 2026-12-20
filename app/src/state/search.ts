@@ -407,7 +407,11 @@ export const onSearch = () => /^#\/search(\/|$|\?)/.test(window.location.hash ||
  * search page carries it, so go there first).
  */
 export function focusLibrarySearch() {
-  if (window.matchMedia(PHONE_QUERY).matches && !onSearch()) go(href('search'))
+  if (window.matchMedia(PHONE_QUERY).matches && !onSearch()) {
+    // a fresh visit starts with an empty field (Back to a results page still brings its search back)
+    searchStore.setQuery('')
+    go(href('search'))
+  }
   searchStore.requestFocus()
 }
 

@@ -13,7 +13,7 @@ import { LikeButton } from '../../components/LikeButton'
 import { RowCover, SongRow } from '../../components/list/SongList'
 import { actions, trackDrag } from '../../actions/actions'
 import { useLibrary } from '../../state/library'
-import { highlight, queryFromHash, searchStore, showResults, useSearch, type SearchFilter, type SearchResults } from '../../state/search'
+import { highlight, onSearch, queryFromHash, searchStore, showResults, useSearch, type SearchFilter, type SearchResults } from '../../state/search'
 import { albumInfos, artistInfos, RELEASE_LABEL } from '../../state/views'
 import { useIsPhone } from '../../state/viewport'
 import { albumHref, artistHref, go, playlistHref } from '../../shell/routes'
@@ -145,8 +145,10 @@ export function SearchPage() {
   // the address carries the query (#/search?q=…): a reload, a shared link or Back shows that search
   useEffect(() => {
     const sync = () => {
-      const q = queryFromHash()
-      if (q != null && q !== searchStore.get().query) searchStore.setQuery(q)
+      if (!onSearch()) return
+      // #/search with no ?q= is a fresh search: the field starts empty
+      const q = queryFromHash() ?? ''
+      if (q !== searchStore.get().query) searchStore.setQuery(q)
     }
     sync()
     window.addEventListener('hashchange', sync)
