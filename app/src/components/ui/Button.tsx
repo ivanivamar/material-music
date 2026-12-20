@@ -91,6 +91,8 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   title?: string | null
   /** this button opens a menu */
   more?: boolean
+  /** busy (a song buffering): a turning ring around the button */
+  loading?: boolean
   ref?: Ref<HTMLButtonElement>
 }
 
@@ -108,9 +110,9 @@ const IB: Record<NonNullable<IconButtonProps['variant']>, string> = {
 }
 
 /** Round icon-only button. The one definition for close, back, more and toolbar icons. */
-export function IconButton({ icon, label, size = 'md', variant = 'standard', bare, pressed, filled, title, more, className, type = 'button', ...rest }: IconButtonProps) {
+export function IconButton({ icon, label, size = 'md', variant = 'standard', bare, pressed, filled, title, more, loading, className, type = 'button', ...rest }: IconButtonProps) {
   const solid = variant === 'transport' || variant === 'play' || variant === 'play-lg' || variant === 'overlay'
-  const cls = ['sn-icon-btn', IB[variant], size === 'sm' && 'sn-icon-btn--sm', pressed && 'sn-icon-btn--on', bare && !pressed && 'sn-icon-btn--muted', className].filter(Boolean).join(' ')
+  const cls = ['sn-icon-btn', IB[variant], size === 'sm' && 'sn-icon-btn--sm', pressed && 'sn-icon-btn--on', bare && !pressed && 'sn-icon-btn--muted', loading && 'is-buffering', className].filter(Boolean).join(' ')
   return (
     <button
       type={type}
@@ -120,9 +122,11 @@ export function IconButton({ icon, label, size = 'md', variant = 'standard', bar
       aria-pressed={pressed}
       aria-haspopup={more ? 'menu' : undefined}
       data-more={more ? 'true' : undefined}
+      aria-busy={loading || undefined}
       {...rest}
     >
       <Icon name={icon} filled={filled ?? (solid || pressed || undefined)} />
+      {loading && <span className="sn-busy-ring" aria-hidden />}
     </button>
   )
 }
@@ -146,7 +150,8 @@ export function PlayButton({ state, onClick, size = 56, className }: PlayButtonP
       icon={state === 'paused' ? 'play_arrow' : 'pause'}
       label={label}
       variant={variant}
-      className={[state === 'buffering' && 'is-buffering', className].filter(Boolean).join(' ')}
+      loading={state === 'buffering'}
+      className={className}
       onClick={onClick}
     />
   )

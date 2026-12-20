@@ -198,7 +198,7 @@ export function PlayerBar() {
           />
           <IconButton icon="skip_previous" label="Previous" filled disabled={empty} onClick={() => playerStore.prev()} />
         </div>
-        <IconButton icon={p.playing || p.buffering ? 'pause' : 'play_arrow'} label={p.playing ? 'Pause' : 'Play'} variant="transport" disabled={empty} onClick={onPlay} />
+        <IconButton icon={p.playing || p.buffering ? 'pause' : 'play_arrow'} label={p.buffering ? 'Loading…' : p.playing ? 'Pause' : 'Play'} variant="transport" loading={p.buffering} disabled={empty} onClick={onPlay} />
         <div className="sn-player-side">
           <IconButton icon="skip_next" label="Next" filled disabled={empty} onClick={() => playerStore.next()} />
           <IconButton

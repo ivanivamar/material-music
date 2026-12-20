@@ -2670,3 +2670,16 @@ button.sn-st-bar:hover .col i { background: linear-gradient(180deg, color-mix(in
 .sn-fr.is-phone .sn-fr-latest { margin: 0; justify-content: center; }
 .sn-fr.is-phone .sn-fr-setrow { grid-template-columns: 24px minmax(0, 1fr); }
 .sn-fr.is-phone .sn-fr-setrow > .sn-switch, .sn-fr.is-phone .sn-fr-city { grid-column: 2; justify-self: start; }
+
+/* buffering: a turning arc around the play button. It fades in after a short beat so quick starts don't flash. */
+.sn-busy-ring {
+  position: absolute; inset: -5px; border-radius: 50%; pointer-events: none;
+  border: 2.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent);
+  opacity: 0; animation: sn-busy-in .2s .25s forwards, sn-spin .9s linear infinite;
+}
+.sn-icon-btn--transport .sn-busy-ring { inset: 0; }
+.sn-icon-btn.is-buffering > .sn-icon { opacity: .6; transition: opacity var(--dur-fast); }
+@keyframes sn-busy-in { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .sn-busy-ring { border-color: var(--accent); opacity: 1; animation: sn-pulse 1.4s ease-in-out infinite; }
+}

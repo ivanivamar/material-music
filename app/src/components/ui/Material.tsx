@@ -42,6 +42,7 @@ export function CookieButton({
       disabled={disabled}
     >
       {children ?? <Icon name={icon ?? (playing ? 'pause' : 'play_arrow')} filled />}
+      {loading && <span className="sn-busy-ring" aria-hidden />}
     </button>
   )
 }

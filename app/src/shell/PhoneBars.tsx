@@ -122,7 +122,7 @@ export function PhoneMiniPlayer() {
         )}
       </div>
       {track && !intro && <LikeButton trackId={track.id} size="md" />}
-      <IconButton icon={p.playing || p.buffering ? 'pause' : 'play_arrow'} label={p.playing ? 'Pause' : 'Play'} variant="filled" className="sn-player-phone-play" onClick={onPlay} />
+      <IconButton icon={p.playing || p.buffering ? 'pause' : 'play_arrow'} label={p.buffering ? 'Loading…' : p.playing ? 'Pause' : 'Play'} variant="filled" loading={p.buffering} className="sn-player-phone-play" onClick={onPlay} />
       <IconButton icon="skip_next" label="Next" filled className="sn-player-phone-next" onClick={() => playerStore.next()} />
       <MiniProgress />
     </div>

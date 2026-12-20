@@ -218,7 +218,7 @@ export function FullPlayerPhone() {
           <div className="sn-transport">
             <IconButton icon="shuffle" label={fixed ?? 'Shuffle'} pressed={!fixed && p.shuffle} disabled={!!fixed} className="side" onClick={() => playerStore.toggleShuffle()} />
             <IconButton icon="skip_previous" label="Previous" variant="transport" onClick={() => playerStore.prev()} />
-            <IconButton icon={p.playing || p.buffering ? 'pause' : 'play_arrow'} label={p.playing ? 'Pause' : 'Play'} variant="play-lg" onClick={onPlay} />
+            <IconButton icon={p.playing || p.buffering ? 'pause' : 'play_arrow'} label={p.buffering ? 'Loading…' : p.playing ? 'Pause' : 'Play'} variant="play-lg" loading={p.buffering} onClick={onPlay} />
             <IconButton icon="skip_next" label="Next" variant="transport" onClick={() => playerStore.next()} />
             <IconButton icon={p.repeat === 'one' ? 'repeat_one' : 'repeat'} label={fixed ?? `Repeat ${p.repeat}`} pressed={!fixed && p.repeat !== 'off'} disabled={!!fixed} className="side" onClick={() => playerStore.cycleRepeat()} />
           </div>
