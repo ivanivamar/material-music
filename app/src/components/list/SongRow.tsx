@@ -66,13 +66,17 @@ export interface SongRowProps {
   grip?: ReactNode
   /** replaces the more button (e.g. remove a missing song) */
   end?: ReactNode
+  /** buttons that are always shown: in their own column before the duration (desktop), at the end (phone) */
+  acts?: ReactNode
   className?: string
   style?: CSSProperties
   rowProps?: HTMLAttributes<HTMLDivElement> & { [k: `data-${string}`]: string | number | undefined }
 }
 
 export function SongRow(p: SongRowProps) {
-  const { n, art, title, sub, colA, colB, isNew, like, liked, download, time, meta, current, playing, played, dim, phone, onPlay, onMore, phoneTarget, onSwipeRemove, grip, end, className, style, rowProps, numbered: withNum } = p
+  const { n, art, title, sub, colA, colB, isNew, like, liked, download, time, meta, current, playing, played, dim, phone, onPlay, onMore, phoneTarget, onSwipeRemove, grip, end: endProp, acts, className, style, rowProps, numbered: withNum } = p
+  const end = endProp ?? (phone ? acts : undefined)
+  const rowActs = phone ? undefined : acts
   const toast = useToast()
   const phoneLiked = useIsLiked(phoneTarget?.trackId)
   const { dx, swiping, down, move, end: endGesture, clickCapture } = useTrackGesture({
@@ -83,7 +87,7 @@ export function SongRow(p: SongRowProps) {
     onLike: phoneTarget ? () => setLike(toast, phoneTarget.trackId, !isLiked(phoneTarget.trackId)) : undefined,
   })
   const numbered = n !== undefined && art === undefined
-  const cls = ['sn-track', numbered && 'sn-track--album', phone && 'is-phone', current && 'is-current', played && 'is-played', dim && 'is-unavailable', className, rowProps?.className]
+  const cls = ['sn-track', numbered && 'sn-track--album', phone && 'is-phone', rowActs != null && 'has-acts', current && 'is-current', played && 'is-played', dim && 'is-unavailable', className, rowProps?.className]
     .filter(Boolean)
     .join(' ')
   const toggleOrPlay = () => {
@@ -134,8 +138,11 @@ export function SongRow(p: SongRowProps) {
     if (colA !== undefined) cols.push('minmax(0, 1.2fr)')
     if (colB !== undefined) cols.push('minmax(64px, auto)')
     if (like !== undefined || download !== undefined) cols.push('auto')
+    if (rowActs != null) cols.push('auto')
     cols.push('56px')
   }
+  // no duration to show: the end button takes that cell instead of wrapping onto a new line
+  const endInDur = end != null && (time == null || time === '')
   const row = (
     <div
       {...rowProps}
@@ -204,8 +211,15 @@ export function SongRow(p: SongRowProps) {
               {download && <DownloadIcon state={download} />}
             </span>
           )}
-          <span className="sn-track-dur">{time}</span>
-          {more}
+          {rowActs != null && <span className="sn-track-end">{rowActs}</span>}
+          {endInDur ? (
+            <span className="sn-track-end is-dur">{end}</span>
+          ) : (
+            <>
+              <span className="sn-track-dur">{time}</span>
+              {more}
+            </>
+          )}
         </>
       )}
     </div>

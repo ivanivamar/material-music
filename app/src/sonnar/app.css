@@ -261,6 +261,14 @@ html[data-phone] .sn-toast { max-width: 100%; width: 100%; }
 .sn-track.is-drop-after { box-shadow: inset 0 -2px var(--accent); }
 .sn-pl-grip { display: inline-flex; color: var(--ink-tertiary); touch-action: none; cursor: grab; }
 .sn-row-acts { display: inline-flex; align-items: center; }
+/* desktop: room for three buttons, so the first one lines up in every row; the duration stays on hover */
+.sn-track.has-acts .sn-row-acts { min-width: 96px; }
+.sn-track.has-acts:hover .sn-track-dur { display: block; visibility: visible; }
+/* with a mouse, only the buttons that are on (wished, following) show until the row is hovered or has keyboard focus */
+@media (hover: hover) {
+  .sn-track.has-acts:not(:hover):not(:focus-visible):not(:has(:focus-visible)) .sn-row-acts .sn-icon-btn:not([aria-pressed='true']) { opacity: 0; }
+}
+.sn-track-end.is-dur { justify-content: flex-end; }
 .sn-track:not(:hover) .sn-row-acts .sn-icon-btn:not([aria-pressed='true']) { opacity: .6; }
 .sn-phone-page .sn-shelf-arrows { display: none; }
 

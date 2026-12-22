@@ -170,7 +170,7 @@ function PreviewRow({ t, i, phone, current, playing, wished, followed, onPlay, o
       current={current}
       playing={playing}
       onPlay={onPlay}
-      end={
+      acts={
         <span className="sn-row-acts">
           <IconButton icon={wished ? 'bookmark_added' : 'bookmark_add'} pressed={wished} label={wished ? 'On your wishlist' : 'Want it'} size="sm" onClick={(e) => (e.stopPropagation(), onWant())} />
           {t.kind === 'new' && <IconButton icon={followed ? 'notifications_active' : 'person_add'} pressed={followed} label={followed ? `Following ${t.artist}` : `Follow ${t.artist}`} size="sm" onClick={(e) => (e.stopPropagation(), onFollow())} />}

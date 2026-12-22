@@ -507,7 +507,7 @@ function Row({
       colA={missing ? 'Not in your library' : albumLink}
       colB={p.smart ? playsLabel(plays) : softAdded(r.entry.addedAt)}
       like={t ? <LikeButton trackId={t.id} size="xs" hover /> : null}
-      time={t?.duration ? fmtClock(t.duration) : '—'}
+      time={missing ? '' : t.duration ? fmtClock(t.duration) : '—'}
       current={current}
       playing={playing}
       played={played}
