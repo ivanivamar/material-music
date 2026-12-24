@@ -6,6 +6,7 @@
  */
 import type { IconName } from '../design/icons'
 import type { Catalogue } from './library'
+import { artistIndex, normName as norm, resolveArtists, type ShowArtist } from './concertDoc'
 import type { ReleasesDoc } from './releases'
 import { isoDay, kmBetween, type ConcertsDoc, type ConcertsState, type Ev, type ManualShow, type TmStatus } from './concerts'
 
@@ -14,10 +15,11 @@ export type ShowFilter = 'all' | 'next30' | 'onsale' | 'following'
 
 export interface Show {
   key: string
-  /** primary library artist */
-  artistId: string
-  /** other library artists on the bill (festivals) */
-  others: string[]
+  /**
+   * Who plays, the main one first (never empty). From Ticketmaster: the library artists on the bill.
+   * Added by hand: everyone listed, those without `id` aren't in the library.
+   */
+  acts: ShowArtist[]
   date: string
   end?: string
   time?: string
@@ -39,16 +41,6 @@ export interface Show {
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-
-const norm = (s: string) =>
-  s
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/&/g, ' and ')
-    .replace(/^the\s+/, '')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim()
 
 const day = (iso: string) => {
   const [y, m, d] = iso.split('-').map(Number)
@@ -174,13 +166,6 @@ export function filterFn(f: ShowFilter, now = Date.now()): (s: Show) => boolean 
 
 /* ── Building the lists ─────────────────────────────── */
 
-/** Library artist ids by folded name, for matching festival line-ups. */
-function nameIndex(c: Catalogue): Map<string, string> {
-  const m = new Map<string, string>()
-  for (const a of Object.values(c.artists)) if (!m.has(norm(a.name))) m.set(norm(a.name), a.id)
-  return m
-}
-
 interface Built {
   /** every upcoming show (Ticketmaster + by hand), any distance, by date */
   all: Show[]
@@ -194,7 +179,7 @@ interface Built {
 export function buildShows(c: Catalogue, st: ConcertsState, doc: ConcertsDoc, rel: ReleasesDoc, seenAt: number, now = Date.now()): Built {
   const today = isoDay(now)
   const home = doc.home[0]
-  const names = nameIndex(c)
+  const names = artistIndex(c).byName
   const following = (id: string) => !rel.muted[id]?.[0]
   // event id → the event + the library artists whose tour lists it
   const evs = new Map<string, { ev: Ev; artists: string[] }>()
@@ -223,8 +208,7 @@ export function buildShows(c: Catalogue, st: ConcertsState, doc: ConcertsDoc, re
     const fs = st.firstSeen[ev.id] ?? 0
     all.push({
       key: ev.id,
-      artistId: primary,
-      others: ids.filter((x) => x !== primary),
+      acts: [primary, ...ids.filter((x) => x !== primary)].map((id) => ({ id, name: c.artists[id].name })),
       date: ev.date,
       end: ev.end,
       time: ev.time,
@@ -242,11 +226,12 @@ export function buildShows(c: Catalogue, st: ConcertsState, doc: ConcertsDoc, re
     })
   }
   for (const [id, [m]] of Object.entries(doc.manual)) {
-    if (!m || m.date < today || !c.artists[m.artistId]) continue
+    if (!m || m.date < today) continue
+    const acts = resolveArtists(c, m.artists)
+    if (!acts.length) continue
     all.push({
       key: `m:${id}`,
-      artistId: m.artistId,
-      others: [],
+      acts,
       date: m.date,
       time: m.time || undefined,
       status: 'mine',
@@ -256,14 +241,15 @@ export function buildShows(c: Catalogue, st: ConcertsState, doc: ConcertsDoc, re
       km: null,
       url: m.link ? (/^https?:\/\//i.test(m.link) ? m.link : `https://${m.link}`) : undefined,
       isNew: false,
-      followed: following(m.artistId),
+      followed: acts.some((a) => !!a.id && following(a.id)),
       manual: m,
     })
   }
   all.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? '99').localeCompare(b.time ?? '99') || a.key.localeCompare(b.key))
   const byArtist = new Map<string, Show[]>()
   for (const s of all)
-    for (const id of [s.artistId, ...s.others]) {
+    for (const { id } of s.acts) {
+      if (!id) continue
       const l = byArtist.get(id)
       if (l) l.push(s)
       else byArtist.set(id, [s])
@@ -340,6 +326,9 @@ export function lastUpdated(st: ConcertsState): number | null {
   for (const t of Object.values(st.tours)) if (t.at > best) best = t.at
   return best || null
 }
+
+/** "Beast In Black", "Beast In Black + 2 more" */
+export const actsLabel = (acts: ShowArtist[]) => (acts.length > 1 ? `${acts[0].name} + ${acts.length - 1} more` : (acts[0]?.name ?? 'show'))
 
 /** Library artists for "Add a show": name match, most releases first. */
 export function artistMatches(c: Catalogue, q: string, max = 4): { id: string; name: string; releases: number }[] {

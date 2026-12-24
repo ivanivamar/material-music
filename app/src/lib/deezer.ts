@@ -180,6 +180,19 @@ export async function fetchDzReleases(id: number, days = 183): Promise<DzRelease
   return { id: j.id, name: j.name ?? '', picture: j.picture ?? null, releases: Array.isArray(j.releases) ? j.releases : [], titles: Array.isArray(j.titles) ? j.titles : [] }
 }
 
+/** Concerts → Add a show: artists on Deezer by name, for the ones not in the library. */
+export interface DzArtistHit {
+  id: number
+  name: string
+  picture: string | null
+}
+export async function searchDzArtists(q: string, signal?: AbortSignal): Promise<DzArtistHit[]> {
+  const res = await fetch(`${API_BASE}api/deezer/search?${new URLSearchParams({ q })}`, { headers: await apiHeaders(), signal })
+  if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) throw new Error(`proxy ${res.status}`)
+  const j = (await res.json()) as { artists?: DzArtistHit[] }
+  return Array.isArray(j.artists) ? j.artists : []
+}
+
 /** New Releases → Out now: a release's tracks on Deezer with their 30 s preview URLs (p). */
 export interface DzPreviewTrack {
   t: string

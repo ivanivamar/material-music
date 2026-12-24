@@ -1,6 +1,6 @@
 /**
  * Cloud data (step 39): the small stores that change often — play history, Jump back in, the DJ's
- * learning, playlists and the shared settings — live in Firestore instead of Drive JSON files.
+ * learning, playlists, Concerts and the shared settings — live in Firestore instead of Drive JSON files.
  * The music and covers stay on Drive. The catalogue moved too (step 40, state/library.ts).
  *
  * Each store keeps its local copy (IndexedDB / localStorage) and its own merge rules; this module
@@ -21,7 +21,7 @@ import { isNative } from '../native/bridge'
 import { onAccountReset, sessionStore } from '../state/session'
 import type { SyncBackend } from './firebase'
 
-export type CloudStoreName = 'history' | 'recent' | 'dj' | 'playlists' | 'settings'
+export type CloudStoreName = 'history' | 'recent' | 'dj' | 'playlists' | 'settings' | 'concerts'
 
 export interface CloudState {
   status: 'off' | 'connecting' | 'on' | 'error'

@@ -119,7 +119,7 @@ initWidget()
 initReleaseNotifications()
 // Discovery mix (Nov 2026): this week's previews + wishlist, so a restored queue knows its songs
 initDiscovery()
-// Concerts: Ticketmaster tour dates once a day; home city + hand-added shows synced through Drive concerts.json.
+// Concerts: Ticketmaster tour dates once a day; home city + hand-added shows synced through Firestore state/concerts.
 concertsStore.init()
 // Player sync (step 37): queue + playback shared between PC and phone through Firestore; remote control.
 initPlayerSync()

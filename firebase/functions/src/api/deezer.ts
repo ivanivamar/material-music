@@ -11,6 +11,8 @@
  *   GET /api/deezer/previews?artist=<name>[&artist=<alt name>][&dz=<deezer artist id>]&title=<release>&date=<YYYY-MM-DD>&n=<track count>&type=<album|ep|single>
  *        → { found: true, id, link, tracks: [{ t, d, p }] } | { found: false }   (New Releases → Out now)
  *        The release on Deezer and its tracks with their 30 s preview MP3 URLs (p; signed, they expire).
+ *   GET /api/deezer/search?q=<text>   (Concerts → Add a show, artists not in the library)
+ *        → { artists: [{ id, name, picture }] }   up to 8, Deezer's order
  *   GET /api/deezer/image?url=<picture url>
  *        → the image bytes (only https://….dzcdn.net/… URLs)
  *   GET /api/deezer/related?id=<deezer artist id>   (or ?name=<artist>&a=<album title>… to look it up)
@@ -76,6 +78,7 @@ interface DzArtist {
   id: number
   name: string
   nb_fan?: number
+  picture_medium?: string
   picture_xl?: string
 }
 
@@ -300,6 +303,23 @@ export async function onRequest({ request, params }: Ctx): Promise<Response> {
     }
   }
 
+  if (action === 'search') {
+    const q = (url.searchParams.get('q') ?? '').trim().slice(0, 200)
+    if (!q) return json({ error: 'missing_q' }, 400)
+    try {
+      const res = await getJson<{ data?: DzArtist[] }>(`https://api.deezer.com/search/artist?q=${encodeURIComponent(q)}&limit=8`)
+      const artists = (res.data ?? []).map((a) => ({
+        id: a.id,
+        name: a.name,
+        // no photo: Deezer's placeholder has an empty hash in the URL
+        picture: a.picture_medium && !/\/artist\/\//.test(a.picture_medium) ? a.picture_medium : null,
+      }))
+      return json({ artists }, 200, 'private, max-age=86400')
+    } catch (e) {
+      return json({ error: 'deezer_failed', message: (e as Error).message }, 502)
+    }
+  }
+
   if (action === 'related') {
     try {
       let id = Number(url.searchParams.get('id'))
@@ -323,7 +343,7 @@ export async function onRequest({ request, params }: Ctx): Promise<Response> {
     if (!Number.isFinite(id) || id <= 0) return json({ error: 'missing_id' }, 400)
     const days = Math.min(400, Math.max(1, Number(url.searchParams.get('days')) || 183))
     try {
-      const artist = await getJson<DzArtist & { error?: unknown; picture_medium?: string }>(`https://api.deezer.com/artist/${id}`)
+      const artist = await getJson<DzArtist & { error?: unknown }>(`https://api.deezer.com/artist/${id}`)
       if (!artist || artist.error || !artist.id) return json({ found: false }, 200, 'private, max-age=86400')
       const albums = await getJson<{ data?: DzAlbum[] }>(`https://api.deezer.com/artist/${id}/albums?limit=100`)
       const since = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)

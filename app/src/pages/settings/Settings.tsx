@@ -569,7 +569,7 @@ function DevicesSection() {
 
 /* ── Cloud data (step 39) ───────────────────────────── */
 
-const MIGRATED: CloudStoreName[] = ['history', 'recent', 'dj', 'playlists']
+const MIGRATED: CloudStoreName[] = ['history', 'recent', 'dj', 'playlists', 'concerts']
 
 function CloudSection() {
   const cloud = useCloud()
@@ -641,7 +641,7 @@ function CloudSection() {
   return (
     <SectionGroup label="Cloud data" note="Firestore">
       <Row
-        label="Library, playlists, history, DJ and Jump back in"
+        label="Library, playlists, history, concerts, DJ and Jump back in"
         hint={status}
         dot={available && cloud.status === 'on'}
         muted={!available}

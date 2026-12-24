@@ -3,10 +3,12 @@
  * through the site's `/api/concerts/artist` helper (firebase/functions/src/api/concerts.ts).
  *
  * Two kinds of data:
- * - What the user set, in Drive `Pelagic/concerts.json` so the PC and the phone share it: the home
- *   city, the radius, the shows added by hand, and when Concerts was last opened (drives "New" and
- *   the sidebar badge). Every entry carries a timestamp and devices merge entry by entry, latest
- *   wins (same pattern as releases.json). The daily Ticketmaster refresh never touches it.
+ * - What the user set, in Firestore `users/<uid>/state/concerts` so the PC and the phone share it live:
+ *   the home city, the radius, the shows added by hand, and when Concerts was last opened (drives "New"
+ *   and the sidebar badge). Every entry carries a timestamp and devices merge entry by entry, latest
+ *   wins (state/concertDoc.ts). Writes go through a transaction (read, merge, write); the local copy is
+ *   in IndexedDB `kv.concerts`. Before Dec 2026 this was Drive `Pelagic/concerts.json`, read once per
+ *   device to migrate. The daily Ticketmaster refresh never touches it.
  * - What Ticketmaster said, per device in IndexedDB `kv.concerts`: per library artist, its
  *   attraction id and all its upcoming events worldwide (the Artist page's On tour shows the far
  *   ones too), plus when each event was first seen.
@@ -20,21 +22,24 @@
  * Home city search: Open-Meteo's geocoding API (free, no key, CORS open).
  */
 import { useSyncExternalStore } from 'react'
-import { DRIVE_ROOT } from '../config'
-import { AuthError, download, driveFetch, findChild } from '../lib/drive'
+import { AuthError } from '../lib/drive'
 import { idbGet, idbSet } from '../lib/idb'
 import { isNative } from '../native/bridge'
+import { emptyDoc, mergeDocs, normalise, prune, type City, type ConcertsDoc, type ManualShow, type Radius } from './concertDoc'
+import { DEVICE } from './history'
 import { libraryStore, type Catalogue } from './library'
 import { cycleStart } from './releases'
 import { onAccountReset, sessionStore } from './session'
 import { artistsByName } from './views'
 import { apiHeaders } from '../sync/apiAuth'
+import { cloudFailed, migrateOnce, onCloud, stable, whenCloud, withTimeout } from '../sync/cloud'
+import type { SyncBackend } from '../sync/firebase'
+import { readRootJson } from '../sync/legacyDrive'
+
+export { isoDay, RADII } from './concertDoc'
+export type { City, ConcertsDoc, ManualShow, Radius, ShowArtist, Stamped } from './concertDoc'
 
 /* ── Types ──────────────────────────────────────────── */
-
-export type Stamped<T> = [T, number]
-export type Radius = 25 | 50 | 100 | 250
-export const RADII: Radius[] = [25, 50, 100, 250]
 
 export type TmStatus = 'onsale' | 'presale' | 'notyet' | 'soldout' | 'cancelled' | 'postponed' | 'resched'
 
@@ -59,37 +64,6 @@ export interface Ev {
   lineup: { id: string; name: string }[]
   /** festival name */
   festival?: string
-}
-
-export interface City {
-  name: string
-  country: string
-  /** ISO country code */
-  cc: string
-  /** region (Catalonia…), to tell same-named cities apart */
-  admin?: string
-  lat: number
-  lon: number
-}
-
-/** A show added by hand ("Add a show yourself"). */
-export interface ManualShow {
-  id: string
-  artistId: string
-  date: string
-  time?: string
-  venue: string
-  city: string
-  link?: string
-}
-
-export interface ConcertsDoc {
-  home: Stamped<City | null>
-  radius: Stamped<Radius>
-  /** null = deleted (kept so the other device drops it too) */
-  manual: Record<string, Stamped<ManualShow | null>>
-  /** Concerts last opened (ms) */
-  seenAt: Stamped<number>
 }
 
 export interface ArtistTour {
@@ -123,15 +97,13 @@ export interface ConcertsState {
 
 /* ── Constants ──────────────────────────────────────── */
 
+/** the Drive file from before the move to Firestore */
 export const CONCERTS_NAME = 'concerts.json'
+const CLOUD_PATH = 'state/concerts'
 const CACHE_KEY = 'concerts'
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
 const GAP_MS = 700
-const DAY = 86_400_000
 const API_BASE: string = isNative ? ((import.meta.env.VITE_PELAGIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
 const VARIOUS = /^(various artists?|va|soundtrack|unknown artist)$/i
-
-const emptyDoc = (): ConcertsDoc => ({ home: [null, 0], radius: [50, 0], manual: {}, seenAt: [0, 0] })
 
 /* ── Store plumbing ─────────────────────────────────── */
 
@@ -144,8 +116,6 @@ function set(patch: Partial<ConcertsState>) {
 
 let generation = 0
 let loading: Promise<void> | null = null
-let fileId: string | null = null
-let version: string | null = null
 let dirty = false
 let inflight: Promise<void> | null = null
 let sweepRun: Promise<void> | null = null
@@ -156,94 +126,65 @@ let lastRequest = 0
 interface CacheRecord {
   email: string | null
   doc: ConcertsDoc
-  fileId: string | null
-  version: string | null
   dirty: boolean
   tours: Record<string, ArtistTour>
   firstSeen: Record<string, number>
   sweptAt: number | null
 }
 
-interface ConcertsFile extends ConcertsDoc {
-  format: 'pelagic-concerts'
-  v: 1
-  updatedAt: string
-}
-
 function persist() {
   window.clearTimeout(persistTimer)
   persistTimer = window.setTimeout(() => {
     if (!state.loaded) return
-    const rec: CacheRecord = { email: sessionStore.get().account?.email ?? null, doc: state.doc, fileId, version, dirty, tours: state.tours, firstSeen: state.firstSeen, sweptAt: state.sweptAt }
+    const rec: CacheRecord = { email: sessionStore.get().account?.email ?? null, doc: state.doc, dirty, tours: state.tours, firstSeen: state.firstSeen, sweptAt: state.sweptAt }
     void idbSet('kv', CACHE_KEY, rec)
   }, 400)
 }
 
-/* ── Merge ──────────────────────────────────────────── */
+/* ── Local change → cloud ───────────────────────────── */
 
-const later = <T,>(a: Stamped<T>, b: Stamped<T>): Stamped<T> => (b[1] > a[1] ? b : a)
-
-export function mergeDocs(a: ConcertsDoc, b: ConcertsDoc): ConcertsDoc {
-  const manual = { ...a.manual }
-  for (const [k, v] of Object.entries(b.manual)) if (!manual[k] || v[1] > manual[k][1]) manual[k] = v
-  return { home: later(a.home, b.home), radius: later(a.radius, b.radius), manual, seenAt: later(a.seenAt, b.seenAt) }
+function scheduleSync(ms: number) {
+  window.clearTimeout(syncTimer)
+  syncTimer = window.setTimeout(() => void concertsStore.sync(), ms)
 }
 
-function normalise(raw: Partial<ConcertsDoc> | undefined | null): ConcertsDoc {
-  const e = emptyDoc()
-  if (!raw || typeof raw !== 'object') return e
-  return {
-    home: Array.isArray(raw.home) ? raw.home : e.home,
-    radius: Array.isArray(raw.radius) && RADII.includes(raw.radius[0]) ? raw.radius : e.radius,
-    manual: raw.manual && typeof raw.manual === 'object' ? raw.manual : {},
-    seenAt: Array.isArray(raw.seenAt) ? raw.seenAt : e.seenAt,
-  }
-}
-
-/** Drop deletions older than 60 days (both devices have seen them by then) and shows long past. */
-function prune(doc: ConcertsDoc): ConcertsDoc {
-  const cutoff = Date.now() - 60 * DAY
-  const old = isoDay(Date.now() - 30 * DAY)
-  const manual: ConcertsDoc['manual'] = {}
-  for (const [k, v] of Object.entries(doc.manual)) {
-    if (v[0] === null && v[1] < cutoff) continue
-    if (v[0] && v[0].date < old) continue
-    manual[k] = v
-  }
-  return { ...doc, manual }
-}
-
-/* ── Local change → Drive ───────────────────────────── */
-
-function change(doc: ConcertsDoc, syncIn = 4_000) {
+function change(doc: ConcertsDoc, syncIn = 2_000) {
   dirty = true
   set({ doc })
   persist()
-  window.clearTimeout(syncTimer)
-  syncTimer = window.setTimeout(() => void concertsStore.sync(), syncIn)
+  scheduleSync(syncIn)
 }
 
-async function rootId(): Promise<string | null> {
-  return (await findChild(DRIVE_ROOT, 'root', true))?.id ?? null
+const same = (a: ConcertsDoc, b: ConcertsDoc) => stable(prune(a)) === stable(prune(b))
+
+/** Before the move to Firestore: Drive concerts.json, merged in once per device. */
+async function pullDrive() {
+  const raw = await readRootJson<Partial<ConcertsDoc>>(CONCERTS_NAME)
+  if (!raw) return
+  dirty = true
+  set({ doc: mergeDocs(state.doc, normalise(raw)) })
+  persist()
 }
 
-async function writeFile(doc: ConcertsDoc, parent: string, existingId: string | null): Promise<{ id: string; version: string | null }> {
-  const body = JSON.stringify({ format: 'pelagic-concerts', v: 1, updatedAt: new Date().toISOString(), ...doc } satisfies ConcertsFile)
-  let res: Response
-  if (existingId) {
-    res = await driveFetch(`${UPLOAD}/${existingId}?uploadType=media&fields=id,version`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body })
-  } else {
-    const boundary = `pelagic${Math.random().toString(36).slice(2)}`
-    res = await driveFetch(`${UPLOAD}?uploadType=multipart&fields=id,version`, {
-      method: 'POST',
-      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-      body:
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: CONCERTS_NAME, parents: [parent], mimeType: 'application/json' })}\r\n` +
-        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`,
-    })
-  }
-  const j = (await res.json()) as { id: string; version?: string }
-  return { id: j.id, version: j.version ?? null }
+/** The other devices' city and shows, live. */
+function listen(b: SyncBackend) {
+  const gen = generation
+  return b.watchAt<ConcertsDoc>(
+    CLOUD_PATH,
+    (raw) => {
+      if (gen !== generation) return
+      const remote = normalise(raw)
+      const merged = mergeDocs(state.doc, remote)
+      if (!same(merged, state.doc)) set({ doc: merged })
+      // something of ours isn't up there yet
+      if (!same(merged, remote) && !dirty) {
+        dirty = true
+        scheduleSync(2_000)
+      }
+      persist()
+    },
+    (e) => cloudFailed(e),
+  )
 }
 
 /* ── Ticketmaster helper ────────────────────────────── */
@@ -318,16 +259,14 @@ export const concertsStore = {
       if (gen !== generation) return
       const email = sessionStore.get().account?.email ?? null
       if (rec?.doc && (!email || !rec.email || rec.email === email)) {
-        fileId = rec.fileId
-        version = rec.version
-        dirty = rec.dirty
+        dirty = rec.dirty || dirty
         set({ doc: mergeDocs(normalise(rec.doc), state.doc), tours: rec.tours ?? {}, firstSeen: rec.firstSeen ?? {}, sweptAt: rec.sweptAt ?? null, loaded: true })
       } else set({ loaded: true })
     })()
     return loading
   },
 
-  /** Pull the other device's city / shows, push ours. */
+  /** Send this device's city / shows (merged with the cloud's in a transaction). */
   sync(): Promise<void> {
     if (inflight) return inflight
     if (sessionStore.get().status !== 'signed-in') return Promise.resolve()
@@ -336,43 +275,35 @@ export const concertsStore = {
     inflight = (async () => {
       await concertsStore.load()
       try {
-        const parent = await rootId()
-        if (gen !== generation || !parent) return
-        for (let attempt = 1; ; attempt++) {
-          const meta = await findChild(CONCERTS_NAME, parent, false)
-          if (gen !== generation) return
-          if (!meta) {
-            fileId = null
-            version = null
-            const d = state.doc
-            dirty = dirty || d.home[1] > 0 || Object.keys(d.manual).length > 0
-          } else if (meta.id !== fileId || meta.version !== version) {
-            const raw = JSON.parse(new TextDecoder().decode(await download(meta.id))) as Partial<ConcertsFile>
-            if (gen !== generation) return
-            set({ doc: mergeDocs(state.doc, normalise(raw)) })
-            fileId = meta.id
-            version = meta.version ?? null
-          }
-          if (!dirty) break
-          if (meta && attempt < 4) {
-            const again = await findChild(CONCERTS_NAME, parent, false)
-            if (again && again.version !== meta.version) continue
-          }
-          dirty = false
-          const w = await writeFile(prune(state.doc), parent, meta?.id ?? null)
-          if (gen !== generation) return
-          fileId = w.id
-          version = w.version
-          break
+        const b = await whenCloud()
+        if (gen !== generation) return
+        if (!b) {
+          if (dirty) scheduleSync(120_000)
+          return
+        }
+        await migrateOnce(b, 'concerts', DEVICE, pullDrive)
+        if (gen !== generation || !dirty) return
+        const mine = state.doc
+        const saved = await withTimeout(
+          b.update<ConcertsDoc>(CLOUD_PATH, (cur) => {
+            const remote = normalise(cur)
+            const merged = prune(mergeDocs(remote, mine))
+            return cur && same(merged, remote) ? null : merged
+          }),
+        )
+        if (gen !== generation) return
+        // changed while writing → go again shortly
+        if (state.doc === mine) dirty = false
+        else scheduleSync(2_000)
+        if (saved) {
+          const merged = mergeDocs(state.doc, normalise(saved))
+          if (!same(merged, state.doc)) set({ doc: merged })
         }
         persist()
       } catch (e) {
         if (gen !== generation) return
-        dirty = true
-        if (!(e instanceof AuthError)) {
-          window.clearTimeout(syncTimer)
-          syncTimer = window.setTimeout(() => void concertsStore.sync(), 120_000)
-        }
+        persist()
+        if (!(e instanceof AuthError)) scheduleSync(120_000)
       }
     })().finally(() => {
       inflight = null
@@ -494,8 +425,6 @@ export const concertsStore = {
     generation++
     window.clearTimeout(syncTimer)
     window.clearTimeout(persistTimer)
-    fileId = null
-    version = null
     dirty = false
     inflight = null
     sweepRun = null
@@ -512,14 +441,12 @@ export const concertsStore = {
         if (libraryStore.get().data && concertsStore.due() && navigator.onLine !== false) void concertsStore.sweep()
       }, ms)
     }
-    const syncSoon = () => {
-      window.clearTimeout(syncTimer)
-      syncTimer = window.setTimeout(() => void concertsStore.sync(), 3_000)
-    }
-    sessionStore.subscribe(() => {
-      if (sessionStore.get().status === 'signed-in' && !inflight) syncSoon()
+    onCloud((b) => {
+      const off = listen(b)
+      // unsent changes, and the one-time copy from Drive
+      scheduleSync(2_000)
+      return off
     })
-    if (sessionStore.get().status === 'signed-in') syncSoon()
     // after New releases has started its own sweep
     kick(15_000)
     let had = !!libraryStore.get().data
@@ -539,6 +466,7 @@ export const concertsStore = {
     window.addEventListener('online', () => {
       if (state.error === 'offline') set({ error: null })
       kick(2_000)
+      if (dirty) scheduleSync(2_000)
     })
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') {
@@ -577,11 +505,6 @@ export async function searchCities(q: string, signal?: AbortSignal): Promise<Cit
 }
 
 /* ── Small helpers ──────────────────────────────────── */
-
-export function isoDay(ms: number): string {
-  const d = new Date(ms)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
 
 /** Great-circle distance in km. */
 export function kmBetween(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {

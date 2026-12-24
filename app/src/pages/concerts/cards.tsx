@@ -1,44 +1,55 @@
 /**
  * Concert cards (DS CxPoster / CxCard), both with the Glow treatment: the artist photo blurred behind
  * the card. The poster is one of the next three shows you can buy for; the card is a row of the month
- * list. Tapping the card or the name opens the Artist page; Tickets opens Ticketmaster (or the saved
- * link); the "Added by you" pill reopens the form.
+ * list. Tapping the card or the name opens the Artist page (a show headlined by someone outside the
+ * library opens its form instead); Tickets opens Ticketmaster (or the saved link); the "Added by you"
+ * pill reopens the form.
  */
-import { useMemo, type MouseEvent } from 'react'
+import { Fragment, useMemo, type MouseEvent } from 'react'
 import { Art, Glow, artistArt } from '../../components/ui'
 import { Icon } from '../../design/icons'
 import { useLibrary, type Catalogue } from '../../state/library'
 import { buildShows, dateLine, kmLabel, metaLine, nearbyShows, statusLook, type Show } from '../../state/concertViews'
-import { useConcerts } from '../../state/concerts'
+import { useConcerts, type ShowArtist } from '../../state/concerts'
 import { useReleases } from '../../state/releases'
 import { artistHref } from '../../shell/routes'
 import { DateBlock, StatusChip, Tickets, openArtist } from './parts'
 
-/** The artist photo, else the cover of one of their albums: what the card art and its glow are made of. */
-function lookOf(c: Catalogue, artistId: string, wide?: boolean): { id?: string | null; v?: number } {
-  const a = c.artists[artistId]
+/** The artist photo, else the cover of one of their albums (their Deezer photo when not in the library): the card art and its glow. */
+function lookOf(c: Catalogue, act: ShowArtist, wide?: boolean): { fileId?: string | null; v?: number; src?: string } {
+  if (!act.id) return { src: act.img }
+  const a = c.artists[act.id]
   const img = (wide && a?.background) || a?.image
-  if (img) return img
-  const al = Object.values(c.albums).find((x) => x.artistId === artistId && x.cover)
-  return { id: al?.cover }
+  if (img) return { fileId: img.id, v: img.v }
+  const al = Object.values(c.albums).find((x) => x.artistId === act.id && x.cover)
+  return { fileId: al?.cover }
 }
 
-const othersNames = (c: Catalogue, s: Show) => s.others.map((id) => c.artists[id]?.name).filter(Boolean) as string[]
+const names = (acts: ShowArtist[]) => acts.map((a) => a.name).join(', ')
+
+/** The artist's name: a link to their page, plain text when they aren't in the library. */
+function ActName({ act, className }: { act: ShowArtist; className?: string }) {
+  if (!act.id) return <span className={className}>{act.name}</span>
+  return (
+    <a href={artistHref(act.id)} className={className} onClick={openArtist(act.id)}>
+      {act.name}
+    </a>
+  )
+}
 
 /* ── Poster ─────────────────────────────────────────── */
 
 export function PosterCard({ c, show, phone }: { c: Catalogue; show: Show; phone: boolean }) {
-  const a = c.artists[show.artistId]
+  const [main, ...others] = show.acts
   // the artist background when there is one (wider), else the photo, else an album cover
-  const img = lookOf(c, show.artistId, true)
-  const glow = lookOf(c, show.artistId)
+  const img = lookOf(c, main, true)
+  const glow = lookOf(c, main)
   const sl = statusLook(show)
-  const others = othersNames(c, show)
   return (
-    <article className="sn-cx-poster has-glow" onClick={openArtist(show.artistId)}>
-      <Glow fileId={glow.id} v={glow.v} />
+    <article className="sn-cx-poster has-glow" onClick={main.id ? openArtist(main.id) : undefined}>
+      <Glow {...glow} />
       <div className="sn-cx-poster-art">
-        <Art fileId={img.id} v={img.v} placeholder="person" />
+        <Art {...img} placeholder="person" />
         <DateBlock show={show} className="sn-cx-poster-date" />
         <span className="sn-cx-poster-chip">
           <StatusChip show={show} solid />
@@ -51,20 +62,18 @@ export function PosterCard({ c, show, phone }: { c: Catalogue; show: Show; phone
             {show.festival}
           </span>
         )}
-        <a href={artistHref(show.artistId)} className="sn-cx-name" onClick={openArtist(show.artistId)}>
-          {a?.name}
-        </a>
+        <ActName act={main} className="sn-cx-name" />
         <span className="sn-cx-place">
           {show.venue} · {show.city}
         </span>
         {show.festival && others.length > 0 && (
           <span className="sn-cx-lineup">
             <span className="faces">
-              {show.others.slice(0, 4).map((id) => (
-                <Art key={id} {...artistArt(c.artists[id])} />
+              {others.slice(0, 4).map((a) => (
+                <Art key={a.id ?? a.name} {...artistArt(c.artists[a.id ?? ''])} />
               ))}
             </span>
-            + {others.join(', ')}
+            + {names(others)}
           </span>
         )}
         {sl.note && <span className="sn-cx-note">{sl.note}</span>}
@@ -80,30 +89,38 @@ export function PosterCard({ c, show, phone }: { c: Catalogue; show: Show; phone
 /* ── Month card ─────────────────────────────────────── */
 
 export function ShowCard({ c, show, phone, onEdit }: { c: Catalogue; show: Show; phone: boolean; onEdit: (s: Show) => void }) {
-  const a = c.artists[show.artistId]
+  const [main, ...others] = show.acts
   const sl = statusLook(show)
-  const look = lookOf(c, show.artistId)
-  const others = othersNames(c, show)
+  const look = lookOf(c, main)
   const place = [show.venue, show.city, kmLabel(show.km)].filter(Boolean).join(' · ')
   const chipClick = show.manual ? (e: MouseEvent) => (e.stopPropagation(), onEdit(show)) : undefined
   return (
-    <article className={`sn-cx-card has-glow ${show.status === 'cancelled' ? 'is-cancelled' : ''}`} onClick={openArtist(show.artistId)}>
-      <Glow fileId={look.id} v={look.v} />
+    <article className={`sn-cx-card has-glow ${show.status === 'cancelled' ? 'is-cancelled' : ''}`} onClick={main.id ? openArtist(main.id) : chipClick}>
+      <Glow {...look} />
       <DateBlock show={show} />
-      <Art fileId={look.id} v={look.v} round placeholder="person" />
+      <Art {...look} round placeholder="person" />
       <div className="sn-cx-card-text">
         <span className="sn-cx-dl">{dateLine(show)}</span>
         <span className="sn-cx-card-name">
-          <a href={artistHref(show.artistId)} onClick={openArtist(show.artistId)}>
-            {a?.name}
-          </a>
+          <ActName act={main} />
           {show.isNew && <span className="sn-cx-new">New</span>}
         </span>
+        {show.manual && others.length > 0 && (
+          <span className="sn-cx-with">
+            with{' '}
+            {others.map((a, i) => (
+              <Fragment key={a.id ?? a.name}>
+                {i > 0 && ', '}
+                <ActName act={a} />
+              </Fragment>
+            ))}
+          </span>
+        )}
         <span className="sn-cx-place">{place}</span>
         {show.festival && !phone && (
           <span className="sn-cx-fest sn-cx-fest--card">
             <Icon name="festival" />
-            {[show.festival, others.join(', ')].filter(Boolean).join(' · ')}
+            {[show.festival, names(others)].filter(Boolean).join(' · ')}
           </span>
         )}
         <span className="sn-cx-card-status">

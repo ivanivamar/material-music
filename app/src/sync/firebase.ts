@@ -17,6 +17,7 @@
  *   playlists/<id>       one playlist (state/playlists.ts), deleted ones stay as tombstones
  *   state/recent         items (Jump back in)
  *   state/dj             the DJ's learning + prefs + voice usage
+ *   state/concerts       home city, radius, shows added by hand, last visit (state/concertDoc.ts)
  *   state/settings       values + stamps of the settings shared by every device
  *   meta/migration       devices that copied their Drive JSON into Firestore
  *

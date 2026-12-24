@@ -3,6 +3,7 @@
  * (sync/cloud.ts → migrateOnce), then moved to the Drive trash from Settings → Cloud data.
  *
  *   Pelagic/history.json · recent.json · dj.json · playlists/<id>.json
+ *   Pelagic/concerts.json (Dec 2026: Firestore state/concerts)
  *   Pelagic/library.json (step 40: copied into library_albums / library_artists once, state/library.ts)
  *
  * Playlist covers (`playlists/<id>.jpg`) stay: the playlists still point at them.
@@ -10,7 +11,7 @@
 import { CATALOGUE_NAME, DRIVE_ROOT, HISTORY_NAME, PLAYLISTS_DIR } from '../config'
 import { download, driveFetch, findChild, FOLDER_MIME } from '../lib/drive'
 
-export const LEGACY_ROOT_FILES = [HISTORY_NAME, 'recent.json', 'dj.json', CATALOGUE_NAME] as const
+export const LEGACY_ROOT_FILES = [HISTORY_NAME, 'recent.json', 'dj.json', 'concerts.json', CATALOGUE_NAME] as const
 
 async function rootId(): Promise<string | null> {
   return (await findChild(DRIVE_ROOT, 'root', true))?.id ?? null
