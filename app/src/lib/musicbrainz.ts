@@ -4,11 +4,14 @@
  *
  * One queue for every request, at most one per 1.1 s (MusicBrainz allows ~1/s per IP; the PC and
  * the phone usually share one). The open detail panel's requests go before the sweep's.
- * HTTP 503 = rate-limited: back off 4 → 8 → 16 s, then give up with an MbError the sweep reports.
+ * HTTP 503 = our rate limit or, more often, their servers being full: wait what Retry-After says, else
+ * 1 → 2 → 4 s, then give up with an MbError. The sweep skips that group and comes back to it.
  */
 
 const WS = 'https://musicbrainz.org/ws/2'
 const GAP_MS = 1100
+const TIMEOUT_MS = 20_000
+const TRIES = 4
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export class MbError extends Error {
@@ -64,24 +67,37 @@ async function pump() {
   }
 }
 
+/** How long to wait before try `attempt` + 2 (0-based): the server's Retry-After (up to 30 s), else 1, 2, 4 s. */
+export function backoffMs(attempt: number, retryAfter: string | null): number {
+  const s = Number(retryAfter)
+  const asked = retryAfter && Number.isFinite(s) && s > 0 ? Math.min(30, s) * 1000 : 0
+  return Math.max(asked, 1000 * 2 ** attempt)
+}
+
 async function getWithBackoff(url: string): Promise<unknown> {
   for (let attempt = 0; ; attempt++) {
     const wait = last + GAP_MS - Date.now()
     if (wait > 0) await sleep(wait)
     last = Date.now()
-    let res: Response
+    let status = 0
+    let retryAfter: string | null = null
     try {
-      res = await fetch(url, { headers: { Accept: 'application/json' } })
-    } catch {
-      throw new MbOffline()
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      if (res.ok) return await res.json()
+      status = res.status
+      retryAfter = res.headers.get('retry-after')
+    } catch (e) {
+      // no answer in time, or half an answer, is a busy server; anything else is no connection
+      const name = (e as Error)?.name
+      if (name !== 'TimeoutError' && name !== 'SyntaxError') throw new MbOffline()
+      status = 504
     }
-    if (res.ok) return res.json()
-    if (res.status === 404) throw new MbError(404, 'Not found on MusicBrainz')
-    if ((res.status === 503 || res.status === 429 || res.status >= 500) && attempt < 3) {
-      await sleep(4000 * 2 ** attempt)
+    if (status === 404) throw new MbError(404, 'Not found on MusicBrainz')
+    if ((status === 429 || status >= 500) && attempt < TRIES - 1) {
+      await sleep(backoffMs(attempt, retryAfter))
       continue
     }
-    throw new MbError(res.status, `MusicBrainz answered ${res.status}`)
+    throw new MbError(status, `MusicBrainz answered ${status}`)
   }
 }
 
@@ -131,16 +147,39 @@ export const creditOf = (rg: MbReleaseGroup, fallback: string) =>
   rg['artist-credit']?.length ? rg['artist-credit'].map((c) => c.name + (c.joinphrase ?? '')).join('').trim() : fallback
 
 /** Every release group the artist is credited on (paged, up to `maxPages` × 100). */
-export async function browseReleaseGroups(mbid: string, maxPages = 5): Promise<MbReleaseGroup[]> {
+export async function browseReleaseGroups(mbid: string, maxPages = 5, priority = 0): Promise<MbReleaseGroup[]> {
   const out: MbReleaseGroup[] = []
   for (let page = 0; page < maxPages; page++) {
     const r = await mbGet<{ 'release-group-count': number; 'release-groups': MbReleaseGroup[] }>(
       `release-group?artist=${mbid}&inc=artist-credits&limit=100&offset=${page * 100}`,
+      priority,
     )
     out.push(...(r['release-groups'] ?? []))
     if (out.length >= (r['release-group-count'] ?? 0) || !(r['release-groups'] ?? []).length) break
   }
   return out
+}
+
+/** Artists per grouped search (keeps the URL around 1.5 kB). */
+export const GROUP_SIZE = 25
+
+/** The search for everything these artists first released since `since` (YYYY-MM), upcoming included. */
+export const recentQuery = (mbids: string[], since: string) => `arid:(${mbids.join(' OR ')}) AND firstreleasedate:[${since} TO *]`
+
+/**
+ * Recent + upcoming release groups of up to GROUP_SIZE artists in one search (paged when there are more
+ * than 100). The search index can lag a little behind the database.
+ */
+export async function searchRecentReleaseGroups(mbids: string[], since: string, maxPages = 10): Promise<MbReleaseGroup[]> {
+  const q = encodeURIComponent(recentQuery(mbids, since))
+  const out = new Map<string, MbReleaseGroup>()
+  for (let page = 0; page < maxPages; page++) {
+    const r = await mbGet<{ count?: number; 'release-groups'?: MbReleaseGroup[] }>(`release-group?query=${q}&limit=100&offset=${page * 100}`)
+    const rows = r['release-groups'] ?? []
+    for (const g of rows) out.set(g.id, g)
+    if (!rows.length || (page + 1) * 100 >= (r.count ?? 0)) break
+  }
+  return [...out.values()]
 }
 
 /* ── Genres (step 20b: albums without a GENRE tag) ── */

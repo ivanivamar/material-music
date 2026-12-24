@@ -4,6 +4,7 @@ import { Button, IconButton, LoadingShape, useToast } from '../../components/ui'
 import { Icon, type IconName } from '../../design/icons'
 import { fetchDzPreviews, type DzPreviews } from '../../lib/deezer'
 import { coverUrl, mbReleaseGroupUrl } from '../../lib/musicbrainz'
+import { dzAlbumUrl, isDzRel } from '../../lib/releaseMerge'
 import { PelagicNative, isNative } from '../../native/bridge'
 import { libraryStore } from '../../state/library'
 import { stopPreview, togglePreview, usePreview } from '../../state/preview'
@@ -25,7 +26,15 @@ export function ownedCount(it: FeedItem, short = false): string {
   return short ? `${it.have}` : `${it.have} song${it.have === 1 ? '' : 's'} in library`
 }
 
+/** Where a release comes from: its MusicBrainz page, or Deezer's when only Deezer lists it so far. */
+export const sourceLink = (id: string) => (isDzRel(id) ? { label: 'Deezer', url: dzAlbumUrl(id) } : { label: 'MusicBrainz', url: mbReleaseGroupUrl(id) })
+
 /* ── Covers (Cover Art Archive, else a generated sleeve) ── */
+
+const coverSrc = (it: FeedItem, px: 250 | 500) => {
+  if (!isDzRel(it.rel.id)) return coverUrl(it.rel.id, px)
+  return it.rel.c?.replace(/\/\d+x\d+-/, `/${px}x${px}-`) ?? null
+}
 
 const failed = new Set<string>()
 
@@ -37,11 +46,12 @@ export function ReleaseCover({ item, size = 'sm' }: { item: FeedItem; size?: 'xs
   const id = item.rel.id
   // the same component instance can be handed another release (detail panel): read the set each render
   const [, rerender] = useState(0)
-  if (failed.has(id)) return <Icon name="album" className="sn-art-ph" />
+  const src = coverSrc(item, size === 'lg' ? 500 : 250)
+  if (!src || failed.has(id)) return <Icon name="album" className="sn-art-ph" />
   return (
     <img
       className={`sn-rl-cover is-${item.status === 'gone' ? 'seen' : item.status}`}
-      src={coverUrl(id, size === 'lg' ? 500 : 250)}
+      src={src}
       alt=""
       loading="lazy"
       decoding="async"
@@ -155,7 +165,7 @@ export function useReleaseActions(opts: { onDismissed?: (id: string) => void } =
         })
       },
       external(it: FeedItem) {
-        openExternal(mbReleaseGroupUrl(it.rel.id))
+        openExternal(sourceLink(it.rel.id).url)
       },
     }),
     [toast],
@@ -180,7 +190,7 @@ export function actionsFor(it: FeedItem, act: ReleaseActions, online: boolean): 
   const out: ActionDef[] = [
     { key: 'seen', icon: 'eye', label: seen ? 'Mark unseen' : 'Mark seen', short: seen ? 'Unseen' : 'Seen', on: seen, run: () => act.toggleSeen(it) },
     { key: 'got', icon: 'check', label: acq ? 'Stop matching' : 'I’ve got it', short: acq ? 'Matching' : 'Got it', on: acq, run: () => act.got(it) },
-    { key: 'ext', icon: 'ext', label: 'Open on MusicBrainz', short: 'Open', on: false, disabled: !online, run: () => act.external(it) },
+    { key: 'ext', icon: 'ext', label: `Open on ${sourceLink(it.rel.id).label}`, short: 'Open', on: false, disabled: !online, run: () => act.external(it) },
   ]
   if (it.upcoming)
     out.push({ key: 'remind', icon: it.reminded ? 'bellF' : 'bell', label: it.reminded ? 'Reminder set' : 'Remind me', short: it.reminded ? 'Set' : 'Remind', on: it.reminded, run: () => act.remind(it) })

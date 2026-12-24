@@ -6,14 +6,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Art, Button, Facts, IconButton, QualityBadge, Sheet, Skeleton, Toggle, artistArt } from '../../components/ui'
 import { Icon } from '../../design/icons'
-import { bandcampSearchUrl, mbReleaseGroupUrl } from '../../lib/musicbrainz'
+import { bandcampSearchUrl } from '../../lib/musicbrainz'
 import { tracksByAlbum, type Catalogue } from '../../state/library'
 import { releasesStore, useReleases } from '../../state/releases'
 import { countdown, fmtLength, fmtRelDate, fmtRelShort, followedArtists, isOwned, linkCandidates, trackMatches, type FeedItem } from '../../state/releaseViews'
 import { albumHref, artistHref, go } from '../../shell/routes'
 import { useNowPlaying } from '../library/playback'
 import { togglePreview, usePreview } from '../../state/preview'
-import { MatchingVeil, ReleaseCover, Spinner, actionsFor, canPreview, mapPreviews, openExternal, playRelease, typeLabel, useDzPreviews, type ReleaseActions } from './parts'
+import { MatchingVeil, ReleaseCover, Spinner, actionsFor, canPreview, mapPreviews, openExternal, playRelease, sourceLink, typeLabel, useDzPreviews, type ReleaseActions } from './parts'
 
 export type PanelState = { kind: 'rel'; id: string } | { kind: 'artists' } | { kind: 'artistFilter' } | null
 
@@ -130,7 +130,7 @@ export function ReleaseDetail({ item, c, phone, online, act, onClose }: { item: 
   const libTracks = lib && item.match ? item.match.trackIds.map((tid) => c.tracks[tid]).filter(Boolean) : []
   const albumTracks = lib && item.match?.albumId ? (tracksByAlbum(c).get(item.match.albumId) ?? libTracks) : libTracks
   const linkList: { label: string; url: string }[] = [
-    { label: 'MusicBrainz', url: mbReleaseGroupUrl(id) },
+    sourceLink(id),
     { label: 'Bandcamp', url: links?.bandcamp ?? bandcampSearchUrl(owner?.name ?? item.rel.a, item.rel.t) },
     ...(links?.homepage ? [{ label: 'Artist site', url: links.homepage }] : []),
   ]

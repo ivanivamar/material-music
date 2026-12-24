@@ -8,10 +8,17 @@
  * entry, latest wins — the same Drive pattern as history.json (download only when Drive's `version`
  * moved, write only when this device changed something, re-check the version right before writing).
  *
- * The sweep: due once per day after the Settings hour (06:00 by default). Artists are swept oldest-checked first and each one
- * is stamped, so a sweep cut short (app closed, phone asleep, rate-limited) carries on where it
- * stopped, and an artist the other device already checked this cycle is skipped. "In library" is
- * never stored: it's derived from the catalogue (state/releaseViews.ts).
+ * The sweep: due once per day after the Settings hour (06:00 by default). Artists are asked about in
+ * groups of 25, one MusicBrainz search per group, and each one is stamped, so a sweep cut short (app
+ * closed, phone asleep) carries on where it stopped, and an artist the other device already checked
+ * this cycle is skipped. A group MusicBrainz refuses (503) is skipped and tried again at the end; what
+ * still fails is looked up on Deezer (ids `dz:…`, lib/releaseMerge.ts) and asked again half an hour
+ * later. Only when nothing at all got through is it an error.
+ *
+ * The search index can lag, so a few artists a day also get the complete artist-by-artist check in the
+ * background (`deepCheck`), longest ago first.
+ *
+ * "In library" is never stored: it's derived from the catalogue (state/releaseViews.ts).
  *
  * Feed filters (type chips, Show seen) are per device, in localStorage `pelagic.releases.v1`.
  */
@@ -22,6 +29,7 @@ import { idbGet, idbSet } from '../lib/idb'
 import {
   MbError,
   MbOffline,
+  GROUP_SIZE,
   SPECIAL_ARTISTS,
   artistLinks,
   browseReleaseGroups,
@@ -30,10 +38,14 @@ import {
   creditOf,
   findArtist,
   releaseDetail,
+  searchRecentReleaseGroups,
   type ArtistLinks,
+  type MbReleaseGroup,
   type RelDetail,
   type RelType,
 } from '../lib/musicbrainz'
+import { fetchDzReleases, fetchDzTop } from '../lib/deezer'
+import { fromDeezer, isDzRel, mergeDz, mergeMb, moveKeys, titleKey, type Merged } from '../lib/releaseMerge'
 import { DEVICE } from './history'
 import { libraryStore, type Catalogue } from './library'
 import { onAccountReset, sessionStore } from './session'
@@ -47,7 +59,7 @@ export type Stamped<T> = [T, number]
 
 /** One release group, as the sweep stores it. */
 export interface Rel {
-  /** MusicBrainz release-group id */
+  /** MusicBrainz release-group id, or `dz:<album id>` while only Deezer has told us about it */
   id: string
   t: string
   /** artist credit as MusicBrainz writes it ("Ado", "Spiritbox & Joey Valence") */
@@ -59,11 +71,17 @@ export interface Rel {
   date: string
   /** when a sweep first saw it (ms) */
   found: number
+  /** cover URL (Deezer releases; MusicBrainz ones come from the Cover Art Archive) */
+  c?: string
 }
 
 export interface ArtistEntry {
   /** checked (ms) */
   at: number
+  /** last complete artist-by-artist check (ms); missing = `at` (entries from before the grouped sweep) */
+  full?: number
+  /** the last check was Deezer standing in: ask MusicBrainz again soon */
+  dz?: 1
   rel: Rel[]
 }
 
@@ -193,6 +211,12 @@ const FRESH_DAYS = 30
 /** daily sweep after this local hour (Settings → New Releases; 06:00 by default) */
 const sweepHour = () => settingsStore.get().sweepHour
 const RETRY_MS = 30 * 60_000
+/** groups refused in a row before a pass gives up on MusicBrainz */
+const MAX_REFUSED = 3
+/** complete artist checks per day, in the background */
+const DEEP_PER_DAY = 15
+/** between Deezer lookups (it allows ~50 requests / 5 s; one lookup is 2 – 5) */
+const DZ_GAP_MS = 400
 const RESOLVE_AGAIN_MS = 30 * DAY
 
 /** Release types the feed shows (the type chips are gone since pass 2; live / other stay out unless owned). */
@@ -380,6 +404,7 @@ let generation = 0
 let loading: Promise<void> | null = null
 let inflight: Promise<void> | null = null
 let sweepRun: Promise<void> | null = null
+let deepRunning = false
 /** start of the manual sweep in progress (artists checked after it are done) */
 let manualCutoff: number | null = null
 let syncTimer = 0
@@ -484,6 +509,132 @@ function needsCheck(t: SweepTarget, doc: ReleasesDoc, cutoff: number, now: numbe
   return !r || (r.mbid === null && r.at < now - RESOLVE_AGAIN_MS)
 }
 
+/* ── Storing what a check found ──────────────────────── */
+
+/** First month of the feed window, "YYYY-MM" (month-only dates have to fit in too). */
+export function sinceMonth(now = Date.now()): string {
+  const d = new Date(now - WINDOW_DAYS * DAY)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+}
+
+/** MusicBrainz release groups → stored releases, inside the window. */
+function toRels(rgs: MbReleaseGroup[], name: string, now: number): Rel[] {
+  const out: Rel[] = []
+  for (const rg of rgs) {
+    const date = rg['first-release-date'] ?? ''
+    if (!date || !inWindow(date, now)) continue
+    const { type, reissue } = classify(rg)
+    out.push({ id: rg.id, t: rg.title, a: creditOf(rg, name), type, date, found: now, ...(reissue ? { re: 1 as const } : {}) })
+  }
+  return out
+}
+
+/**
+ * Store several artists' results in one go. Returns how many releases are news: a release never seen
+ * before and older than FRESH_DAYS (first sweep, or added to MusicBrainz late) starts as seen.
+ */
+function store(updates: { mbid: string; merged: Merged; entry: Omit<ArtistEntry, 'rel'> }[]): number {
+  const now = Date.now()
+  const known = new Set(allRels().map((r) => r.id))
+  const moved = updates.flatMap((u) => u.merged.moved)
+  for (const [, to] of moved) known.add(to)
+  const marks = { ...moveKeys(state.doc.marks, moved) }
+  const artists = { ...state.doc.artists }
+  let news = 0
+  for (const { mbid, merged, entry } of updates) {
+    artists[mbid] = { ...entry, rel: merged.rel }
+    for (const r of merged.rel) {
+      if (known.has(r.id)) continue
+      known.add(r.id)
+      if (dayOf(r.date) >= now - FRESH_DAYS * DAY) news++
+      else if (!marks[r.id]) marks[r.id] = ['seen', now]
+    }
+  }
+  change({ ...state.doc, artists, marks, own: moveKeys(state.doc.own, moved), remind: moveKeys(state.doc.remind, moved) }, 60_000)
+  return news
+}
+
+/** One search's results, handed to the artists credited on each release. */
+function storeGroup(group: SweepTarget[], rgs: MbReleaseGroup[]): number {
+  const now = Date.now()
+  return store(
+    group.map((t) => {
+      const mbid = t.mbid!
+      const prev = state.doc.artists[mbid]
+      const mine = rgs.filter((g) => g['artist-credit']?.some((x) => x.artist?.id === mbid))
+      return { mbid, merged: mergeMb(prev?.rel ?? [], toRels(mine, t.name, now), false), entry: { at: now, full: prev ? (prev.full ?? prev.at) : 0 } }
+    }),
+  )
+}
+
+/** One artist's complete list. Returns how many releases are news. */
+async function checkArtist(mbid: string, name: string, live: () => boolean, priority = 0): Promise<number> {
+  let rgs: MbReleaseGroup[]
+  try {
+    rgs = await browseReleaseGroups(mbid, 5, priority)
+  } catch (e) {
+    if (!(e instanceof MbError) || e.status !== 404) throw e
+    if (!live()) return 0
+    // the id was merged away on MusicBrainz: keep what we have, look the artist up again next time
+    const resolved = { ...state.doc.resolved }
+    for (const [k, v] of Object.entries(resolved)) if (v.mbid === mbid) resolved[k] = { mbid: null, at: 0 }
+    const now = Date.now()
+    change({ ...state.doc, resolved, artists: { ...state.doc.artists, [mbid]: { rel: state.doc.artists[mbid]?.rel ?? [], at: now, full: now } } }, 60_000)
+    return 0
+  }
+  if (!live()) return 0
+  const now = Date.now()
+  return store([{ mbid, merged: mergeMb(state.doc.artists[mbid]?.rel ?? [], toRels(rgs, name, now), true), entry: { at: now, full: now } }])
+}
+
+/** The artist on Deezer: the library's id, a follow's, else by name + album titles. */
+async function deezerIdOf(c: Catalogue, t: SweepTarget): Promise<number | null> {
+  const id = c.artists[t.artistId]?.deezerId ?? state.doc.follow[t.artistId]?.[0]?.dz
+  if (id) return id
+  // the proxy compares names in Latin letters only, so others could match anyone
+  if (!/[a-z]/i.test(t.name) || /[^\p{Script=Latin}\p{N}\p{P}\p{S}\p{Z}\p{M}]/u.test(t.name)) return null
+  const hit = await fetchDzTop({ name: t.name, titles: t.albumTitles, limit: 1 })
+  return hit && titleKey(hit.name) === titleKey(t.name) ? hit.id : null
+}
+
+/**
+ * Artists MusicBrainz didn't answer for, on Deezer instead. Takes the ones it could check out of `failed`;
+ * returns how many that were. One already checked this cycle isn't asked again.
+ */
+async function checkOnDeezer(c: Catalogue, failed: SweepTarget[], cutoff: number, live: () => boolean, progress: (n: number, fresh?: number) => void): Promise<number> {
+  let ok = 0
+  let streak = 0
+  for (const t of [...failed]) {
+    const mbid = t.mbid!
+    const prev = state.doc.artists[mbid]
+    if (prev && prev.at >= cutoff) continue
+    if (streak >= MAX_REFUSED || !navigator.onLine) break
+    try {
+      const dz = await deezerIdOf(c, t)
+      const res = dz ? await fetchDzReleases(dz, WINDOW_DAYS) : null
+      if (!live()) return ok
+      streak = 0
+      if (res) {
+        const now = Date.now()
+        const rel = prev?.rel ?? []
+        const key = titleKey(t.name)
+        // a release shared with another of your artists is already listed under them
+        const others = key ? allRels().filter((r) => titleKey(r.a).includes(key)) : []
+        const fresh = res.releases.filter((r) => inWindow(r.date, now)).map((r) => fromDeezer(r, res.name || t.name, now))
+        const news = store([{ mbid, merged: mergeDz(rel, fresh, others), entry: { at: now, full: prev ? (prev.full ?? prev.at) : 0, dz: 1 } }])
+        failed.splice(failed.indexOf(t), 1)
+        ok++
+        progress(1, news)
+      }
+    } catch {
+      streak++
+    }
+    await new Promise((r) => setTimeout(r, DZ_GAP_MS))
+    if (!live()) return ok
+  }
+  return ok
+}
+
 /* ── Store API ──────────────────────────────────────── */
 
 export const releasesStore = {
@@ -586,7 +737,7 @@ export const releasesStore = {
       const c = libraryStore.get().data
       if (!c) return
       const manual = !!opts.manual
-      // `extra`: only artists never checked (a new follow), without counting as the day's sweep
+      // `extra`: only artists not checked yet today (a new follow, a refused group), not the day's sweep
       const extra = !manual && !!opts.extra && !releasesStore.due()
       if (!manual && !extra && !releasesStore.due()) return
       if (!navigator.onLine) {
@@ -599,85 +750,164 @@ export const releasesStore = {
       if (manual && !(opts.resume && manualCutoff)) manualCutoff = started
       const cutoff = manual ? manualCutoff! : cycleStart(started)
       const targets = sweepTargets(c, state.doc)
-      const todo = extra ? targets.filter((t) => (t.mbid ? !state.doc.artists[t.mbid] : !state.doc.resolved[t.artistId])) : targets.filter((t) => needsCheck(t, state.doc, cutoff, started))
+      // `extra` also picks up what MusicBrainz refused earlier today (Deezer stood in, or nothing did)
+      const todo = targets.filter((t) => needsCheck(t, state.doc, cutoff, started) || (extra && !!t.mbid && !!state.doc.artists[t.mbid]?.dz))
       if (extra && !todo.length) return
-      const known = new Set<string>()
-      for (const e of Object.values(state.doc.artists)) for (const r of e.rel) known.add(r.id)
       const previousSweep = state.doc.sweep.at
       let found = 0
+      let reached = 0
       let done = targets.length - todo.length
-      set({ sweeping: { total: targets.length, done, found, manual }, error: null, offline: false })
+      let lastStatus = 0
+      const progress = (n: number, fresh = 0) => {
+        done += n
+        found += fresh
+        reached += n
+        set({ sweeping: { total: targets.length, done, found, manual } })
+      }
+      progress(0)
 
-      for (const t of todo) {
-        if (gen !== generation) return
-        try {
-          let mbid = t.mbid
-          if (!mbid) {
-            mbid = await findArtist(t.name, t.albumTitles)
-            if (gen !== generation) return
-            change({ ...state.doc, resolved: { ...state.doc.resolved, [t.artistId]: { mbid, at: Date.now() } } }, 60_000)
-          }
-          if (mbid && !SPECIAL_ARTISTS.has(mbid)) {
-            const rgs = await browseReleaseGroups(mbid)
-            if (gen !== generation) return
-            const now = Date.now()
-            const prev = new Map((state.doc.artists[mbid]?.rel ?? []).map((r) => [r.id, r]))
-            const rel: Rel[] = []
-            const marks = { ...state.doc.marks }
-            for (const rg of rgs) {
-              const date = rg['first-release-date'] ?? ''
-              if (!date || !inWindow(date, now)) continue
-              const { type, reissue } = classify(rg)
-              const old = prev.get(rg.id)
-              const r: Rel = { id: rg.id, t: rg.title, a: creditOf(rg, t.name), type, date, found: old?.found ?? now, ...(reissue ? { re: 1 as const } : {}) }
-              rel.push(r)
-              if (!known.has(rg.id)) {
-                known.add(rg.id)
-                const [y, m, d] = date.split('-').map(Number)
-                const at = new Date(y, (m || 1) - 1, d || 1).getTime()
-                // a first sweep (or an old release added to MusicBrainz late) isn't news
-                if (at < now - FRESH_DAYS * DAY) {
-                  if (!marks[rg.id]) marks[rg.id] = ['seen', now]
-                } else found++
-              }
-            }
-            change({ ...state.doc, marks, artists: { ...state.doc.artists, [mbid]: { at: now, rel } } }, 60_000)
-          }
-          done++
-          set({ sweeping: { total: targets.length, done, found, manual } })
-        } catch (e) {
-          if (gen !== generation) return
-          if (e instanceof MbOffline) {
-            set({ sweeping: null, offline: true })
-            persist()
-            return
-          }
-          if (e instanceof MbError && e.status === 404) {
-            // the id was merged away on MusicBrainz: look the artist up again next time
-            if (!t.mbid) continue
-            change({ ...state.doc, resolved: { ...state.doc.resolved, [t.artistId]: { mbid: null, at: 0 } } }, 60_000)
-            done++
+      const live = () => gen === generation
+      /** a MusicBrainz refusal is noted and survived; anything else (offline, signed out) ends the sweep */
+      const refused = (e: unknown) => {
+        if (!(e instanceof MbError)) throw e
+        lastStatus = e.status
+      }
+      const since = sinceMonth(started)
+
+      /** One artist, everything they have (the way every sweep worked before groups). */
+      const oneByOne = async (list: SweepTarget[]): Promise<SweepTarget[]> => {
+        const left: SweepTarget[] = []
+        let streak = 0
+        for (const t of list) {
+          if (streak >= MAX_REFUSED) {
+            left.push(t)
             continue
           }
+          try {
+            const fresh = await checkArtist(t.mbid!, t.name, live)
+            if (!live()) return []
+            streak = 0
+            progress(1, fresh)
+          } catch (e) {
+            refused(e)
+            streak++
+            left.push(t)
+          }
+        }
+        return left
+      }
+
+      /** Groups of artists, one search each. Returns the artists MusicBrainz didn't answer for. */
+      let grouped = true
+      const inGroups = async (list: SweepTarget[]): Promise<SweepTarget[]> => {
+        const left: SweepTarget[] = []
+        let streak = 0
+        for (let i = 0; i < list.length; i += GROUP_SIZE) {
+          const group = list.slice(i, i + GROUP_SIZE)
+          if (!grouped) {
+            left.push(...(await oneByOne(group)))
+            continue
+          }
+          if (streak >= MAX_REFUSED) {
+            left.push(...group)
+            continue
+          }
+          try {
+            const rgs = await searchRecentReleaseGroups(
+              group.map((t) => t.mbid!),
+              since,
+            )
+            if (!live()) return []
+            // nothing at all, though we know of releases well inside the window: the search isn't working
+            const recent = (r: Rel) => !isDzRel(r.id) && dayOf(r.date) > started - (WINDOW_DAYS - 31) * DAY
+            if (!rgs.length && group.some((t) => state.doc.artists[t.mbid!]?.rel.some(recent))) {
+              grouped = false
+              i -= GROUP_SIZE
+              continue
+            }
+            streak = 0
+            progress(group.length, storeGroup(group, rgs))
+          } catch (e) {
+            refused(e)
+            if (lastStatus === 400 || lastStatus === 414) {
+              // the search itself was turned down: go artist by artist
+              grouped = false
+              i -= GROUP_SIZE
+              continue
+            }
+            streak++
+            left.push(...group)
+          }
+        }
+        return left
+      }
+
+      try {
+        let failed = await inGroups(todo.filter((t) => t.mbid))
+        if (!live()) return
+
+        // artists without a MusicBrainz id: look them up by name, then check them together
+        const resolved: SweepTarget[] = []
+        const unresolved: SweepTarget[] = []
+        let streak = 0
+        for (const t of todo.filter((x) => !x.mbid)) {
+          if (streak >= MAX_REFUSED) {
+            unresolved.push(t)
+            continue
+          }
+          try {
+            const mbid = await findArtist(t.name, t.albumTitles)
+            if (!live()) return
+            streak = 0
+            change({ ...state.doc, resolved: { ...state.doc.resolved, [t.artistId]: { mbid, at: Date.now() } } }, 60_000)
+            if (mbid && !SPECIAL_ARTISTS.has(mbid)) resolved.push({ ...t, mbid })
+            else progress(1)
+          } catch (e) {
+            refused(e)
+            streak++
+            unresolved.push(t)
+          }
+        }
+        failed.push(...(await inGroups(resolved)))
+        if (!live()) return
+
+        // second go at what was refused, now that some time has passed
+        if (failed.length && reached) failed = await inGroups(failed)
+        if (!live()) return
+
+        // still nothing: Deezer stands in (once per cycle)
+        const viaDz = failed.length ? await checkOnDeezer(c, failed, cutoff, live, progress) : 0
+        if (!live()) return
+
+        if (!reached && todo.length && !extra) {
           const now = Date.now()
-          set({
-            sweeping: null,
-            error: { status: e instanceof MbError ? e.status : 0, at: now, retryAt: now + RETRY_MS, reached: done, total: targets.length, manual },
-          })
+          set({ sweeping: null, error: { status: lastStatus, at: now, retryAt: now + RETRY_MS, reached: done, total: targets.length, manual } })
           persist()
           scheduleSync(2_000)
           retryTimer = window.setTimeout(() => releasesStore.retry(), RETRY_MS)
           return
         }
+        manualCutoff = null
+        if (extra) change(state.doc, 5_000)
+        else change({ ...prune(state.doc), sweep: { at: Date.now(), by: DEVICE } }, 1_000)
+        set({ sweeping: null, error: null })
+        if (!extra) emit({ kind: 'swept', manual, fresh: found, artists: targets.length, since: previousSweep })
+        autoRemind()
+        // ask MusicBrainz again later about the ones it refused; no banner, the rest is up to date
+        if (failed.length || unresolved.length || viaDz) retryTimer = window.setTimeout(() => void releasesStore.sweep({ extra: true }), RETRY_MS)
+        void releasesStore.background()
+      } catch (e) {
+        if (!live()) return
+        if (e instanceof MbOffline) {
+          set({ sweeping: null, offline: true })
+          persist()
+          return
+        }
+        const now = Date.now()
+        set({ sweeping: null, error: { status: 0, at: now, retryAt: now + RETRY_MS, reached: done, total: targets.length, manual } })
+        persist()
+        retryTimer = window.setTimeout(() => releasesStore.retry(), RETRY_MS)
       }
-      if (gen !== generation) return
-      manualCutoff = null
-      if (extra) change(state.doc, 5_000)
-      else change({ ...prune(state.doc), sweep: { at: Date.now(), by: DEVICE } }, 1_000)
-      set({ sweeping: null, error: null })
-      if (!extra) emit({ kind: 'swept', manual, fresh: found, artists: targets.length, since: previousSweep })
-      autoRemind()
-      void releasesStore.fillDetails()
     })().finally(() => {
       sweepRun = null
       if (state.sweeping) set({ sweeping: null })
@@ -685,7 +915,7 @@ export const releasesStore = {
     return sweepRun
   },
 
-  /** Retry after a MusicBrainz error: carries on from the artist it stopped at. */
+  /** Retry after an error: the artists still not checked. */
   retry() {
     window.clearTimeout(retryTimer)
     const manual = !!state.error?.manual
@@ -697,7 +927,8 @@ export const releasesStore = {
   async ensureDetail(id: string, priority = 0): Promise<void> {
     const d = state.doc.details[id]
     const rel = findRel(id)
-    if (!rel) return
+    // Deezer's: no MusicBrainz tracklist (the panel lists Deezer's own with the previews)
+    if (!rel || isDzRel(id)) return
     const upcoming = isUpcoming(rel.date)
     // upcoming tracklists still change; released ones are fetched once
     if (d && (!upcoming || d.at > Date.now() - 3 * DAY)) return
@@ -735,6 +966,7 @@ export const releasesStore = {
     for (;;) {
       if (gen !== generation || state.sweeping || !navigator.onLine) return
       const next = allRels().find((r) => {
+        if (isDzRel(r.id)) return false
         if (state.doc.marks[r.id]?.[0] === 'gone') return false
         const d = state.doc.details[r.id]
         return !d || (isUpcoming(r.date) && d.at < Date.now() - 3 * DAY)
@@ -744,6 +976,43 @@ export const releasesStore = {
       await releasesStore.ensureDetail(next.id, 0)
       // failed (offline / rate-limited): stop, the next sweep or page visit tries again
       if (state.doc.details[next.id] === before) return
+    }
+  },
+
+  /** After a sweep, on launch, when the app comes back: tracklists, then the day's complete checks. */
+  async background(): Promise<void> {
+    await releasesStore.fillDetails()
+    await releasesStore.deepCheck()
+  },
+
+  /**
+   * A few artists a day, longest ago first: everything they have on MusicBrainz, one by one. Catches what
+   * the search index missed, moved dates and releases removed there. Silent; stops at the first refusal.
+   */
+  async deepCheck(): Promise<void> {
+    if (deepRunning) return
+    deepRunning = true
+    const gen = generation
+    const live = () => gen === generation
+    try {
+      for (;;) {
+        const c = libraryStore.get().data
+        if (!live() || !c || state.sweeping || !navigator.onLine || releasesStore.due()) return
+        const fullAt = (t: SweepTarget) => {
+          const e = state.doc.artists[t.mbid!]
+          return e ? (e.full ?? e.at) : 0
+        }
+        const list = sweepTargets(c, state.doc).filter((t) => t.mbid)
+        // entries from before the grouped sweep count as complete, but not as today's
+        const today = list.filter((t) => (state.doc.artists[t.mbid!]?.full ?? 0) >= cycleStart()).length
+        const next = list.filter((t) => (state.doc.artists[t.mbid!]?.full ?? 0) < cycleStart()).sort((a, b) => fullAt(a) - fullAt(b))[0]
+        if (!next || today >= DEEP_PER_DAY) return
+        await checkArtist(next.mbid!, next.name, live, -1)
+      }
+    } catch {
+      /* busy / offline: the next launch or sweep carries on */
+    } finally {
+      deepRunning = false
     }
   },
 
@@ -853,7 +1122,7 @@ export const releasesStore = {
       kickTimer = window.setTimeout(() => {
         if (!libraryStore.get().data) return
         if (releasesStore.due()) void releasesStore.sweep()
-        else void releasesStore.fillDetails()
+        else void releasesStore.background()
         checkReminders()
         autoRemind()
       }, ms)
