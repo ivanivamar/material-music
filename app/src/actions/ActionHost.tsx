@@ -13,13 +13,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom'
 import { artistPicker } from '../components/ArtistPicker'
 import { songArtists } from '../lib/songArtists'
-import { Art, Dialog, Facts, Sheet, qualityLabel, useToast, type ArtProps } from '../components/ui'
+import { Art, Button, Dialog, Facts, Sheet, Skeleton, qualityLabel, useToast, type ArtProps } from '../components/ui'
 import { Icon, type IconName } from '../design/icons'
 import { registerBack } from '../native/backButton'
 import { albumTrackIds, artistTrackIds, playList } from '../pages/library/playback'
 import { albumHref, artistHref, go, href } from '../shell/routes'
 import { downloadsStore, playlistOffline, qualityOf, trackOffline, useDownloads } from '../state/downloads'
-import { useLibrary, type Catalogue } from '../state/library'
+import { useLibrary, type Artist, type Catalogue } from '../state/library'
 import { downloadM3u, playlistInfo, playlistsWith } from '../state/playlistViews'
 import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
 import { useLikedIndex } from '../state/likes'
@@ -37,6 +37,9 @@ import { nowPlayingStore } from '../state/nowPlaying'
 import { releasesStore, useReleases } from '../state/releases'
 import { useHistory } from '../state/history'
 import { artistGenresOf, useGenres } from '../state/genres'
+import { artistBio } from '../state/artistBio'
+import { useLoad } from '../state/artistExtras'
+import { openExternal } from '../pages/releases/parts'
 import { coverOfPlaylist } from '../pages/playlists/PlaylistCover'
 
 type Toast = ReturnType<typeof useToast>
@@ -554,6 +557,51 @@ function MenuSheet({ target, picker }: { target: ActionTarget; picker: boolean }
 
 /* ── Song / album / artist details (editing: actions/EditInfo.tsx) ── */
 
+/** The artist's description from Wikipedia: the first paragraph, the rest behind Read more. */
+function ArtistBio({ artist }: { artist: Artist }) {
+  const mbid = useReleases().doc.resolved[artist.id]?.mbid
+  const [all, setAll] = useState(false)
+  const res = useLoad(`bio:${artist.id}:${mbid ?? ''}`, () => artistBio(artist, mbid))
+  if (res.state === 'loading')
+    return (
+      <div className="sn-bio" aria-busy="true" aria-label="Loading the description">
+        {['100%', '96%', '98%', '60%'].map((w, i) => (
+          <Skeleton key={i} width={w} height={14} radius={4} />
+        ))}
+      </div>
+    )
+  if (res.state === 'none') return <p className="sn-bio-none">{navigator.onLine ? 'The description couldn’t be loaded. Try again in a moment.' : 'You’re offline. The description loads when you’re back online.'}</p>
+  const bio = res.value.bio
+  if (!bio) return <p className="sn-bio-none">No description found for this artist.</p>
+  return (
+    <div className="sn-bio">
+      {(all ? bio.text : bio.text.slice(0, 1)).map((p, i) => (
+        <p key={i} lang={bio.lang}>
+          {p}
+        </p>
+      ))}
+      <div className="sn-bio-foot">
+        {bio.text.length > 1 && (
+          <Button variant="outlined" size="sm" onClick={() => setAll((v) => !v)}>
+            {all ? 'Show less' : 'Read more'}
+          </Button>
+        )}
+        <a
+          href={bio.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => {
+            e.preventDefault()
+            openExternal(bio.url)
+          }}
+        >
+          {bio.source === 'Wikipedia' ? 'From Wikipedia, CC BY-SA' : 'From Wikidata'}
+        </a>
+      </div>
+    </div>
+  )
+}
+
 function DetailsDialog({ target }: { target: DetailsTarget }) {
   const { data } = useLibrary()
   const { doc: genreDoc } = useGenres()
@@ -594,7 +642,8 @@ function DetailsDialog({ target }: { target: DetailsTarget }) {
     const top = [...counts].sort((x, y) => y[1] - x[1])[0]
     const bytes = info.albums.reduce((sum, al) => sum + (albumInfos(data).get(al.id)?.bytes ?? 0), 0)
     return (
-      <Dialog open onClose={close} title={info.artist.name} subtitle="In your library">
+      <Dialog open onClose={close} title={info.artist.name} subtitle="About the artist">
+        <ArtistBio key={info.artist.id} artist={info.artist} />
         <Facts
           layout="rows"
           items={[

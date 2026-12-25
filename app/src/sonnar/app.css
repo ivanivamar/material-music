@@ -72,6 +72,14 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 .sn-dlg-tile { display: grid; place-items: center; width: 40px; height: 40px; margin-top: 2px; border-radius: var(--radius-full); background: var(--fill-1); flex: none; }
 .sn-dlg-tile .sn-icon { font-size: 22px; }
 
+/* About an artist (actions/ActionHost.tsx): the Wikipedia description above the facts */
+.sn-bio { display: flex; flex-direction: column; gap: var(--space-3); }
+.sn-bio p { margin: 0; font: 400 15px/23px var(--font-sans); color: var(--ink-secondary); overflow-wrap: anywhere; }
+.sn-bio-none { margin: 0; font: 400 14px/20px var(--font-sans); color: var(--ink-tertiary); }
+.sn-bio-foot { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.sn-bio-foot a { font: 400 13px/18px var(--font-sans); color: var(--ink-tertiary); text-underline-offset: 2px; }
+.sn-bio-foot a:hover { color: var(--ink); }
+
 /* Toasts (components/ui/Toast.tsx): bottom centre of the content card, above the player */
 .sn-toasts { position: fixed; left: calc(var(--size-sidebar) + (100vw - var(--size-sidebar)) / 2); bottom: calc(var(--size-player) + var(--space-6)); transform: translateX(-50%); z-index: 95; align-items: center; pointer-events: none; }
 .sn-toasts:not(.toasts-shell) { left: 50%; }
