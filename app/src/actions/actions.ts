@@ -35,6 +35,8 @@ export interface MenuAt {
   y: number
 }
 
+export type DetailsTarget = { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } | { kind: 'artist'; artistId: string }
+
 export type Dialog =
   | { kind: 'new'; trackIds: string[]; hint: string; /** go to the playlist once created */ open?: boolean; /** prefilled name */ name?: string }
   | { kind: 'edit'; playlistId: string }
@@ -42,8 +44,8 @@ export type Dialog =
   | { kind: 'smart'; playlistId?: string }
   /** "Remove from library" confirmation */
   | { kind: 'remove'; target: RemoveTarget }
-  /** Song details / Album details */
-  | { kind: 'details'; target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }
+  /** Song details / Album details / About an artist */
+  | { kind: 'details'; target: DetailsTarget }
   /** Edit song info / Edit album info (title, artists, numbers, year, genres) */
   | { kind: 'editInfo'; target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }
 
@@ -110,7 +112,7 @@ export const actions = {
   confirmRemove(target: RemoveTarget) {
     set({ menu: null, dialog: { kind: 'remove', target } })
   },
-  details(target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string }) {
+  details(target: DetailsTarget) {
     set({ menu: null, dialog: { kind: 'details', target } })
   },
   /** Edit a song's or an album's info (catalogue only; lib/metaEdit.ts). */

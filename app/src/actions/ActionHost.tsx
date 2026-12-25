@@ -5,7 +5,7 @@
  * menu. Phone: the same as a bottom sheet; a side menu replaces the list, with a back row.
  *
  * Kinds: song, album, playlist, smart, liked, artist, mix, player (the song playing). Song and album
- * menus have Details and Edit info (actions/EditInfo.tsx). No pinning, sleep timer or equalizer.
+ * menus have Details and Edit info (actions/EditInfo.tsx); an artist's About is the same details dialog. No pinning, sleep timer or equalizer.
  *
  * Mounted once by AppShell, outside the inert shell layer. Also renders the action dialogs.
  */
@@ -25,7 +25,7 @@ import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
 import { useLikedIndex } from '../state/likes'
 import { useIsPhone } from '../state/viewport'
 import { albumInfos, artistInfos, fmtAdded, fmtBytes, fmtTotal } from '../state/views'
-import { actions, useActions, type ActionTarget } from './actions'
+import { actions, useActions, type ActionTarget, type DetailsTarget } from './actions'
 import { EditPlaylistDialog, NewPlaylistDialog, RemoveDialog } from './Dialogs'
 import { EditAlbumDialog, EditSongDialog } from './EditInfo'
 import { SmartDialog } from './SmartDialog'
@@ -36,6 +36,7 @@ import { findMix, playMix } from '../state/mixes'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { releasesStore, useReleases } from '../state/releases'
 import { useHistory } from '../state/history'
+import { artistGenresOf, useGenres } from '../state/genres'
 import { coverOfPlaylist } from '../pages/playlists/PlaylistCover'
 
 type Toast = ReturnType<typeof useToast>
@@ -192,7 +193,9 @@ function describe(
         { icon: 'confirmation_number', label: 'Concerts near you', run: () => go(href('concerts')) },
         { icon: 'new_releases', label: 'Releases', run: () => go(href('new')) },
         '-',
-        { icon: 'info', label: 'About', run: () => go(artistHref(t.artistId)) },
+        // not on the artist's own page, where it would go nowhere
+        ...(window.location.hash === artistHref(t.artistId) ? [] : [{ icon: 'person' as const, label: 'Go to artist', run: () => go(artistHref(t.artistId)) }]),
+        { icon: 'info', label: 'About', run: () => actions.details({ kind: 'artist', artistId: t.artistId }) },
         '-',
         { icon: 'delete', label: 'Remove from library', danger: true, run: () => actions.confirmRemove({ kind: 'artist', artistId: t.artistId }) },
       ],
@@ -549,10 +552,11 @@ function MenuSheet({ target, picker }: { target: ActionTarget; picker: boolean }
   return <MenuBody spec={spec} target={target} phone sub={sub} setSub={setSub} />
 }
 
-/* ── Song / album details (editing: actions/EditInfo.tsx) ── */
+/* ── Song / album / artist details (editing: actions/EditInfo.tsx) ── */
 
-function DetailsDialog({ target }: { target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }) {
+function DetailsDialog({ target }: { target: DetailsTarget }) {
   const { data } = useLibrary()
+  const { doc: genreDoc } = useGenres()
   const plays = useHistory().plays
   const close = () => actions.closeDialog()
   if (!data) return null
@@ -573,6 +577,37 @@ function DetailsDialog({ target }: { target: { kind: 'track'; trackId: string } 
     return (
       <Dialog open onClose={close} title={t.title} subtitle={`${t.artist} · ${album?.title ?? ''}`}>
         <Facts layout="rows" items={items} />
+      </Dialog>
+    )
+  }
+  if (target.kind === 'artist') {
+    const info = artistInfos(data).get(target.artistId)
+    if (!info) return null
+    const ids = new Set(artistTrackIds(data, target.artistId))
+    const counts = new Map<string, number>()
+    let total = 0
+    for (const p of plays) {
+      if (!ids.has(p.trackId)) continue
+      total++
+      counts.set(p.trackId, (counts.get(p.trackId) ?? 0) + 1)
+    }
+    const top = [...counts].sort((x, y) => y[1] - x[1])[0]
+    const bytes = info.albums.reduce((sum, al) => sum + (albumInfos(data).get(al.id)?.bytes ?? 0), 0)
+    return (
+      <Dialog open onClose={close} title={info.artist.name} subtitle="In your library">
+        <Facts
+          layout="rows"
+          items={[
+            ['Genres', artistGenresOf(genreDoc, data, target.artistId).genres.slice(0, 4).join(', ') || '—'],
+            ['Albums', info.albums.length.toLocaleString('en-GB')],
+            ['Songs', info.tracks.toLocaleString('en-GB')],
+            ['Length', info.seconds ? fmtTotal(info.seconds) : '—'],
+            ['Size', bytes ? fmtBytes(bytes) : '—'],
+            ['Added', fmtAdded(info.artist.addedAt) || '—'],
+            ['Your plays', total.toLocaleString('en-GB')],
+            ['Most played', top ? (data.tracks[top[0]]?.title ?? '—') : '—'],
+          ]}
+        />
       </Dialog>
     )
   }
