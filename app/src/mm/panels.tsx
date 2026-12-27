@@ -72,14 +72,20 @@ function UpNext() {
   const [settle, setSettle] = useState(false)
   const from = Math.max(0, p.index - BEFORE)
   const phone = useIsPhone()
-  // on the phone the sheet comes up with the rows you can see; the rest follow once it stands
-  const [all, setAll] = useState(!phone)
+  // on the phone the sheet comes up with the rows you can see; the rest follow a few at a time, once it has stood a while
+  const [after, setAfter] = useState(phone ? 14 : AFTER)
   useEffect(() => {
-    const t = window.setTimeout(() => setAll(true), 480)
-    return () => window.clearTimeout(t)
-  }, [])
-  const rows = p.queue.slice(from, p.index + 1 + (all ? AFTER : 14)).map((id, i) => ({ id, abs: from + i }))
-  const more = all ? p.queue.length - (from + rows.length) : 0
+    if (after >= AFTER) return
+    let idle = 0
+    const next = () => setAfter((n) => Math.min(AFTER, n + 12))
+    const t = window.setTimeout(() => (window.requestIdleCallback ? (idle = window.requestIdleCallback(next, { timeout: 400 })) : next()), after === 14 ? 700 : 30)
+    return () => {
+      window.clearTimeout(t)
+      if (idle) window.cancelIdleCallback(idle)
+    }
+  }, [after])
+  const rows = p.queue.slice(from, p.index + 1 + after).map((id, i) => ({ id, abs: from + i }))
+  const more = p.queue.length - Math.min(p.queue.length, p.index + 1 + AFTER)
   const label = contextLine(p.context).label
 
   // the current song near the top: at once when it opens, gliding when the song changes
@@ -197,7 +203,7 @@ function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, onKey }: 
         </button>
       )}
       <button type="button" className="qm" onClick={() => (cur ? playerStore.toggle() : playerStore.jump(abs))} aria-label={`Play ${t.title}`} aria-current={cur || undefined}>
-        <Thumb pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
+        <Thumb now pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
         <span className="qx">
           <span className="el">{t.title}</span>
           <span className="el q2">

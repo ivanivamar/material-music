@@ -2,6 +2,10 @@
  * The phone player growing out of the mini player and back into it, along the design's path.
  * `t` runs from 0 (the mini player) to 1 (full). Every part gets its own animation of transform / opacity, which the
  * graphics chip plays; the end at 0 is measured on the mini player itself, so the cover lands exactly on its cover.
+ *
+ * Its growing edge is two boxes that cut what is outside them: .fpz (bottom edge and sides) and, in it, .fpy (top edge).
+ * .fpi, the player itself, moves the other way and so stands still. Their rounded corners never change: at the end they
+ * are pushed OVER px off the screen. Nothing changes hands when the movement ends, or the phone would draw it all again.
  */
 import { still } from './fx'
 
@@ -25,6 +29,8 @@ const EASE = 'cubic-bezier(.3,.9,.25,1)'
 const clamp = (v: number) => Math.max(0, Math.min(1, v))
 let run: Run | null = null
 
+/** the corners' radius, in the stylesheet too */
+const OVER = 34
 /** below this the player's own surface fades into the mini player */
 const MEET = 0.14
 
@@ -46,8 +52,15 @@ function parts(s: HTMLElement): Part[] {
   const s0 = C.width / c
   const light = !!s.closest('.light')
   const one = (q: string) => s.querySelector(q)
+  const [z, y, i] = ['.fpz', '.fpy', '.fpi'].map(one)
+  if (!z || !y || !i) return []
+  const over = (t: number) => clamp((t - 0.75) * 4) * OVER
+  const wide = (t: number) => 1 - ((left + right) / A.width) * (1 - t)
+  const side = (t: number) => ((left - right) / 2) * (1 - t)
   const list: Part[] = [
-    { el: s, bends: [0.75], pose: (t) => ({ clipPath: `inset(${top * (1 - t)}px ${right * (1 - t)}px ${bottom * (1 - t)}px ${left * (1 - t)}px round ${Math.min(1, (1 - t) * 4) * 34}px)` }) },
+    { el: z, bends: [0.75], pose: (t) => ({ transform: `translate(${side(t)}px, ${over(t) - bottom * (1 - t)}px) scaleX(${wide(t)})` }) },
+    { el: y, bends: [0.75], pose: (t) => ({ transform: `translateY(${(top + bottom) * (1 - t) - 2 * over(t)}px)` }) },
+    { el: i, bends: [0.75], pose: (t) => ({ transform: `translate(${-side(t) / wide(t)}px, ${over(t) - top * (1 - t)}px) scaleX(${1 / wide(t)})` }) },
     { el: w, pose: (t) => ({ transform: `translate(${dx * (1 - t)}px, ${dy * (1 - t)}px) scale(${s0 + t * (1 - s0)})` }) },
   ]
   const bg = one('.fpbg')

@@ -98,7 +98,7 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
   .phone > .pscr.mm-noplayer { padding-bottom: calc(110px + var(--sab)); -webkit-mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - 110px), transparent calc(100% - 76px)); mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - 110px), transparent calc(100% - 76px)); }
   .phone > .pnav { height: calc(80px + var(--sab)); padding-bottom: var(--sab); }
   .phone > .pmini { bottom: calc(84px + var(--sab)); }
-  .phone > .fp { padding-top: var(--sat); padding-bottom: calc(26px + var(--sab)); }
+  .phone .fpi { padding-top: var(--sat); padding-bottom: calc(26px + var(--sab)); }
   .phone > .sheet { padding-bottom: var(--sab); }
   .phone > .psea { padding-top: var(--sat); padding-bottom: var(--sab); }
   .pnav button { -webkit-user-select: none; user-select: none; }
@@ -160,14 +160,22 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .phone .ubar { width: calc(100% - 134px); }
 
 /* ── the phone player's movement (mm/fullMove.ts plays it; at rest it is either full or hidden) ── */
-.phone > .fp, .phone > .fp.on { transition: none; }
+.phone > .fp, .phone > .fp.on { transition: none; padding: 0; clip-path: none; }
+/* the boxes that cut its growing edge, and the player in them (mm/fullMove.ts); 34px: OVER there */
+.fpz, .fpy, .fpi { position: absolute; left: 0; right: 0; will-change: transform; }
+.fpz { top: -100%; bottom: 0; overflow: hidden; border-radius: 0 0 34px 34px; transform: translateY(34px); }
+.fpy { top: 50%; height: 100%; overflow: hidden; border-radius: 34px 34px 0 0; transform: translateY(-68px); }
+.fpi { top: 0; height: 50%; display: flex; flex-direction: column; padding: 0 24px 26px; transform: translateY(34px); }
+.fpi > header { height: 64px; margin: 0 -14px; display: flex; align-items: center; flex: none; }
 .phone > .fp.mv { visibility: visible; }
 .phone > .fp:not(.on) { --t: 1; }
 .fpbg { background: var(--bg) !important; }
 .fpbg::before { content: ''; position: absolute; inset: 0; background: var(--pill); opacity: 0; }
 .fpbg > .aura { filter: none; transition: none; }
 .mv .fps::before { transition: none; }
-.mv .fpw, .mv .fpv, .mv .fpbg, .mv .aura { will-change: transform, opacity; }
+/* always on layers of their own, not only while moving: getting or losing one is a redraw you can see */
+.fpw, .fpv { will-change: transform, opacity; }
+.fpbg, .fpbg::before, .fpbg > .aura, .fpbg > .glow, .fps, .fps::before { will-change: opacity; }
 /* the player's cover is the mini player's cover while it moves */
 .fpmv > .pmini :is(.np-c, .djm) { visibility: hidden; }
 /* the progress line fades with the rest; only the DJ's voice fades it by itself */
@@ -178,6 +186,8 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 
 /* sheets come up whole, from below the screen: half transparent, their text ran through the page's */
 .phone .sheet { animation-name: mm-sheet !important; }
+.phone .sheet { will-change: transform; }
+.phone > .dscrim { will-change: opacity; }
 @keyframes mm-sheet { from { transform: translateY(100%); } }
 
 /* ── the shared parts of popup forms ── */

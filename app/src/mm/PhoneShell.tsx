@@ -1,5 +1,6 @@
 /** The phone around a page: top bar, mini player, the four tabs, the full player and the sheets. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { loadCover } from '../lib/covers'
 import { albumOf, isPreviewId, trackOf } from '../state/previews'
 import { actions } from '../actions/actions'
 import { registerBack } from '../native/backButton'
@@ -136,7 +137,7 @@ function Slide({ id, i, cur }: { id: string; i: number; cur: boolean }) {
   return (
     <div className={cx('fps', cur && 'cur')} style={{ ['--i' as string]: i, color: col }}>
       {url ? (
-        <img src={url} alt="" draggable={false} />
+        <img src={url} alt="" decoding="sync" draggable={false} />
       ) : (
         <span className="mm-noimg mm-fill" ref={ref}>
           <Sym name="music_note" size={64} />
@@ -149,6 +150,7 @@ function Slide({ id, i, cur }: { id: string; i: number; cur: boolean }) {
 export function PhoneFull({ now }: { now: Now }) {
   const { open, panel } = useNowPlayingUi()
   const { p, id, track, intro } = now
+  const { data } = useLibrary()
   const fixed = useFixedOrder()
   const sync = useSync()
   const ref = useRef<HTMLElement>(null)
@@ -172,6 +174,18 @@ export function PhoneFull({ now }: { now: Now }) {
     was.current = { index: p.index, queue: p.queue }
   }, [p.index, p.queue])
 
+  // Up next opens with its covers in place
+  useEffect(() => {
+    if (!open || !data) return
+    const t = window.setTimeout(() => {
+      for (const x of p.queue.slice(Math.max(0, p.index - 2), p.index + 16)) {
+        const cover = albumOf(data, trackOf(data, x)?.albumId)?.cover
+        if (cover) void loadCover(cover)
+      }
+    }, 600)
+    return () => window.clearTimeout(t)
+  }, [open, data, p.queue, p.index])
+
   if (!track && !intro) return null
   const live = now.dj.on
   const rep = REPEAT[p.repeat]
@@ -180,79 +194,85 @@ export function PhoneFull({ now }: { now: Now }) {
   if (!intro) for (let i = Math.max(0, p.index - 2); i <= Math.min(p.queue.length - 1, p.index + (live ? 0 : 2)); i++) slides.push(i)
   return (
     <section className={cx('fp', open && 'on')} role="dialog" aria-label="Player" ref={ref} inert={!open}>
-      <div className="fpbg">
-        <div className="aura" style={{ color: now.col }} />
-        <div className="glow" />
-        <Voice on={intro} />
-      </div>
-      <header className="fpv">
-        <Pb label="Close the player" icon="keyboard_arrow_down" size={28} onClick={() => nowPlayingStore.close()} />
-        <div className="fpf">
-          <span className="ss">{p.remote ? 'Playing on' : 'Playing from'}</span>
-          <span className="el">{p.remote ? p.remote.name : now.from}</span>
-        </div>
-        {sync.status !== 'off' && (
-          <Pb label={p.remote ? `Playing on ${p.remote.name}, change device` : 'Play on another device'} icon={remote ? deviceIcon(remote) : 'devices'} fx={undefined} onClick={() => nowPlayingStore.setPanel('devices')} style={{ color: p.remote || panel === 'devices' ? 'var(--blue)' : 'var(--ink)' }} />
-        )}
-        {track && !isPreviewId(track.id) && <Pb label="Song menu" icon="more_vert" onClick={(e) => actions.menu({ kind: 'player', trackId: track.id }, e.currentTarget)} />}
-      </header>
-      <div className="fpw">
-        <div className="fpt" ref={strip} style={{ ['--k' as string]: Math.max(0, p.index) }}>
-          {slides.map((i) => (
-            <Slide key={`${i}:${p.queue[i]}`} id={p.queue[i]} i={i} cur={i === p.index} />
-          ))}
-        </div>
-        {intro && (
-          <div className="fpo orb" aria-hidden="true">
-            <span className="djm">
-              <b />
-              <b />
-              <b />
-              <b />
-              <b />
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="fpv fpm">
-        {intro && id ? (
-          <DjWords id={id} name={now.dj.session?.title ?? ''} />
-        ) : (
-          <>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h2>{track!.title}</h2>
-              <div className="fpa">
-                <NowLinks now={now} />
-              </div>
+      <div className="fpz">
+        <div className="fpy">
+          <div className="fpi">
+            <div className="fpbg">
+              <div className="aura" style={{ color: now.col }} />
+              <div className="glow" />
+              <Voice on={intro} />
             </div>
-            <Heart id={track!.id} phone />
-          </>
-        )}
-      </div>
-      <div className={cx('fpv fpk', intro && 'mute')}>
-        <Seek kind="fseek" />
-      </div>
-      <div className="fpv fpc">
-        <span className={fixed ? 'mute' : ''}>
-          <Pb label="Shuffle" icon="shuffle" size={26} fx="shuf" on={p.shuffle} onClick={() => playerStore.toggleShuffle()} style={{ color: p.shuffle ? 'var(--blue)' : 'var(--q)' }} />
-        </span>
-        <Pb label="Previous" icon="skip_previous-fill" size={36} fx="prev" className="big" onClick={() => playerStore.prev()} />
-        <PlayBig icon={42} radius={['28px', '42px']} />
-        <Pb label="Next" icon="skip_next-fill" size={36} fx="next" className="big" onClick={() => playerStore.next()} />
-        <span className={fixed ? 'mute' : ''}>
-          <Pb label={rep[2]} icon={rep[0]} size={26} fx={rep[1]} on={p.repeat !== 'off'} onClick={() => playerStore.cycleRepeat()} style={{ color: p.repeat !== 'off' ? 'var(--blue)' : 'var(--q)' }} />
-        </span>
-      </div>
-      <div className="fpv fpr">
-        <Chip className="fpb" onClick={() => nowPlayingStore.setPanel('lyrics')}>
-          <Sym name="lyrics" size={22} />
-          <span>Lyrics</span>
-        </Chip>
-        <DjButton now={now} phone />
-        <Chip className="fpb" onClick={() => nowPlayingStore.setPanel(live ? 'dj' : 'queue')}>
-          <Sym name="queue_music" size={22} />
-          <span>{live ? 'Session' : 'Up next'}</span>
-        </Chip>
+            <header className="fpv">
+              <Pb label="Close the player" icon="keyboard_arrow_down" size={28} onClick={() => nowPlayingStore.close()} />
+              <div className="fpf">
+                <span className="ss">{p.remote ? 'Playing on' : 'Playing from'}</span>
+                <span className="el">{p.remote ? p.remote.name : now.from}</span>
+              </div>
+              {sync.status !== 'off' && (
+                <Pb label={p.remote ? `Playing on ${p.remote.name}, change device` : 'Play on another device'} icon={remote ? deviceIcon(remote) : 'devices'} fx={undefined} onClick={() => nowPlayingStore.setPanel('devices')} style={{ color: p.remote || panel === 'devices' ? 'var(--blue)' : 'var(--ink)' }} />
+              )}
+              {track && !isPreviewId(track.id) && <Pb label="Song menu" icon="more_vert" onClick={(e) => actions.menu({ kind: 'player', trackId: track.id }, e.currentTarget)} />}
+            </header>
+            <div className="fpw">
+              <div className="fpt" ref={strip} style={{ ['--k' as string]: Math.max(0, p.index) }}>
+                {slides.map((i) => (
+                  <Slide key={`${i}:${p.queue[i]}`} id={p.queue[i]} i={i} cur={i === p.index} />
+                ))}
+              </div>
+              {intro && (
+                <div className="fpo orb" aria-hidden="true">
+                  <span className="djm">
+                    <b />
+                    <b />
+                    <b />
+                    <b />
+                    <b />
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="fpv fpm">
+              {intro && id ? (
+                <DjWords id={id} name={now.dj.session?.title ?? ''} />
+              ) : (
+                <>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <h2>{track!.title}</h2>
+                    <div className="fpa">
+                      <NowLinks now={now} />
+                    </div>
+                  </div>
+                  <Heart id={track!.id} phone />
+                </>
+              )}
+            </div>
+            <div className={cx('fpv fpk', intro && 'mute')}>
+              <Seek kind="fseek" />
+            </div>
+            <div className="fpv fpc">
+              <span className={fixed ? 'mute' : ''}>
+                <Pb label="Shuffle" icon="shuffle" size={26} fx="shuf" on={p.shuffle} onClick={() => playerStore.toggleShuffle()} style={{ color: p.shuffle ? 'var(--blue)' : 'var(--q)' }} />
+              </span>
+              <Pb label="Previous" icon="skip_previous-fill" size={36} fx="prev" className="big" onClick={() => playerStore.prev()} />
+              <PlayBig icon={42} radius={['28px', '42px']} />
+              <Pb label="Next" icon="skip_next-fill" size={36} fx="next" className="big" onClick={() => playerStore.next()} />
+              <span className={fixed ? 'mute' : ''}>
+                <Pb label={rep[2]} icon={rep[0]} size={26} fx={rep[1]} on={p.repeat !== 'off'} onClick={() => playerStore.cycleRepeat()} style={{ color: p.repeat !== 'off' ? 'var(--blue)' : 'var(--q)' }} />
+              </span>
+            </div>
+            <div className="fpv fpr">
+              <Chip className="fpb" onClick={() => nowPlayingStore.setPanel('lyrics')}>
+                <Sym name="lyrics" size={22} />
+                <span>Lyrics</span>
+              </Chip>
+              <DjButton now={now} phone />
+              <Chip className="fpb" onClick={() => nowPlayingStore.setPanel(live ? 'dj' : 'queue')}>
+                <Sym name="queue_music" size={22} />
+                <span>{live ? 'Session' : 'Up next'}</span>
+              </Chip>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
   )
