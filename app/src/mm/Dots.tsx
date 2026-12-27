@@ -1,6 +1,6 @@
 /**
  * The dot grid behind every page of the desktop. Near the mouse the dots swell, move aside and take the logo's
- * colours; a press sends a small wave. Over a card, a row or a text it calms down. Only the part that changes is
+ * colours; a press on the empty page sends a small wave. Over a card, a row or a text it calms down. Only the part that changes is
  * drawn again, and nothing runs while the mouse rests. The phone has none: it has no mouse.
  */
 import { useEffect, useRef } from 'react'
@@ -20,6 +20,28 @@ const LOGO = [
  *  mouse: the light there dims while it does, or the ring would only be seen once it is out of the light */
 const WAVE = { a: 0.95, far: 290, wide: 56, speed: 0.42 }
 const CALM = 'button, a, input, h1, h2, h3, p, .pill, .srow, .mtx, [role=row]'
+
+const THINGS = `button, a, input, .pill, .srow, .mtx, [role=row], .srb, header, footer, aside, form, label, select, textarea, img, svg, li, .card, .ringw, .rrow, .uprow, .grow, .trow, [role=button], [role=dialog], [role=menu], [role=listbox], [draggable=true]`
+
+/** Is this the empty page itself: nothing to press, no text and no surface of its own? */
+function empty(e: PointerEvent, pane: Element) {
+  const el = e.target as Element
+  if (el === pane) return true
+  if (el.closest(THINGS)) return false
+  // a heading's box is as wide as the page: only its words count
+  if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim())) {
+    const words = document.createRange()
+    words.selectNodeContents(el)
+    if ([...words.getClientRects()].some((r) => e.clientX > r.left - 8 && e.clientX < r.right + 8 && e.clientY > r.top - 4 && e.clientY < r.bottom + 4)) return false
+  }
+  if (getComputedStyle(el).cursor === 'pointer') return false
+  // on a card or a group of rows, whatever it is
+  for (let x: Element | null = el; x && x !== pane; x = x.parentElement) {
+    const c = getComputedStyle(x)
+    if (c.backgroundImage !== 'none' || !/^(transparent|rgba\(.*, 0\))$/.test(c.backgroundColor)) return false
+  }
+  return true
+}
 
 type Area = [number, number, number, number]
 const NONE: Area = [1e9, 1e9, -1e9, -1e9]
@@ -157,7 +179,7 @@ function run(cv: HTMLCanvasElement, dark: boolean) {
     go()
   }
   const down = (e: PointerEvent) => {
-    if (e.button || e.pointerType === 'touch' || still()) return
+    if (e.button || e.pointerType === 'touch' || still() || !empty(e, pane)) return
     const [a, b] = at(e)
     waves.push({ x: a, y: b, r: 0, a: WAVE.a })
     go()
