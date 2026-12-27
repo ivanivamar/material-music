@@ -23,9 +23,13 @@ html.dark, html.light {
 }
 html.light { --shadow-menu: 0 14px 44px rgba(40, 80, 150, .24); --scrim: rgba(20, 30, 60, .32); --q-flac16: #1f6d9c; --q-flac24: #5b3fb0; --q-opus: #8a5a00; }
 
+/* ── the size of everything on the desktop: 1 is the size the design was drawn at. design/scale.ts reads it ── */
+:root { --z: 1; }
+@media (min-width: 768px) { :root { --z: .85; zoom: var(--z); } }
+
 /* ── the root ── */
 .app { color: var(--ink); font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; font-size: 16px; line-height: 1.4; -webkit-tap-highlight-color: transparent; }
-.app.mm-desk { display: flex; height: 100vh; overflow: clip; }
+.app.mm-desk { display: flex; height: calc(100vh / var(--z)); overflow: clip; }
 .app .scr:focus { outline: none; }
 .app a { text-decoration: none; }
 .app button { touch-action: manipulation; }
@@ -70,7 +74,7 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .side .nv.mm-mark-after::before { bottom: -4px; }
 
 /* ── menus ── */
-.mm-menu { position: relative; width: 300px; padding: 8px; border-radius: 32px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
+.mm-menu { position: relative; width: 300px; padding: 8px; border-radius: 32px; display: flex; flex-direction: column; gap: 4px; max-height: calc((100vh / var(--z)) - 16px); overflow-y: auto; scrollbar-width: none; font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
 .mm-menu:has(> .mm-menu-sub) { overflow: visible; }
 .mm-menu .nv.is-hover { background: var(--sel) !important; }
 .mm-menu-sub { position: absolute; left: calc(100% + 6px); max-height: 420px; }
@@ -126,7 +130,7 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .mm-under { position: absolute; inset: 0 -10px; padding: 0 18px; display: flex; align-items: center; border-radius: 22px; color: var(--blue); }
 .mm-under.rm { justify-content: flex-end; color: var(--err); }
 .pcv .mm-noimg { width: 50px; height: 50px; border-radius: 13px; }
-.dkt { max-width: min(420px, calc(50vw - 560px)); }
+.dkt { max-width: min(420px, calc((50vw / var(--z)) - 560px)); }
 .phone .srow.psr, .phone .srow.psr button:not(.grip) { touch-action: pan-y; }
 
 /* ── releases ── */
@@ -233,7 +237,7 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .mz .chip.mwt:has(svg) { padding: 0 16px 0 12px; }
 .mfl { display: flex; gap: 10px; margin: 40px 0 0; }
 .mfl .chip { gap: 8px; white-space: nowrap; }
-@media (max-width: 1500px) {
+@media (max-width: 1275px) {
   .srow.mdr:not(.mwr) { grid-template-columns: 28px 48px minmax(0, 1.2fr) minmax(0, .8fr) 138px 128px 44px; gap: 14px; }
   .srow.mdr:not(.mwr) > .rq:last-child { display: none; }
 }
@@ -246,3 +250,6 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 
 /* The chosen section stays blue under the mouse (Settings, Library health). */
 .app:not(.phone) .snv .nv.on:hover { background: var(--circle) !important; }
+
+/* a narrow window has no room for the time next to the player's buttons */
+@media (min-width: 768px) and (max-width: 1040px) { .dock .dtm { display: none; } }

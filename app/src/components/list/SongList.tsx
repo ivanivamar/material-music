@@ -1,4 +1,5 @@
 /** A windowed, grouped list: thousands of rows, only those near the screen are drawn. */
+import { box } from '../../design/scale'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 
 /* ── Windowed, grouped list (thousands of songs) ──────── */
@@ -87,7 +88,7 @@ export function ListWindow<T>({
     }
     const update = () => {
       raf = 0
-      const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top
+      const top = box(el).top - box(main).top
       const viewTop = -top
       const viewBot = main.clientHeight - top
       const pad = 600
@@ -128,7 +129,7 @@ export function ListWindow<T>({
         const row = layout.rows.find((r) => r.k === k)
         if (!main || !el || (!h && !row)) return
         const y = h ? h.top : row!.top
-        main.scrollTo({ top: main.scrollTop + el.getBoundingClientRect().top - main.getBoundingClientRect().top + y - topOffset + 8 })
+        main.scrollTo({ top: main.scrollTop + box(el).top - box(main).top + y - topOffset + 8 })
       },
     }
   })

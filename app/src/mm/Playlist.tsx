@@ -1,4 +1,5 @@
 /** A playlist, a smart playlist or Liked songs. A playlist's own order can be changed by its grips. */
+import { box, px } from '../design/scale'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { actions, type ActionTarget } from '../actions/actions'
 import { playPlaylist, removeFromPlaylist } from '../actions/ops'
@@ -243,7 +244,7 @@ function Rows({ c, p, rows, counts, nowId, playing, movable, onPlay, onRemove }:
     const h = held.current
     const m = main()
     if (!h || !m) return
-    const b = m.getBoundingClientRect()
+    const b = box(m)
     const v = h.last < b.top + 90 ? (h.last - b.top - 90) / 6 : h.last > b.bottom - 230 ? (h.last - b.bottom + 230) / 6 : 0
     if (v) {
       m.scrollTop += v
@@ -257,13 +258,13 @@ function Rows({ c, p, rows, counts, nowId, playing, movable, onPlay, onRemove }:
       e.preventDefault()
       e.stopPropagation()
       e.currentTarget.setPointerCapture(e.pointerId)
-      held.current = { y: e.clientY, top: main()?.scrollTop ?? 0, last: e.clientY, raf: 0 }
+      held.current = { y: px(e.clientY), top: main()?.scrollTop ?? 0, last: px(e.clientY), raf: 0 }
       held.current.raf = requestAnimationFrame(roll)
       setDrag({ i, dy: 0, to: i })
     },
     move: (e) => {
       if (!held.current) return
-      held.current.last = e.clientY
+      held.current.last = px(e.clientY)
       place()
     },
     up: () => {

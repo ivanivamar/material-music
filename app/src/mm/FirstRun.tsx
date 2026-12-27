@@ -2,6 +2,7 @@
  * First run, before the app itself can show: Your music (finding it), Reading it (your covers pass one by one
  * and light the page), A few settings. Also what stands there when there is no library yet, or it can't be read.
  */
+import { winH } from '../design/scale'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { useCover } from '../lib/covers'
 import { concertsStore, searchCities, useConcerts, type City } from '../state/concerts'
@@ -76,9 +77,9 @@ function pickCovers(c: Catalogue): Album[] {
 }
 
 const useHeight = () => {
-  const [h, setH] = useState(window.innerHeight)
+  const [h, setH] = useState(winH)
   useEffect(() => {
-    const on = () => setH(window.innerHeight)
+    const on = () => setH(winH())
     window.addEventListener('resize', on)
     return () => window.removeEventListener('resize', on)
   }, [])

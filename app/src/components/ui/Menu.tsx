@@ -2,6 +2,7 @@
  * A popup menu against a button or a point (the artists of a song), for menus that aren't a row's own ⋯ menu.
  * Desktop: the design's menu, flipped and kept on screen; arrows, Home / End, a letter, Esc. Phone: the bottom sheet.
  */
+import { box, px, winH, winW } from '../../design/scale'
 import { createPortal } from 'react-dom'
 import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../../design/icons'
@@ -49,27 +50,27 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
     const place = () => {
       const el = ref.current
       if (!el) return
-      const r = anchor instanceof Element ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y, width: 0 }
+      const r = anchor instanceof Element ? box(anchor) : { left: px(anchor.x), right: px(anchor.x), top: px(anchor.y), bottom: px(anchor.y), width: 0 }
       const minW = Math.max(width ?? 0, Math.min(r.width, 360), 200)
       el.style.minWidth = `${minW}px`
       if (width) el.style.width = `${width}px`
       const w = el.offsetWidth // content width (max-content, capped at 360 by CSS)
-      const h = Math.min(el.scrollHeight, window.innerHeight - 16)
+      const h = Math.min(el.scrollHeight, winH() - 16)
       const gap = anchor instanceof Element ? 4 : 0
       const wantUp = placement.startsWith('top')
-      const below = window.innerHeight - r.bottom - gap - 8
+      const below = winH() - r.bottom - gap - 8
       const above = r.top - gap - 8
       const up = wantUp ? above >= h || above > below : below < h && above > below
       const alignEnd = placement.endsWith('end')
       let left = alignEnd ? r.right - w : r.left
-      left = Math.max(8, Math.min(left, window.innerWidth - w - 8))
+      left = Math.max(8, Math.min(left, winW() - w - 8))
       const maxH = Math.max(120, up ? above : below)
       setPos({
         left,
         minWidth: minW,
         ...(width ? { width } : null),
         maxHeight: maxH,
-        ...(up ? { bottom: window.innerHeight - r.top + gap } : { top: r.bottom + gap }),
+        ...(up ? { bottom: winH() - r.top + gap } : { top: r.bottom + gap }),
         '--mn-origin': `${up ? 'bottom' : 'top'} ${alignEnd ? 'right' : 'left'}`,
       } as unknown as CSSProperties)
     }

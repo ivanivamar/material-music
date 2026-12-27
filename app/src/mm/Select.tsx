@@ -1,4 +1,5 @@
 /** The dropdown of popup forms: a field that opens into its own list, down or up, whichever fits. */
+import { box as boxOf } from '../design/scale'
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Sym, cx } from './kit'
@@ -13,8 +14,8 @@ export function Select<T extends string | number>({ label, hideLabel, value, opt
     const o = box.current
     const root = o?.closest<HTMLElement>('.app')
     if (!o || !root) return
-    const a = o.getBoundingClientRect()
-    const b = root.getBoundingClientRect()
+    const a = boxOf(o)
+    const b = boxOf(root)
     const h = o.offsetHeight
     const y = a.top - b.top
     const need = h + 20 + options.length * 44

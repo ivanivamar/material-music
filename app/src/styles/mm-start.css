@@ -119,12 +119,12 @@
 .mstp .fmn.mid { justify-content:center }
 .mstp .fmn.mid>.sact { margin-top:32px }
 .mstp .fau { width:900px;height:800px;margin-left:-450px;top:-240px }
-@media (min-width:768px) and (max-width:1180px) { .mst .prm {gap:28px} }
+@media (min-width:768px) and (max-width:1003px) { .mst .prm {gap:28px} }
 .mst .lgo.big { width:190px;height:190px }
 .mstp .lgo.big { width:168px;height:168px }
 
 /* the real screens: any window height, safe areas, a page that can scroll */
-.mst.app { display: block; width: 100%; height: 100dvh; min-height: 0; padding: 0; overflow: hidden auto; }
+.mst.app { display: block; width: 100%; height: calc(100dvh / var(--z)); min-height: 0; padding: 0; overflow: hidden auto; }
 .mst .glow, .mst .voice, .mst .fau { position: fixed; }
 .mst .glow { -webkit-mask-image: linear-gradient(transparent, #000 55%); mask-image: linear-gradient(transparent, #000 55%); }
 .mst .sig, .mst .fmn { position: relative; inset: auto; min-height: 100%; }
@@ -145,7 +145,7 @@
 .mst.mstp .fmn.se { padding-top: calc(88px + var(--sat)); }
 .mst.mstp .fbar { margin-top: 24px; }
 .mst.mstp .fmn:not(.mid) > .sact { padding-top: 24px; }
-@media (max-height: 940px) and (min-width: 768px) {
+@media (max-height: 799px) and (min-width: 768px) {
   .mst .sig h1 { margin-top: 28px; font-size: 48px; }
   .mst .lgo.big { width: 132px; height: 132px; }
   .mst .sact { margin-top: 28px; }
@@ -167,7 +167,7 @@
   .mst.mstp .fss dd { font-size: 26px; }
 }
 .mst .chip.go1[disabled] { opacity: 1; }
-@media (max-height: 740px) and (min-width: 768px) {
+@media (max-height: 629px) and (min-width: 768px) {
   .mst .fmn { padding-top: 76px; padding-bottom: 20px; }
   .mst .fhd { height: 72px; }
   .mst .cst { margin-bottom: 10px; }

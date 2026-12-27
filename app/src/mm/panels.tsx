@@ -2,6 +2,7 @@
  * The popups over the player: Up next, Lyrics, Play on and the DJ. Desktop: over the bar's right end;
  * phone: the same sections as sheets (mm/PhoneShell.tsx puts a scrim before them and makes them draggable).
  */
+import { px } from '../design/scale'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { createPlaylist, setLike } from '../actions/ops'
 import { formatTime, useToast } from '../components/ui'
@@ -106,7 +107,7 @@ function UpNext() {
   }
   const move = (e: ReactPointerEvent) => {
     if (!drag || held.current === null) return
-    const dy = e.clientY - held.current
+    const dy = px(e.clientY - held.current)
     const d = dy < 0 ? -1 : 1
     let left = Math.abs(dy)
     let to = drag.i

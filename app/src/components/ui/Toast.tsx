@@ -7,6 +7,7 @@
  *   const toast = useToast()
  *   toast.show({ icon: 'check', text: 'Tsunami Sea is stored offline.', meta: '74 MB · OPUS 160', action: { label: 'Undo', onClick } })
  */
+import { px } from '../../design/scale'
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../../design/icons'
 import { gsap } from '../../lib/gsap'
@@ -176,7 +177,7 @@ function ToastView({
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const d = drag.current
     if (!d || d.id !== e.pointerId) return
-    const dx = e.clientX - d.x
+    const dx = px(e.clientX - d.x)
     const dy = e.clientY - d.y
     if (!d.active) {
       if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return

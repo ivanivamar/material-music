@@ -1,4 +1,5 @@
 /** Song rows of the design, desktop and phone, and the small pieces the list pages share. */
+import { box, winH } from '../design/scale'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { actions, trackDrag, type ActionTarget } from '../actions/actions'
 import { setLike } from '../actions/ops'
@@ -250,9 +251,9 @@ export function SortChip<T extends string>({ label, value, options, onChange, ex
   // opens upwards when the player would cover its end
   const [up, setUp] = useState(false)
   const toggle = () => {
-    const b = ref.current?.getBoundingClientRect()
+    const b = ref.current && box(ref.current)
     const h = (options.length + (extra ? 1 : 0)) * 52 + 22
-    setUp(!!b && window.innerHeight - 170 - b.bottom < h && b.top - 70 > h)
+    setUp(!!b && winH() - 170 - b.bottom < h && b.top - 70 > h)
     setOpen(!open)
   }
   const row = (l: string, on: boolean, act: () => void, role: string) => (

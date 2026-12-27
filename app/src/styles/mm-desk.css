@@ -100,7 +100,7 @@ input::placeholder{color:var(--q);opacity:1}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}
 .side nav,.side .list,.pop[role=menu]{display:flex;flex-direction:column;gap:4px}
 .side nav>*,.side .list>*,.pop[role=menu]>*{flex-shrink:0}
-.sheet{position:absolute;right:0;bottom:calc(100% + 14px);width:min(440px,100%);height:min(640px,calc(100vh - 220px));border-radius:32px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:pop .36s cubic-bezier(.34,1.3,.5,1)}
+.sheet{position:absolute;right:0;bottom:calc(100% + 14px);width:min(440px,100%);height:min(640px,calc((100vh / var(--z)) - 220px));border-radius:32px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.45);animation:pop .36s cubic-bezier(.34,1.3,.5,1)}
 .light .sheet{box-shadow:0 14px 44px rgba(40,80,150,.24)}
 .sheet:not(:has(.qs)):not(:has(.ly)){height:auto}
 .chip.fc{min-height:44px;padding:0 16px;font-size:15px;background:var(--sel);box-shadow:none;white-space:nowrap}
@@ -386,10 +386,10 @@ to{clip-path:inset(-40px -40px -40px -40px round 12px)}}
 .sfld input{flex:1;min-width:0;height:44px;border:0;outline:0!important;background:none;color:inherit;font:inherit;font-size:17px}
 .sfld input::placeholder{color:var(--q);opacity:1}
 .sfld kbd{padding-right:12px;color:var(--q);font:inherit;font-size:14px}
-.dkt{max-width:min(420px,calc(50vw - 560px));white-space:nowrap}
+.dkt{max-width:min(420px,calc((50vw / var(--z)) - 560px));white-space:nowrap}
 .sx{width:36px;height:36px;padding:0;border:0;border-radius:18px;background:none;color:var(--q);display:grid;place-items:center;flex:none}
 .sx:hover{color:var(--ink)}
-.spop{overflow-x:clip;position:absolute;left:0;right:0;top:calc(100% + 8px);max-height:min(760px,calc(100vh - 236px));overflow-y:auto;scrollbar-width:thin;padding:8px;border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.5);transform-origin:50% 0;animation:pop .28s cubic-bezier(.34,1.25,.5,1);cursor:default}
+.spop{overflow-x:clip;position:absolute;left:0;right:0;top:calc(100% + 8px);max-height:min(760px,calc((100vh / var(--z)) - 236px));overflow-y:auto;scrollbar-width:thin;padding:8px;border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.5);transform-origin:50% 0;animation:pop .28s cubic-bezier(.34,1.25,.5,1);cursor:default}
 .light .spop{box-shadow:0 14px 44px rgba(40,80,150,.24)}
 .dark .spop{--sel:#34363c;--pillh:#40434b}
 .spop mark{background:none;color:var(--blue)}
@@ -500,7 +500,7 @@ to{clip-path:inset(-40px -40px -40px -40px round 12px)}}
 .djw small{display:block;color:var(--q);font-size:14px}
 .djw p{margin:2px 0 0;font-size:16px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .djw p i{font-style:normal;color:var(--rest)}
-.djp{height:auto!important;max-height:min(680px,calc(100vh - 220px))}
+.djp{height:auto!important;max-height:min(680px,calc((100vh / var(--z)) - 220px))}
 .djt{margin:4px 26px 20px;color:var(--q);font-size:17px;line-height:1.4}
 .djg{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px 18px}
 .djg button{min-height:124px;padding:18px;border:0;border-radius:24px;background:var(--sel);color:inherit;font:inherit;text-align:left;display:flex;flex-direction:column;align-items:flex-start;cursor:pointer;transition:background-color .2s,border-radius .35s cubic-bezier(.34,1.45,.5,1)}

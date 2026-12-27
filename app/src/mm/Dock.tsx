@@ -16,7 +16,7 @@ const Time = () => {
   const pos = usePlayerPosition()
   const dur = useDuration()
   return (
-    <span style={sx('margin-right: 14px; color: var(--q); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums')}>
+    <span className="dtm" style={sx('margin-right: 14px; color: var(--q); font-size: 15px; white-space: nowrap; font-variant-numeric: tabular-nums')}>
       <span style={{ color: 'var(--ink)' }}>{formatTime(pos)}</span> / {formatTime(dur)}
     </span>
   )
@@ -102,7 +102,8 @@ export function Dock({ now }: { now: Now }) {
         <Ib label="Next" icon="skip_next-fill" fx="next" disabled={empty} onClick={() => playerStore.next()} />
         {!fixed && <Ib label={rep[2]} icon={rep[0]} fx={rep[1]} on={p.repeat !== 'off'} disabled={empty} onClick={() => playerStore.cycleRepeat()} style={{ color: p.repeat !== 'off' ? 'var(--blue)' : 'var(--q)' }} />}
       </div>
-      <div style={sx('flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; align-items: center')}>
+      {/* the DJ's ring fills its button, so with it on the buttons need air between them */}
+      <div style={sx('flex: 1 1 0; min-width: 0; display: flex; justify-content: flex-end; align-items: center', now.dj.on ? { gap: 10 } : undefined)}>
         {track && !intro && <Time />}
         <DjButton now={now} />
         <Ib label="Lyrics" icon="lyrics" on={panel === 'lyrics'} onClick={toggle('lyrics')} style={tone(panel === 'lyrics')} />

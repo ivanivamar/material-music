@@ -1,3 +1,4 @@
+import { box } from '../../design/scale'
 import { useLayoutEffect, useState } from 'react'
 
 /** Library Songs row height. */
@@ -14,7 +15,7 @@ export function useWindow(listRef: React.RefObject<HTMLElement | null>, count: n
     let raf = 0
     const update = () => {
       raf = 0
-      const top = list.getBoundingClientRect().top - main.getBoundingClientRect().top
+      const top = box(list).top - box(main).top
       const from = Math.max(0, Math.floor(-top / rowH) - overscan)
       const to = Math.min(count, Math.ceil((main.clientHeight - top) / rowH) + overscan)
       setRange((r) => (r[0] === from && r[1] === to ? r : [from, Math.max(from, to)]))

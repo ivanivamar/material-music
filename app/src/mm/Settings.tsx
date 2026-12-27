@@ -1,4 +1,5 @@
 /** Settings. Everything saves as you change it. Rows are data: the search reads them and the page draws them. */
+import { box as boxOf } from '../design/scale'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useToast } from '../components/ui'
 import type { DjType } from '../dj/engine'
@@ -166,10 +167,10 @@ export function Settings() {
     if (phone || !main) return
     const look = () => {
       if (Date.now() < jumping.current) return
-      const top = main.getBoundingClientRect().top
+      const top = boxOf(main).top
       const list = [...(box.current?.querySelectorAll<HTMLElement>('[data-sec]') ?? [])]
       const end = main.scrollTop > 0 && main.scrollTop + main.clientHeight > main.scrollHeight - 8
-      setAt((end ? list.at(-1) : (list.filter((x) => x.getBoundingClientRect().top - top < 170).pop() ?? list[0]))?.dataset.sec ?? '')
+      setAt((end ? list.at(-1) : (list.filter((x) => boxOf(x).top - top < 170).pop() ?? list[0]))?.dataset.sec ?? '')
     }
     look()
     main.addEventListener('scroll', look, { passive: true })
@@ -181,7 +182,7 @@ export function Settings() {
     if (!main || !el) return
     jumping.current = Date.now() + 700
     setAt(id)
-    main.scrollTo({ top: main.scrollTop + el.getBoundingClientRect().top - main.getBoundingClientRect().top - 100, behavior: smooth ? 'smooth' : 'auto' })
+    main.scrollTo({ top: main.scrollTop + boxOf(el).top - boxOf(main).top - 100, behavior: smooth ? 'smooth' : 'auto' })
   }
   // #/settings?city: straight to the city
   useEffect(() => {

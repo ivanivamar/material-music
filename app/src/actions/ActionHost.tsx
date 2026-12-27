@@ -9,6 +9,7 @@
  *
  * Mounted once by AppShell, outside the inert shell layer. Also renders the action dialogs.
  */
+import { box, px, winH, winW } from '../design/scale'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { artistPicker } from '../components/ArtistPicker'
@@ -505,13 +506,15 @@ function MenuPop({ target, at, picker, by }: { target: ActionTarget; at: { x: nu
     const el = ref.current
     if (!el) return
     const h = el.offsetHeight
-    const vw = document.documentElement.clientWidth
-    const vh = document.documentElement.clientHeight
+    const vw = winW()
+    const vh = winH()
+    const [x, y] = [px(at.x), px(at.y)]
     // the player's own menu stands over its button
-    const btn = target.kind === 'player' ? document.querySelector('.dock [aria-label="Song menu"]')?.getBoundingClientRect() : null
+    const more = target.kind === 'player' ? document.querySelector('.dock [aria-label="Song menu"]') : null
+    const btn = more && box(more)
     if (btn) return setPos({ left: btn.right + 18 - el.offsetWidth, top: btn.top - 34 - h, flip: true })
-    const left = Math.max(8, Math.min(at.x - (at.x > vw - W - 8 ? W : 0), vw - W - 8))
-    const top = at.y + h > vh - 8 ? Math.max(8, vh - 8 - h) : at.y
+    const left = Math.max(8, Math.min(x - (x > vw - W - 8 ? W : 0), vw - W - 8))
+    const top = y + h > vh - 8 ? Math.max(8, vh - 8 - h) : y
     setPos({ left, top, flip: left + W + 248 > vw })
   }, [at, spec, target])
 
@@ -538,8 +541,8 @@ function MenuPop({ target, at, picker, by }: { target: ActionTarget; at: { x: nu
     const side = el.querySelector<HTMLElement>('.mm-menu-sub')
     if (side) {
       const top = row ? row.offsetTop - 8 : 8
-      const over = el.getBoundingClientRect().top + top + side.offsetHeight - (window.innerHeight - 8)
-      side.style.top = `${Math.max(-el.getBoundingClientRect().top + 8, top - Math.max(0, over))}px`
+      const over = box(el).top + top + side.offsetHeight - (winH() - 8)
+      side.style.top = `${Math.max(-box(el).top + 8, top - Math.max(0, over))}px`
     }
   }, [sub, pos])
 

@@ -3,6 +3,7 @@
  * move of its icon (data-fx), and the light that follows the pointer over chips and the player.
  * Installed once on the document (main.tsx); it only touches the design's own classes.
  */
+import { box, px } from '../design/scale'
 import { settingsStore } from '../state/settings'
 
 export const still = () => {
@@ -31,9 +32,9 @@ export function installFx() {
   document.addEventListener('pointerdown', (e) => {
     const b = (e.target as Element).closest?.<HTMLElement>('.app .ib, .app .chip, .app .nv, .app .play, .app .send')
     if (!b || still()) return
-    const r = b.getBoundingClientRect()
-    const x = e.clientX - r.left
-    const y = e.clientY - r.top
+    const r = box(b)
+    const x = px(e.clientX) - r.left
+    const y = px(e.clientY) - r.top
     b.style.setProperty('--x', `${x}px`)
     b.style.setProperty('--y', `${y}px`)
     b.style.setProperty('--d', `${2.2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))}px`)
@@ -49,9 +50,9 @@ export function installFx() {
   document.addEventListener('pointermove', (e) => {
     const b = (e.target as Element).closest?.<HTMLElement>('.app .dock, .app .chip')
     if (!b) return
-    const r = b.getBoundingClientRect()
-    b.style.setProperty('--hx', `${e.clientX - r.left}px`)
-    b.style.setProperty('--hy', `${e.clientY - r.top}px`)
+    const r = box(b)
+    b.style.setProperty('--hx', `${px(e.clientX) - r.left}px`)
+    b.style.setProperty('--hy', `${px(e.clientY) - r.top}px`)
   })
   // before React's own click handler changes the icon, like in the design
   document.addEventListener(

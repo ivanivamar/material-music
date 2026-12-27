@@ -4,6 +4,7 @@
  * follows its shape (border-radius or clip-path) and expands a currentColor circle from the press point.
  * Off when motion is reduced (in-app Motion setting or the OS setting).
  */
+import { box as boxOf, px } from './scale'
 const shaped = (cs: CSSStyleDeclaration) =>
   cs.clipPath !== 'none' || parseFloat(cs.borderTopLeftRadius) > 0 || parseFloat(cs.borderBottomRightRadius) > 0
 
@@ -111,10 +112,10 @@ export function installRipple() {
         if (src !== el && sc.transform !== 'none') w.style.transform = sc.transform
       }
       const c = document.createElement('span')
-      const clientX = e.clientX
-      const clientY = e.clientY
+      const clientX = px(e.clientX)
+      const clientY = px(e.clientY)
       const place = () => {
-        const nr = el.getBoundingClientRect()
+        const nr = boxOf(el)
         if (!nr.width || !nr.height) return
         const x = Math.max(0, Math.min(nr.width, clientX - nr.left))
         const y = Math.max(0, Math.min(nr.height, clientY - nr.top))

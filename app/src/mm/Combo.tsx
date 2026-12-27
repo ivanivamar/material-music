@@ -2,6 +2,7 @@
  * A field that suggests as you type (artists, genres): the list opens under it, or over it when there is no room.
  * ↑ ↓ move, Enter picks, Esc closes the list and not the popup. `browse`: the list also opens with nothing typed.
  */
+import { box as boxOf } from '../design/scale'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { Field } from './Field'
@@ -46,8 +47,8 @@ export function Combo<T extends ComboItem>({ label, value, onChange, items, onPi
       const o = box.current
       const root = o?.closest<HTMLElement>('.app')
       if (!o || !root) return
-      const a = o.getBoundingClientRect()
-      const b = root.getBoundingClientRect()
+      const a = boxOf(o)
+      const b = boxOf(root)
       const below = b.bottom - a.bottom - 18
       const above = a.top - b.top - 18
       const up = below < Math.min(320, items.length * 54 + 14) && above > below
