@@ -1,5 +1,5 @@
 /**
- * What a press looks like: the soft light that spreads from the finger or pointer inside a button, the small
+ * What a press looks like: the soft light that spreads from the finger or pointer inside a button or a card, the small
  * move of its icon (data-fx), and the light that follows the pointer over chips, cards, the sidebar and the player.
  * Installed once on the document (main.tsx); it only touches the design's own classes.
  */
@@ -39,25 +39,68 @@ function lamp(e: PointerEvent) {
   }
 }
 
+/** The ripple of every button and card: a soft circle that grows from the press until it covers the whole surface, then fades. */
+const RIPPLE: Keyframe[] = [
+  { transform: 'translate(-50%,-50%) scale(.05)', opacity: 1 },
+  { transform: 'translate(-50%,-50%) scale(1)', opacity: 0.8, offset: 0.6 },
+  { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
+]
+const RIPPLE_TIME = { duration: 750, easing: 'cubic-bezier(.2,.7,.3,1)' }
+
+/** Sets where it starts and how big it gets, on the element that draws it. */
+function aim(el: HTMLElement, surface: Element, clientX: number, clientY: number) {
+  const r = box(surface)
+  // a press on the words under a cover starts at the cover's edge
+  const x = Math.min(r.width, Math.max(0, px(clientX) - r.left))
+  const y = Math.min(r.height, Math.max(0, px(clientY) - r.top))
+  el.style.setProperty('--x', `${x}px`)
+  el.style.setProperty('--y', `${y}px`)
+  el.style.setProperty('--d', `${2.2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))}px`)
+}
+
+/** On a card it covers the cover, or the whole card when it is a row (.ringw). Their ::after is the light, so it gets an element of its own. */
+function ripple(card: Element, clientX: number, clientY: number) {
+  const on = card.querySelector('.cov') ?? card.closest('.ringw')
+  if (!on || still()) return
+  const clip = document.createElement('i')
+  const dot = document.createElement('i')
+  clip.className = 'rpl'
+  clip.ariaHidden = 'true'
+  aim(dot, on, clientX, clientY)
+  clip.append(dot)
+  on.append(clip)
+  const a = dot.animate(RIPPLE, RIPPLE_TIME)
+  a.onfinish = a.oncancel = () => clip.remove()
+}
+
+/** With the mouse it starts at once; a finger may be about to scroll, so it gets a moment first. */
+function pressCard(e: PointerEvent) {
+  const card = (e.target as Element).closest?.('.app .card')
+  if (!card || e.button) return
+  const go = () => ripple(card, e.clientX, e.clientY)
+  if (e.pointerType !== 'touch') return go()
+  const end = (start: boolean) => {
+    window.clearTimeout(wait)
+    for (const [k, f] of on) document.removeEventListener(k, f, true)
+    if (start) go()
+  }
+  const on: [string, (m: Event) => void][] = [
+    ['pointerup', () => end(true)],
+    ['pointercancel', () => end(false)],
+    ['pointermove', (m) => Math.hypot((m as PointerEvent).clientX - e.clientX, (m as PointerEvent).clientY - e.clientY) > 8 && end(false)],
+  ]
+  const wait = window.setTimeout(() => end(true), 80)
+  for (const [k, f] of on) document.addEventListener(k, f, true)
+}
+
 export function installFx() {
   document.addEventListener('pointerdown', (e) => {
     lamp(e)
+    pressCard(e)
     const b = (e.target as Element).closest?.<HTMLElement>('.app .ib, .app .chip, .app .nv, .app .play, .app .send')
     if (!b || still()) return
-    const r = box(b)
-    const x = px(e.clientX) - r.left
-    const y = px(e.clientY) - r.top
-    b.style.setProperty('--x', `${x}px`)
-    b.style.setProperty('--y', `${y}px`)
-    b.style.setProperty('--d', `${2.2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))}px`)
-    b.animate(
-      [
-        { transform: 'translate(-50%,-50%) scale(.05)', opacity: 1 },
-        { transform: 'translate(-50%,-50%) scale(1)', opacity: 0.8, offset: 0.6 },
-        { transform: 'translate(-50%,-50%) scale(1)', opacity: 0 },
-      ],
-      { duration: 750, easing: 'cubic-bezier(.2,.7,.3,1)', pseudoElement: '::after' },
-    )
+    aim(b, b, e.clientX, e.clientY)
+    b.animate(RIPPLE, { ...RIPPLE_TIME, pseudoElement: '::after' })
   })
   document.addEventListener('pointermove', (e) => {
     lamp(e)

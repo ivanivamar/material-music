@@ -16,6 +16,11 @@
 .phone .card:active .cov::after, .phone .ringw:active::after { opacity: 1; transition: opacity .1s; }
 .phone .card:has(.go:active) .cov::after { opacity: 0; }
 
+/* ── a press: the buttons' own ripple (mm/fx.ts), over the cover or the whole row ── */
+.rpl { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
+.ringw > .rpl { border-radius: var(--r); }
+.rpl > i { position: absolute; left: var(--x); top: var(--y); width: var(--d); height: var(--d); border-radius: 50%; background: radial-gradient(closest-side, var(--lt) 45%, transparent); opacity: 0; }
+
 /* ── Home ── */
 .hnew > h1 { margin: 0; padding: 22px 0 30px; font-size: 42px; line-height: 1.15; font-weight: 400; letter-spacing: -.02em; }
 .hnew > .s { margin-top: 76px; }
