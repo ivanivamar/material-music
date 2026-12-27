@@ -1,7 +1,7 @@
 /*
- * App-level custom properties the Sonnar tokens (sonnar/tokens.css) don't define: the stacking order of what
+ * App-level custom properties the Material Music tokens (material-music/tokens.css) don't define: the stacking order of what
  * floats over the shell, the standard easing, and the hue of the playing artwork (set by design/albumHue.ts).
- * Every colour, size and radius comes from sonnar/tokens.css.
+ * Every colour, size and radius comes from material-music/tokens.css.
  */
 :root {
   --h: 38;

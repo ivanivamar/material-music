@@ -16,12 +16,13 @@
  * status: onsale | presale | notyet | soldout | cancelled | postponed | resched
  *
  * The app calls `artist` once a day per library artist, about one request a second (Ticketmaster
- * allows 5 a second and 5,000 a day on a free key). Needs the `X-Pelagic: 1` header like the other
+ * allows 5 a second and 5,000 a day on a free key). Needs the `X-Material-Music: 1` header like the other
  * helpers; the Android app calls it from https://localhost, so that origin gets CORS headers.
  *
  * Setup: developer.ticketmaster.com → My Apps → the Consumer Key →
  * `firebase functions:secrets:set TICKETMASTER_API_KEY` → deploy the function from the PC once.
  */
+import { APP_HEADERS, fromApp } from './fromApp.ts'
 import { caller } from './guard.ts'
 
 interface Env {
@@ -42,7 +43,7 @@ function cors(origin: string | null): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'GET, OPTIONS',
-    'access-control-allow-headers': 'x-pelagic, authorization',
+    'access-control-allow-headers': `${APP_HEADERS}, authorization`,
     'access-control-max-age': '86400',
     vary: 'Origin',
   }
@@ -261,7 +262,7 @@ export async function onRequest({ request, env, params }: Ctx): Promise<Response
   const json = jsonFor(origin)
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) })
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405)
-  if (request.headers.get('x-pelagic') !== '1') return json({ error: 'forbidden' }, 403)
+  if (!fromApp((h) => request.headers.get(h))) return json({ error: 'forbidden' }, 403)
   if (!(await caller(request.headers.get('authorization')))) return json({ error: 'unauthorized' }, 401)
   const key = env.TICKETMASTER_API_KEY
   const url = new URL(request.url)

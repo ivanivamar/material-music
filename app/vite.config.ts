@@ -23,10 +23,10 @@ function commit(): string {
  * Latin font subsets and the self-hosted General Sans. Everything else under assets/ (CJK and other
  * font subsets, dev-page images) is cached the first time it's used.
  */
-function pelagicServiceWorker(): Plugin {
+function materialMusicServiceWorker(): Plugin {
   let outDir = 'dist'
   return {
-    name: 'pelagic-sw',
+    name: 'material-music-sw',
     apply: 'build',
     configResolved(c) {
       outDir = c.build.outDir
@@ -62,7 +62,7 @@ function pelagicServiceWorker(): Plugin {
       let sw = readFileSync(swPath, 'utf8')
       const fill = (marker: string, value: unknown) => {
         const re = new RegExp(`/\\*${marker}\\*/[^\\n]*`)
-        if (!re.test(sw)) throw new Error(`pelagic-sw: marker ${marker} missing from sw.js`)
+        if (!re.test(sw)) throw new Error(`material-music-sw: marker ${marker} missing from sw.js`)
         sw = sw.replace(re, `${JSON.stringify(value)}`)
       }
       fill('BUILD', build)
@@ -76,14 +76,14 @@ function pelagicServiceWorker(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), pelagicServiceWorker()],
+  plugins: [react(), materialMusicServiceWorker()],
   define: {
-    __PELAGIC_VERSION__: JSON.stringify(`${new Date().toISOString().slice(0, 10)} · ${commit()}`),
+    __MATERIAL_MUSIC_VERSION__: JSON.stringify(`${new Date().toISOString().slice(0, 10)} · ${commit()}`),
   },
   server: {
-    port: 5173, // must match the "Pelagic Web" OAuth client origin
+    port: 5173, // must match the "Web" OAuth client origin
     strictPort: true,
-    // dev gallery pages import sample covers from ../design_handoff_pelagic/art
+    // dev gallery pages import sample covers from ../design_handoff/art
     fs: { allow: ['..'] },
     // the site's helpers (/api/deezer, /api/concerts, /api/voice, /api/romaji) are Firebase functions:
     // in dev, hand them to the live site so previews, Fans also like, tour dates and the DJ voice work

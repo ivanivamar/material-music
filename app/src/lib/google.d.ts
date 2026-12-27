@@ -1,4 +1,4 @@
-/** The slice of Google Identity Services (accounts.google.com/gsi/client) that Pelagic uses. */
+/** The slice of Google Identity Services (accounts.google.com/gsi/client) that Material Music uses. */
 declare namespace google.accounts.oauth2 {
   interface TokenResponse {
     access_token: string

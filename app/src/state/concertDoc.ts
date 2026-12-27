@@ -45,11 +45,23 @@ export interface ManualShow {
   link?: string
 }
 
+/** "Remind me" on a show that isn't on sale yet. */
+export interface SaleReminder {
+  /** when the tickets go on sale (ISO) */
+  at: string
+  who: string
+  /** "Sala Marina, Barcelona" */
+  place: string
+  url?: string
+}
+
 export interface ConcertsDoc {
   home: Stamped<City | null>
   radius: Stamped<Radius>
   /** null = deleted (kept so the other device drops it too) */
   manual: Record<string, Stamped<ManualShow | null>>
+  /** by event id; null = turned off, or already told */
+  remind?: Record<string, Stamped<SaleReminder | null>>
   /** Concerts last opened (ms) */
   seenAt: Stamped<number>
 }
@@ -99,7 +111,10 @@ export function normalise(raw: Partial<ConcertsDoc> | undefined | null): Concert
       if (show) manual[k] = [show, v[1]]
     }
   }
+  const remind: NonNullable<ConcertsDoc['remind']> = {}
+  for (const [k, v] of Object.entries(raw.remind ?? {})) if (isStamped(v) && (v[0] === null || typeof v[0].at === 'string')) remind[k] = v
   return {
+    ...(Object.keys(remind).length ? { remind } : null),
     home: isStamped(raw.home) ? raw.home : e.home,
     radius: isStamped(raw.radius) && RADII.includes(raw.radius[0]) ? raw.radius : e.radius,
     manual,
@@ -114,7 +129,9 @@ const later = <T,>(a: Stamped<T>, b: Stamped<T>): Stamped<T> => (b[1] > a[1] ? b
 export function mergeDocs(a: ConcertsDoc, b: ConcertsDoc): ConcertsDoc {
   const manual = { ...a.manual }
   for (const [k, v] of Object.entries(b.manual)) if (!manual[k] || v[1] > manual[k][1]) manual[k] = v
-  return { home: later(a.home, b.home), radius: later(a.radius, b.radius), manual, seenAt: later(a.seenAt, b.seenAt) }
+  const remind = { ...a.remind }
+  for (const [k, v] of Object.entries(b.remind ?? {})) if (!remind[k] || v[1] > remind[k][1]) remind[k] = v
+  return { home: later(a.home, b.home), radius: later(a.radius, b.radius), manual, seenAt: later(a.seenAt, b.seenAt), ...(Object.keys(remind).length ? { remind } : null) }
 }
 
 /** Drop deletions older than 60 days (both devices have seen them by then) and shows long past. */
@@ -127,7 +144,9 @@ export function prune(doc: ConcertsDoc, now = Date.now()): ConcertsDoc {
     if (v[0] && v[0].date < old) continue
     manual[k] = v
   }
-  return { ...doc, manual }
+  const remind = Object.fromEntries(Object.entries(doc.remind ?? {}).filter(([, v]) => v[0] !== null || v[1] >= cutoff))
+  const { remind: _was, ...rest } = doc
+  return { ...rest, manual, ...(Object.keys(remind).length ? { remind } : null) }
 }
 
 /* ── Artists ────────────────────────────────────────── */

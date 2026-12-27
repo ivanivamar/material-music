@@ -15,9 +15,10 @@
  * The runtime service account needs "Service Account Token Creator" on itself to sign custom tokens
  * (the docs step lists it). Nothing is stored here.
  *
- * Needs the `X-Pelagic: 1` header like the other handlers. The Android app calls it on
+ * Needs the `X-Material-Music: 1` header like the other handlers. The Android app calls it on
  * https://material-music-app.web.app from https://localhost, so that origin gets CORS headers.
  */
+import { APP_HEADERS, fromApp } from './fromApp.ts'
 import { getApps, initializeApp } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 
@@ -37,7 +38,7 @@ function cors(origin: string | null): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
-    'access-control-allow-headers': 'x-pelagic, authorization, content-type',
+    'access-control-allow-headers': `${APP_HEADERS}, authorization, content-type`,
     'access-control-max-age': '86400',
     vary: 'Origin',
   }
@@ -67,7 +68,7 @@ export async function onRequest({ request, env, params }: Ctx): Promise<Response
   const action = Array.isArray(params.action) ? params.action[0] : params.action
   if (action !== 'token') return json({ error: 'not_found' }, 404)
   if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405)
-  if (request.headers.get('x-pelagic') !== '1') return json({ error: 'forbidden' }, 403)
+  if (!fromApp((h) => request.headers.get(h))) return json({ error: 'forbidden' }, 403)
 
   const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get('authorization') ?? '')
   if (!m) return json({ error: 'unauthorized', message: 'Missing Google access token.' }, 401)

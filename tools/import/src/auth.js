@@ -17,7 +17,7 @@ export async function getAuth() {
     keys = await readJson(CLIENT_FILE);
   } catch {
     throw new Error(
-      `Missing ${CLIENT_FILE}\nDownload the "Pelagic Import" Desktop client JSON from Google Cloud and save it there.`,
+      `Missing ${CLIENT_FILE}\nDownload the "Import" Desktop client JSON from Google Cloud and save it there.`,
     );
   }
   const k = keys.installed || keys.web;

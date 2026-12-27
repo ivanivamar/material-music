@@ -1,6 +1,6 @@
 node_modules/
 secrets/
-.pelagic-tmp/
+.material-music-tmp/
 out/
 dist/
 .env

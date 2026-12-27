@@ -13,9 +13,9 @@
  * so the user never ends up on old code whose assets the new worker has already dropped.
  *
  * Install: Chrome/Edge fire `beforeinstallprompt` when the app can be installed; we keep the event
- * so the account menu can offer "Install Pelagic app". Already installed → `installed` is true.
+ * so the account menu can offer "Install Material Music app". Already installed → `installed` is true.
  *
- * Launches: the manifest asks for `focus-existing`, so opening Pelagic (or a shortcut) while a window
+ * Launches: the manifest asks for `focus-existing`, so opening Material Music (or a shortcut) while a window
  * is open focuses it instead of starting a second player; the launch URL's #route is applied here.
  */
 import { useSyncExternalStore } from 'react'
@@ -25,7 +25,7 @@ import { playerStore } from '../state/player'
 
 declare global {
   /** "YYYY-MM-DD · <commit>", set in vite.config.ts */
-  const __PELAGIC_VERSION__: string
+  const __MATERIAL_MUSIC_VERSION__: string
   interface BeforeInstallPromptEvent extends Event {
     prompt(): Promise<void>
     readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
@@ -38,7 +38,7 @@ declare global {
   }
 }
 
-export const APP_VERSION = __PELAGIC_VERSION__
+export const APP_VERSION = __MATERIAL_MUSIC_VERSION__
 
 interface PwaState {
   /** a new version is installed and waiting for a reload */
@@ -64,7 +64,7 @@ let installEvent: BeforeInstallPromptEvent | null = null
 let reloading = false
 let started = false
 let registration: ServiceWorkerRegistration | null = null
-const PENDING = 'pelagic:update-pending'
+const PENDING = 'material-music:update-pending'
 /** how long apply() waits for the new worker before reloading anyway */
 const FALLBACK_MS = 6000
 
@@ -147,8 +147,8 @@ export function initPwa() {
       // a Reload whose hand-over timed out: nothing is playing yet on this fresh page, so finish it now
       if (reg.waiting && navigator.serviceWorker.controller) {
         reloading = true
-        reg.waiting.postMessage({ type: 'pelagic:skip-waiting' })
-        // still blocked (e.g. another Pelagic window is streaming): give up quietly, so the toast's
+        reg.waiting.postMessage({ type: 'material-music:skip-waiting' })
+        // still blocked (e.g. another Material Music window is streaming): give up quietly, so the toast's
         // Reload works again instead of being swallowed by `reloading`
         window.setTimeout(() => {
           reloading = false
@@ -174,7 +174,7 @@ export const appUpdate = {
     if (!w) return window.location.reload()
     reloading = true
     playerStore.suspendForReload()
-    w.postMessage({ type: 'pelagic:skip-waiting' })
+    w.postMessage({ type: 'material-music:skip-waiting' })
     window.setTimeout(reloadPending, FALLBACK_MS)
   },
   /** Show the browser's install dialog. Resolves true if the user installed. */

@@ -120,7 +120,7 @@ export function ToastProvider({
   return (
     <Ctx.Provider value={api}>
       {children}
-      <div className={`sn-toast-stack sn-toasts ${fixed ? 'is-fixed' : ''} ${className ?? ''}`} style={bottom != null ? { bottom } : undefined} role="status" aria-live="polite">
+      <div className={`mm-toasts ${fixed ? 'is-fixed' : ''} ${className ?? ''}`} style={bottom != null ? { bottom } : undefined} role="status" aria-live="polite">
         {items.map((t) => (
           <ToastView
             key={t.id}
@@ -229,26 +229,23 @@ function ToastView({
     }
   }
 
-  const kind = t.tone === 'danger' ? 'sn-toast--error' : t.icon === 'check' || t.icon === 'checkCircle' ? 'sn-toast--success' : ''
   return (
     <div
       ref={ref}
-      className={['sn-toast sn-toast-item', kind, t.leaving && 'is-leaving', swiped && 'is-swiped'].filter(Boolean).join(' ')}
+      className={['pop snack', t.leaving && 'is-leaving', swiped && 'is-swiped'].filter(Boolean).join(' ')}
+      style={{ pointerEvents: 'auto', minHeight: 56, padding: '0 12px 0 24px', borderRadius: 28, background: 'var(--ink)', color: 'var(--bg)', fontSize: 16, display: 'flex', alignItems: 'center', gap: 12, touchAction: 'pan-y' }}
       role={t.tone === 'danger' ? 'alert' : 'status'}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(e) => end(e, false)}
       onPointerCancel={(e) => end(e, true)}
     >
-      {t.icon && <Icon name={t.icon} className={`lead ${t.mutedIcon ? 'sn-t-faint' : ''}`} filled={t.icon === 'check' ? false : undefined} />}
-      <span className="msg">
-        {t.text}
-        {t.meta != null && <span className="sn-toast-meta">{t.meta}</span>}
-      </span>
+      <span className="snx">{t.text}</span>
       {t.action && (
         <button
           type="button"
-          className="sn-btn sn-btn--text"
+          className="ib2"
+          style={{ height: 40, padding: '0 16px', borderRadius: 20, background: 'none', fontWeight: 600, whiteSpace: 'nowrap' }}
           onClick={() => {
             t.action!.onClick()
             onDismiss()
@@ -257,10 +254,11 @@ function ToastView({
           {t.action.label}
         </button>
       )}
-      <button type="button" className="sn-icon-btn sn-icon-btn--sm sn-icon-btn--muted sn-toast-close" aria-label="Dismiss" title="Dismiss" onClick={onDismiss}>
-        <Icon name="close" />
-      </button>
-      {t.progress != null && <span className="sn-toast-progress" style={{ width: `${t.progress * 100}%` }} />}
+      {t.duration === 0 && (
+        <button type="button" className="ib2" aria-label="Dismiss" title="Dismiss" style={{ width: 40, height: 40, padding: 0, borderRadius: 20, background: 'none', display: 'grid', placeItems: 'center', fontSize: 20 }} onClick={onDismiss}>
+          <Icon name="close" />
+        </button>
+      )}
     </div>
   )
 }

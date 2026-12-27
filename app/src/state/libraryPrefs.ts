@@ -28,7 +28,7 @@ export interface LibraryPrefs {
 export type SongRing = 'letter' | 'artist' | 'genre' | 'year'
 export type SongOrder = 'az' | 'plays' | 'added'
 
-const KEY = 'pelagic.library.v1'
+const KEY = 'material-music.library.v1'
 const DEFAULTS: LibraryPrefs = { tab: 'all', albumSort: 'added', artistSort: 'name', songSort: 'added', songDesc: false, allSort: 'added', playlistSort: 'added', views: {}, offlineOnly: false, songRing: 'letter', songOrder: 'az' }
 
 let prefs: LibraryPrefs = (() => {

@@ -12,11 +12,17 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './base.css';
+/* the design: desktop and phone, then what the real app adds */
+@import './mm-props.css';
+@import './mm-desk.css';
+@import './mm-phone.css';
 @import '../components/ui/overlay.css';
 @import '../components/like.css';
 @import '../nowplaying/lyrics.css';
 @import '../actions/actions.css';
-/* Sonnar design system (sonnar/README in the design handoff): tokens, the DS components, the app's additions */
-@import '../sonnar/tokens.css';
-@import '../sonnar/sonnar.css';
-@import '../sonnar/app.css';
+/* Material Music design system (material-music/README in the design handoff): tokens, the DS components, the app's additions */
+@import '../material-music/tokens.css';
+@import '../material-music/material-music.css';
+@import '../material-music/app.css';
+/* last: older screens in the new colours, and the app's additions to the design */
+@import './mm-app.css';

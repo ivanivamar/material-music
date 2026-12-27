@@ -53,7 +53,7 @@ import { isIntroId, playerStore, type PlayerSnapshot, type PlayerState } from '.
 import { onAccountReset, sessionStore } from './session'
 
 export const DJ_NAME = 'dj.json'
-const RUN_KEY = 'pelagic.dj.run.v1'
+const RUN_KEY = 'material-music.dj.run.v1'
 const CACHE_KEY = 'dj'
 const MAX_OUTCOMES = 500
 const PENALTY_MS = 30 * 86_400_000
@@ -129,7 +129,7 @@ export interface DjDoc {
 
 /** dj.json on Drive (before step 39) */
 interface DjFile extends DjDoc {
-  format: 'pelagic-dj'
+  format: 'material-music-dj'
   v: 1
   updatedAt: string
 }
@@ -736,7 +736,7 @@ export const djStore = {
   },
 
   /**
-   * "Play some heavy metalcore" while the DJ is on (Ask Sonnar): the rest of the run is Genre
+   * "Play some heavy metalcore" while the DJ is on (Ask Material Music): the rest of the run is Genre
    * sessions of those genres only, from the next set. Returns false when none of them has songs.
    */
   setGenres(keys: string[]): boolean {
@@ -772,7 +772,7 @@ export const djStore = {
   },
 
   /**
-   * Steering from Ask Sonnar: leave these songs out of the rest of the run ("Less <artist>", "Calmer").
+   * Steering from Ask Material Music: leave these songs out of the rest of the run ("Less <artist>", "Calmer").
    * The prepared next set is rebuilt without them. Returns how many were left out.
    */
   avoid(ids: string[]): number {

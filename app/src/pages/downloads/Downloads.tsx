@@ -1,6 +1,6 @@
 /**
  * Downloads (DS DownloadsPage), the Android app only: there are no downloads on desktop.
- * Head with what's on the phone, the out-of-space alert, the storage bar (Sonnar, other apps, free), Wi-Fi only
+ * Head with what's on the phone, the out-of-space alert, the storage bar (Material Music, other apps, free), Wi-Fi only
  * and download quality; In progress (cover, title, "Track 7 of 12 · 58% · 2.4 MB/s" or why it waits, a progress
  * bar, pause / resume and cancel) and On this device (tracks, quality pill, size, the download menu).
  */
@@ -24,7 +24,7 @@ export function Downloads() {
   const { data } = useLibrary()
   const toast = useToast()
 
-  if (!dl.available) return <Empty icon="download" title="Downloads are on the phone" body="Open Sonnar on your Android phone to keep music on it for when you’re offline." />
+  if (!dl.available) return <Empty icon="download" title="Downloads are on the phone" body="Open Material Music on your Android phone to keep music on it for when you’re offline." />
   if (!data) return null
 
   const rows = dl.plan.albums.map((ap) => ({ ap, off: albumOffline(dl, ap.albumId) }))
@@ -56,7 +56,7 @@ export function Downloads() {
     toast.show({ icon: 'download', text: 'Downloading your whole library.', meta: `${fmtBytes(libraryBytes(data, dl.prefs))} · ${dl.prefs.wifiOnly ? 'Wi-Fi only' : 'Any network'}`, action: { label: 'Undo', onClick: () => downloadsStore.restore(before) } })
   }
   const meta = rows.length ? `${plural(rows.length, 'album', 'albums')} · ${fmtBytes(n?.used ?? 0)} on this phone` : 'Nothing stored offline'
-  const alert = n?.error === 'storage' ? 'The phone is out of space. Free some up or remove downloads.' : n?.error === 'auth' ? 'Downloads need your Google sign-in. Open Sonnar signed in to continue.' : n && n.failed.length > 0 ? `${plural(n.failed.length, 'file', 'files')} couldn’t be downloaded from Drive.` : null
+  const alert = n?.error === 'storage' ? 'The phone is out of space. Free some up or remove downloads.' : n?.error === 'auth' ? 'Downloads need your Google sign-in. Open Material Music signed in to continue.' : n && n.failed.length > 0 ? `${plural(n.failed.length, 'file', 'files')} couldn’t be downloaded from Drive.` : null
 
   return (
     <div className="sn-dl-page">
@@ -166,7 +166,7 @@ function StorageSummary({ s }: { s: DownloadsState }) {
       <div className="sn-storage-legend">
         <span className="is-mine">
           <b />
-          Sonnar <em>{fmtBytes(n.used)}</em>
+          Material Music <em>{fmtBytes(n.used)}</em>
         </span>
         <span className="is-other">
           <b />

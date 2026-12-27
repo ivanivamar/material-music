@@ -51,7 +51,7 @@ import {
 import { FIREBASE_CONFIG } from '../config'
 import { isNative } from '../native/bridge'
 
-const API_BASE: string = isNative ? ((import.meta.env.VITE_PELAGIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
+const API_BASE: string = isNative ? ((import.meta.env.VITE_MATERIAL_MUSIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
 
 export interface Docs<T> {
   id: string
@@ -118,7 +118,7 @@ let db: Firestore | null = null
 
 function init() {
   if (app) return
-  app = initializeApp(FIREBASE_CONFIG, 'pelagic-sync')
+  app = initializeApp(FIREBASE_CONFIG, 'material-music-sync')
   // IndexedDB keeps the Firebase session across reloads (WebView too); fall back to memory if it fails
   auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, inMemoryPersistence] })
   db = initializeFirestore(app, { localCache: memoryLocalCache(), ignoreUndefinedProperties: true })
@@ -127,7 +127,7 @@ function init() {
 async function customToken(accessToken: string): Promise<string> {
   const res = await fetch(`${API_BASE}api/sync/token`, {
     method: 'POST',
-    headers: { 'X-Pelagic': '1', Authorization: `Bearer ${accessToken}` },
+    headers: { 'X-Material-Music': '1', Authorization: `Bearer ${accessToken}` },
   })
   const j = (await res.json().catch(() => ({}))) as { token?: string; message?: string; error?: string }
   if (!res.ok || !j.token) throw new Error(j.message || j.error || `Sync sign-in answered ${res.status}`)

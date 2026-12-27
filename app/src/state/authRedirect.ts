@@ -34,7 +34,7 @@ export function authErrorText(reason: string): string {
     case 'denied':
       return 'Sign-in was cancelled.'
     case 'scope':
-      return 'Sonnar needs access to Google Drive to read your library. Tick the Drive box when Google asks.'
+      return 'Material Music needs access to Google Drive to read your library. Tick the Drive box when Google asks.'
     case 'state':
       return 'Sign-in didn’t finish (it took too long or started in another tab). Try again.'
     case 'config':

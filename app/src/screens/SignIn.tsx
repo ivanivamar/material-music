@@ -1,11 +1,11 @@
 /**
- * Log in (DS LoginPage): a tilted wall of covers with their glow, the Sonnar logo, "Your music, from your own
+ * Log in (DS LoginPage): a tilted wall of covers with their glow, the Material Music logo, "Your music, from your own
  * Drive", Continue with Google (a neutral account icon, no Google logo) and three promises.
  * States: idle, signing in (Waiting for your Google account…), a sign-in that didn't finish (Try again),
  * signed out (what that removed), and the session that ran out (Sign in again).
  */
 import { useEffect, useState } from 'react'
-import { SonnarMark } from '../components/Logo'
+import { MaterialMusicMark } from '../components/Logo'
 import { Icon } from '../design/icons'
 import { preloadGoogle, sessionStore, useSession } from '../state/session'
 import { useIsPhone } from '../state/viewport'
@@ -39,7 +39,7 @@ function AuthArt() {
 }
 
 /** set by sign-out so the next login page says what happened */
-const SIGNED_OUT_KEY = 'pelagic.signedOut'
+const SIGNED_OUT_KEY = 'material-music.signedOut'
 export const noteSignedOut = () => {
   try {
     sessionStorage.setItem(SIGNED_OUT_KEY, '1')
@@ -74,14 +74,14 @@ export function SignIn({ expired = false }: { expired?: boolean }) {
       <AuthArt />
       <div className="sn-auth-panel">
         <div className="sn-auth-brand">
-          <SonnarMark size={32} />
-          <span>Sonnar</span>
+          <MaterialMusicMark size={32} />
+          <span>Material Music</span>
         </div>
         <h1>{expired ? 'Your sign-in ran out' : 'Your music, from your own Drive'}</h1>
         <p className="sn-auth-sub">
           {expired
             ? 'Sign in with Google again to pick up where you left off. Downloaded music still plays.'
-            : 'Sonnar plays the albums you keep in Google Drive: your files, your tags, Hi-Res where you have it. Nothing to rent, nothing that disappears.'}
+            : 'Material Music plays the albums you keep in Google Drive: your files, your tags, Hi-Res where you have it. Nothing to rent, nothing that disappears.'}
         </p>
         {failed && (
           <div className="sn-auth-alert" role="alert">
@@ -113,7 +113,7 @@ export function SignIn({ expired = false }: { expired?: boolean }) {
         <ul className="sn-auth-facts">
           <li>
             <Icon name="folder_open" />
-            Sonnar only reads its own folder in your Drive.
+            Material Music only reads its own folder in your Drive.
           </li>
           <li>
             <Icon name="edit_off" />
@@ -126,7 +126,7 @@ export function SignIn({ expired = false }: { expired?: boolean }) {
         </ul>
         <div className="sn-auth-foot">
           <a href={`${BASE}privacy.html`}>Privacy</a>
-          <span>Sonnar {APP_VERSION}</span>
+          <span>Material Music {APP_VERSION}</span>
         </div>
       </div>
     </main>

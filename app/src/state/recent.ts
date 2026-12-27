@@ -42,7 +42,7 @@ export interface RecentItem {
 
 /** recent.json on Drive (before step 39) */
 interface RecentFile {
-  format: 'pelagic-recent'
+  format: 'material-music-recent'
   v: 1
   updatedAt: string
   items: RecentItem[]

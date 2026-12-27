@@ -117,7 +117,7 @@ export const localFolder = {
     if (!supported) throw new Error('This browser can’t open local folders. Use Chrome or Edge.')
     let handle: FileSystemDirectoryHandle
     try {
-      handle = await window.showDirectoryPicker!({ id: 'pelagic-music', mode: 'read', startIn: 'music' })
+      handle = await window.showDirectoryPicker!({ id: 'material-music', mode: 'read', startIn: 'music' })
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return null
       throw e

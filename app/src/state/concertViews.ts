@@ -7,7 +7,7 @@
 import type { IconName } from '../design/icons'
 import type { Catalogue } from './library'
 import { artistIndex, normName as norm, resolveArtists, type ShowArtist } from './concertDoc'
-import type { ReleasesDoc } from './releases'
+import { isFollowing, type ReleasesDoc } from './releases'
 import { isoDay, kmBetween, type ConcertsDoc, type ConcertsState, type Ev, type ManualShow, type TmStatus } from './concerts'
 
 export type ShowStatus = TmStatus | 'mine'
@@ -180,7 +180,7 @@ export function buildShows(c: Catalogue, st: ConcertsState, doc: ConcertsDoc, re
   const today = isoDay(now)
   const home = doc.home[0]
   const names = artistIndex(c).byName
-  const following = (id: string) => !rel.muted[id]?.[0]
+  const following = (id: string) => isFollowing(rel, id)
   // event id → the event + the library artists whose tour lists it
   const evs = new Map<string, { ev: Ev; artists: string[] }>()
   for (const [artistId, tour] of Object.entries(st.tours)) {

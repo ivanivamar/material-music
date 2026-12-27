@@ -1,56 +1,54 @@
 /**
- * App shell (DS AppShell / PhoneShell).
- * Desktop: the Sidebar on the black shell; beside it the content card (22px corners, 10px inset) with the
- * sticky Topbar, the scrolling page, the Up next / Lyrics / Ask popup, the full player sheet and the player
- * bar pinned to its bottom.
- * Phone: the page edge to edge under the phone top bar, the mini player above the NavBar, the full player
- * over the screen, and the account / Ask / device sheets.
- * Keeps the library in sync and surfaces session / sync events as toasts.
+ * The app around a page. Desktop: the sidebar, and beside it the page's own card with the top bar, the glow
+ * and the floating player. Phone: the page under its top bar, the mini player over the four tabs, the full
+ * player and the sheets. Also keeps the library in sync and turns the app's events into messages.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Sheet, useToast } from '../components/ui'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useToast } from '../components/ui'
 import { libraryStore, onLibraryUpdated, useLibrary } from '../state/library'
-import { FullPlayer, FullPlayerPhone } from '../nowplaying/FullPlayer'
-import { PlayerPanel } from '../nowplaying/PlayerPanel'
-import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
+import { nowPlayingStore } from '../state/nowPlaying'
 import { onPlayerNotice, playerStore } from '../state/player'
 import { focusLibrarySearch } from '../state/search'
 import { sessionStore, useSession } from '../state/session'
-import { PlayerBar } from './PlayerBar'
-import { NavBar, PhoneMiniPlayer, PhoneTopBar } from './PhoneBars'
-import { Topbar } from './Topbar'
 import { useIsPhone } from '../state/viewport'
 import { appUpdate, usePwa } from '../lib/pwa'
 import { nativeUpdates, useNativeUpdates } from '../native/updates'
-import { Sidebar } from './Sidebar'
-import { TopbarSlot } from './topbarSlot'
 import { markStuck } from './sticky'
 import { ActionHost } from '../actions/ActionHost'
 import { ArtistPickerHost } from '../components/ArtistPicker'
 import { djStore } from '../state/dj'
-import { albumHref, go, href, navKeyOf, releaseHref, type Route } from './routes'
+import { albumHref, go, href, navKeyOf, releaseHref, replace, type Route } from './routes'
 import { albumOffline, downloadsStore, qualityOf, trackOffline } from '../state/downloads'
 import { fmtBytes, plural } from '../state/views'
-import { onAlbumAdded, useUpload } from '../state/upload'
+import { onAlbumAdded } from '../state/upload'
 import { onLyricsRun } from '../state/health'
-import { uploadSummary } from '../state/uploadViews'
 import { onReleasesEvent, releasesStore, useReleases } from '../state/releases'
-import { buildFeed, fmtClock } from '../state/releaseViews'
+import { buildFeed } from '../state/releaseViews'
 import { historyStore, useHistory } from '../state/history'
-import { playRelease } from '../pages/releases/parts'
-import { useConcerts } from '../state/concerts'
+import { openExternal, playRelease } from '../pages/releases/parts'
+import { concertsStore, useConcerts } from '../state/concerts'
 import { buildShows, nearbyShows } from '../state/concertViews'
+import { Dock } from '../mm/Dock'
+import { PhoneFull, PhoneMini, PhoneNav, PhoneSheets, PhoneTop, Voice } from '../mm/PhoneShell'
+import { AccountPop, Sidebar } from '../mm/Sidebar'
+import { TopBar } from '../mm/TopBar'
+import { useNow, type Now } from '../mm/playing'
+import { installSheets } from '../mm/sheets'
+import { useVoice } from '../mm/useVoice'
+import { anim } from '../mm/fx'
+import { cx } from '../mm/kit'
+import { useTheme } from '../mm/theme'
+import { UploadHost } from '../mm/Upload'
+import { uploadUi } from '../mm/uploadUi'
+import { useHead } from '../mm/pageHead'
+import { useSearch, searchStore } from '../state/search'
 import { syncStore } from '../sync/playerSync'
-import { AccountMenu } from '../pages/AccountMenu'
-import { AskPanel, AskSheet } from '../ask/AskPanel'
-import { useAmbienceUrl } from '../state/ambience'
 
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const toast = useToast()
   const session = useSession()
   const lib = useLibrary()
   const mainRef = useRef<HTMLElement>(null)
-  const np = useNowPlayingUi()
   const phone = useIsPhone()
 
   // phone layout flag for CSS that lives outside the shell (toasts)
@@ -111,33 +109,11 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     [toast],
   )
 
-  // Upload (steps 10, 24): progress toast while away from the Upload page, "added" toast per release,
-  // nav badge "4 !" while releases need you (else "n/m" while uploading).
-  const up = useUpload()
-  const upRun = uploadSummary(up, lib.data)
-  const onUploadPage = route.kind === 'app' && route.key === 'upload'
-  const upToast = useRef<number | null>(null)
-  const upAlbum = upRun.active
-  useEffect(() => {
-    if (!upRun.running || onUploadPage || !upAlbum) {
-      if (upToast.current !== null) toast.dismiss(upToast.current)
-      upToast.current = null
-      return
-    }
-    const t = {
-      icon: 'upload' as const,
-      text: `Uploading ${upAlbum.title}`,
-      meta: `${Math.min(upRun.total, upRun.done + 1)} of ${upRun.total}`,
-      progress: upRun.ratio,
-      action: { label: 'Show', onClick: () => go(href('upload')) },
-      duration: 0,
-    }
-    if (upToast.current === null) upToast.current = toast.show(t)
-    else toast.update(upToast.current, t)
-  }, [upRun.running, onUploadPage, upAlbum, upRun.done, upRun.total, upRun.ratio, toast])
+  // Upload is a popup, not a page: its address opens it over Home
   useEffect(
     () =>
       onAlbumAdded((r) => {
+        if (uploadUi.open()) return // the popup shows it
         toast.show({
           icon: 'check',
           text: `${r.title} is in your library.`,
@@ -176,8 +152,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           if (!e.manual) return
           toast.show({
             icon: 'refresh',
-            text: e.fresh ? `Sweep finished. ${e.fresh} new release${e.fresh === 1 ? '' : 's'}.` : e.since ? `Sweep finished. Nothing new since ${fmtClock(e.since)}.` : 'Sweep finished. Nothing new.',
-            meta: `${e.artists} artists`,
+            text: `Checked ${plural(e.artists, 'artist', 'artists')}, ${e.fresh ? plural(e.fresh, 'new release', 'new releases') : 'nothing new'}`,
           })
         } else if (e.kind === 'matched') {
           const c = libraryStore.get().data
@@ -198,13 +173,26 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     [toast],
   )
 
+  // Concerts: tickets you asked to be reminded of are on sale
+  useEffect(() => {
+    const tell = () => {
+      for (const r of concertsStore.takeDue()) toast.show({ text: `Tickets for ${r.who} are on sale`, action: { label: r.url ? 'Tickets' : 'View', onClick: () => (r.url ? openExternal(r.url) : go(href('concerts'))) }, duration: 12_000 })
+    }
+    const first = window.setTimeout(tell, 5_000)
+    const t = window.setInterval(tell, 60_000)
+    return () => {
+      window.clearTimeout(first)
+      window.clearInterval(t)
+    }
+  }, [toast])
+
   // A new deploy is installed and waiting (PWA, step 7): one toast that stays until used.
   const { updateReady } = usePwa()
   useEffect(() => {
     if (!updateReady) return
     const id = toast.show({
       icon: 'refresh',
-      text: 'A new version of Sonnar is ready.',
+      text: 'A new version of Material Music is ready.',
             action: { label: 'Reload', onClick: () => appUpdate.apply() },
       duration: 0,
     })
@@ -217,7 +205,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     if (!apk) return
     const id = toast.show({
       icon: 'download',
-      text: `Sonnar ${apk.versionName} is available.`,
+      text: `Material Music ${apk.versionName} is available.`,
             action: { label: 'Install', onClick: () => nativeUpdates.install() },
       duration: 0,
     })
@@ -370,11 +358,12 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const ui = nowPlayingStore.get()
-      if (!ui.panel && !ui.open) return
+      if (!ui.panel && !ui.open && !ui.account) return
       const el = e.target as HTMLElement | null
       if (el?.closest('input, textarea, select, [contenteditable="true"]')) return
       e.preventDefault()
-      if (ui.panel) nowPlayingStore.closePanel()
+      if (ui.account) nowPlayingStore.setAccount(false)
+      else if (ui.panel) nowPlayingStore.closePanel()
       else nowPlayingStore.close()
     }
     window.addEventListener('keydown', onKey)
@@ -388,9 +377,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     npPath.current = route.path
     const ui = nowPlayingStore.get()
     if (ui.open) nowPlayingStore.close()
-    if (ui.panel === 'queue' || ui.panel === 'lyrics') nowPlayingStore.closePanel()
+    if (phone && ui.panel) nowPlayingStore.closePanel()
     if (ui.account) nowPlayingStore.setAccount(false)
-  }, [route.path])
+  }, [route.path, phone])
 
   // Background sync failure (first-load failures have their own screen)
   const lastError = useRef<string | null>(null)
@@ -411,7 +400,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     if (!main) return
     const onScroll = () => {
       scrolls.current.set(pathRef.current, main.scrollTop)
-      setScrolled(main.scrollTop > (phone ? 16 : 24))
+      setScrolled(main.scrollTop > (main.querySelector('.acov') ? 300 : 24))
       markStuck(main)
     }
     onScroll()
@@ -428,77 +417,98 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     requestAnimationFrame(() => markStuck(main))
   }, [route.path])
 
-  // the Up next / Lyrics / Ask popup closes on a click outside it (or on its button again)
-  useEffect(() => {
-    if (!np.panel || phone) return
-    const down = (e: MouseEvent) => {
-      const t = e.target as Element
-      if (!t.closest?.('.sn-popup-panel, .sn-player-panel-btn, .sn-ctx-pop, .sn-dlg-scrim, .sn-dd-pop')) nowPlayingStore.closePanel()
-    }
-    document.addEventListener('mousedown', down)
-    return () => document.removeEventListener('mousedown', down)
-  }, [np.panel, phone])
-
   const key = route.kind === 'app' ? route.key : null
-  const ambience = useAmbienceUrl()
-  const amb = ambience ? (
-    <div className="sn-ambience" aria-hidden>
-      <img src={ambience} alt="" />
-    </div>
-  ) : null
-  const pushed = key === 'album' || key === 'artist' || key === 'playlist' || key === 'mix' || key === 'settings' || key === 'health' || key === 'stats' || key === 'concerts' || key === 'downloads' || key === 'upload'
+  const now = useNow()
+  const theme = useTheme()
+  const root = useRef<HTMLDivElement>(null)
+  useVoice(root)
+  useSurge(root, now)
 
-  if (phone)
+  // the phone's gestures
+  useEffect(() => (phone && root.current ? installSheets(root.current) : undefined), [phone])
+
+  // search: the desktop field takes the focus itself; the phone opens its search screen
+  const [searching, setSearching] = useState(false)
+  const closeSearch = useCallback(() => setSearching(false), [])
+  const { focusTick } = useSearch()
+  useEffect(() => {
+    if (phone && searchStore.takeFocus()) setSearching(true)
+  }, [phone, focusTick])
+  useEffect(() => {
+    if (key !== 'upload') return
+    replace(href('home'))
+    uploadUi.show()
+  }, [key])
+  useEffect(() => {
+    if (key !== 'search') return
+    replace(href('home'))
+    focusLibrarySearch()
+  }, [key])
+  useEffect(() => setSearching(false), [route.path])
+
+  const nav = navKeyOf(route)
+  const badges = { new: newReleases, concerts: newConcerts }
+  // pages in the new design bring their own spacing; the rest stand in .mm-old
+  const page = key === 'home' || key === 'search' || key === 'upload' || key === 'library' || key === 'album' || key === 'artist' || key === 'playlist' || key === 'new' || key === 'concerts'
+  const head = useHead()
+  const aura = head && <div className="aura" style={{ color: head.col, opacity: scrolled ? 0 : theme === 'dark' ? 0.55 : 0.26 }} />
+
+  if (phone) {
+    const main = key === 'home' || key === 'search' || key === 'library' || key === 'new' || key === 'concerts'
+    const title = !scrolled ? '' : key === 'settings' ? 'Settings' : key === 'health' ? 'Library health' : undefined
     return (
-      <TopbarSlot.Provider value={null}>
-        <div className="sn-phone-screen sn-app is-phone">
-          <div className="sn-scroll is-scrollable" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} inert={np.open}>
-            {amb}
-            <PhoneTopBar variant={key === 'search' ? 'search' : pushed ? 'back' : 'home'} scrolled={scrolled} />
-            <div className="sn-phone-page">{children}</div>
-          </div>
-          <PhoneMiniPlayer />
-          <NavBar active={navKeyOf(route) === 'concerts' ? 'home' : navKeyOf(route)} counts={{ new: newReleases }} />
-          <FullPlayerPhone />
-          <Sheet open={np.account} onClose={() => nowPlayingStore.setAccount(false)} label="Account" closeButton={false} bodyClassName="sn-sheetbody-flush">
-            <AccountMenu phone />
-          </Sheet>
-          <AskSheet open={np.ask} />
-          <ActionHost />
-          <ArtistPickerHost />
-        </div>
-      </TopbarSlot.Provider>
-    )
-
-  return (
-    <TopbarSlot.Provider value={null}>
-      <div className="sn-shell sn-app">
-        <Sidebar
-          active={navKeyOf(route)}
-          activePlaylist={route.kind === 'app' && route.key === 'playlist' ? route.id : null}
-          badges={{
-            ...(upRun.badge ? { upload: upRun.badge } : {}),
-            ...(newReleases ? { new: String(newReleases) } : {}),
-            ...(newConcerts ? { concerts: String(newConcerts) } : {}),
-          }}
-        />
-        <div className="sn-content-card">
-          <div className="sn-stage">
-            <div className="sn-scroll is-scrollable" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} aria-hidden={np.open || undefined} inert={np.open}>
-              {amb}
-              <Topbar scrolled={scrolled} onUpload={key === 'upload'} />
-              <main className="sn-page">{children}</main>
-            </div>
-            <div className={`sn-popup-panel ${np.panel === 'ask' ? 'is-ask' : ''} ${np.panel && (!np.open || np.panel === 'ask') ? 'is-open' : ''}`} role="dialog" aria-label={np.panel === 'lyrics' ? 'Lyrics' : np.panel === 'ask' ? 'Ask Sonnar' : 'Up next'} aria-hidden={np.panel ? undefined : true}>
-              {np.panel === 'ask' ? <AskPanel /> : np.panel ? <PlayerPanel side /> : null}
-            </div>
-            <FullPlayer />
-          </div>
-          <PlayerBar />
-        </div>
+      <div className={cx(theme, 'app phone')} ref={root}>
+        <div className="glow" />
+        {aura}
+        <Voice on={now.intro} />
+        <PhoneTop main={main} title={title} solid={scrolled} onSearch={() => setSearching(true)} />
+        <main className={cx('scr pscr', !now.track && !now.intro && 'mm-noplayer')} ref={mainRef} id="main" tabIndex={-1}>
+          {page ? children : <div className="mm-old sn-app sn-phone-page">{children}</div>}
+        </main>
+        <PhoneMini now={now} />
+        <PhoneNav active={nav} badges={badges} />
+        <PhoneFull now={now} />
+        <UploadHost />
+        <PhoneSheets search={searching} closeSearch={closeSearch} />
         <ActionHost />
         <ArtistPickerHost />
       </div>
-    </TopbarSlot.Provider>
+    )
+  }
+
+  return (
+    <div className={cx(theme, 'app mm-desk')} ref={root}>
+      <Sidebar active={nav} activePlaylist={route.kind === 'app' && route.key === 'playlist' ? route.id : null} badges={badges} />
+      <main className="pane" style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'clip' }}>
+        <div className="glow" />
+        <Voice on={now.intro} />
+        {aura}
+        <div className="tint" style={{ color: now.col }} />
+        <TopBar deep={scrolled} />
+        <div className="scr fade" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 56px 190px' }}>
+          <div style={{ maxWidth: 1500, margin: '0 auto' }}>{page ? children : <div className="mm-old sn-app sn-page">{children}</div>}</div>
+        </div>
+        <Dock now={now} />
+      </main>
+      <UploadHost />
+      <AccountPop />
+      <ActionHost />
+      <ArtistPickerHost />
+    </div>
   )
+}
+
+/** A new song: its colour floods the glow, the cover turns in and the title follows. */
+function useSurge(root: React.RefObject<HTMLDivElement | null>, now: Now) {
+  const was = useRef({ id: now.id, index: now.p.index })
+  useEffect(() => {
+    const w = was.current
+    was.current = { id: now.id, index: now.p.index }
+    const el = root.current
+    if (!el || w.id === now.id || !now.id) return
+    const d = now.p.index < w.index ? -1 : 1
+    anim(el.querySelector('.tint'), [{ opacity: 0, transform: 'scaleY(.5)' }, { opacity: 0.7, transform: 'scaleY(1.1)', offset: 0.3 }, { opacity: 0, transform: 'scaleY(1)' }], { duration: 1700, easing: 'ease-out' })
+    anim(el.querySelector('.dock .np-c'), [{ transform: `rotate(${-70 * d}deg) scale(.6)`, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 650, easing: 'cubic-bezier(.34,1.45,.5,1)' })
+    anim(el.querySelector('.dock .np-t'), [{ transform: `translateX(${26 * d}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420 })
+  }, [now.id, now.p.index, root])
 }

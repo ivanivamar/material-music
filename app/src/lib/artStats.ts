@@ -1,7 +1,7 @@
 /**
  * Mean luminance and dominant hue of a cover / artist photo (step 26: mix covers normalise each
  * tile's brightness by it; radio art takes its tint from the seed's hue). Measured once per image
- * from the blob URL on a 24×24 canvas, then kept in localStorage (`pelagic.artstats.v1`, a few bytes
+ * from the blob URL on a 24×24 canvas, then kept in localStorage (`material-music.artstats.v1`, a few bytes
  * per image).
  */
 import { useEffect, useState } from 'react'
@@ -13,7 +13,7 @@ export interface ArtStats {
   hue: number | null
 }
 
-const KEY = 'pelagic.artstats.v1'
+const KEY = 'material-music.artstats.v1'
 let store: Record<string, [number, number]> | null = null
 const listeners = new Set<() => void>()
 let saveTimer = 0

@@ -1,6 +1,6 @@
 /**
  * Home screen widget (design_handoff_android_widget) — the app's side. The widget itself is native
- * (android/…/PelagicWidget.java + WidgetRenderer / WidgetArt / WidgetState): it reads the native
+ * (android/…/MaterialMusicWidget.java + WidgetRenderer / WidgetArt / WidgetState): it reads the native
  * player for what's playing and handles play / pause, previous / next, a queue row and Resume by
  * itself, also with the app closed.
  *
@@ -11,7 +11,7 @@
  *  - widget taps the app performs: open (full-screen player), shuffle, repeat, dj, mix:<id>,
  *    radio:<id>, shuffle-all. When the tap launched the app, it waits for the catalogue first.
  */
-import { isNative, PelagicWidget, type WidgetInfo, type WidgetPick } from './bridge'
+import { isNative, MaterialMusicWidget, type WidgetInfo, type WidgetPick } from './bridge'
 import { playList } from '../pages/library/playback'
 import { djStore, djViewOf } from '../state/dj'
 import { libraryStore, libraryStats, type Catalogue } from '../state/library'
@@ -94,7 +94,7 @@ function whenLibrary(ms = 15_000): Promise<Catalogue | null> {
 
 async function run(action: string) {
   if (action === 'open') {
-    if (playerStore.get().index >= 0) nowPlayingStore.open('np')
+    if (playerStore.get().index >= 0) nowPlayingStore.open()
     return
   }
   if (action === 'shuffle') return playerStore.toggleShuffle()
@@ -115,7 +115,7 @@ async function run(action: string) {
 
 export function initWidget() {
   if (!isNative) return
-  void PelagicWidget.addListener('action', (e) => void run(e.action))
+  void MaterialMusicWidget.addListener('action', (e) => void run(e.action))
 
   let last = ''
   let timer = 0
@@ -125,7 +125,7 @@ export function initWidget() {
     const json = JSON.stringify(info)
     if (json === last) return
     last = json
-    void PelagicWidget.setInfo(info).catch(() => {
+    void MaterialMusicWidget.setInfo(info).catch(() => {
       last = ''
     })
   }

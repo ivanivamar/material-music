@@ -30,9 +30,10 @@
  *
  * The Android app calls it on https://material-music-app.web.app from https://localhost, so that origin gets CORS headers.
  *
- * Needs the `X-Pelagic: 1` header (same as the sign-in helper), so other sites can't borrow it.
+ * Needs the `X-Material-Music: 1` header (same as the sign-in helper), so other sites can't borrow it.
  * Nothing is stored.
  */
+import { APP_HEADERS, fromApp } from './fromApp.ts'
 import { caller } from './guard.ts'
 
 interface Ctx {
@@ -40,7 +41,7 @@ interface Ctx {
   params: { action?: string | string[] }
 }
 
-const UA = 'Pelagic/0.1 (personal music player)'
+const UA = 'MaterialMusic/0.1 (personal music player)'
 
 const NATIVE_ORIGINS = new Set(['https://localhost', 'http://localhost', 'capacitor://localhost'])
 function cors(origin: string | null): Record<string, string> {
@@ -48,7 +49,7 @@ function cors(origin: string | null): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'GET, OPTIONS',
-    'access-control-allow-headers': 'x-pelagic, authorization',
+    'access-control-allow-headers': `${APP_HEADERS}, authorization`,
     'access-control-max-age': '86400',
     vary: 'Origin',
   }
@@ -287,7 +288,7 @@ export async function onRequest({ request, params }: Ctx): Promise<Response> {
   const json = jsonFor(origin)
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(origin) })
   if (request.method !== 'GET') return json({ error: 'method_not_allowed' }, 405)
-  if (request.headers.get('x-pelagic') !== '1') return json({ error: 'forbidden' }, 403)
+  if (!fromApp((h) => request.headers.get(h))) return json({ error: 'forbidden' }, 403)
   if (!(await caller(request.headers.get('authorization')))) return json({ error: 'unauthorized' }, 401)
   const url = new URL(request.url)
 

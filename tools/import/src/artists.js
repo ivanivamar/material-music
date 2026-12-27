@@ -15,7 +15,7 @@ import { runFfmpeg, extractCover } from './encode.js';
 import { TMP_DIR } from './config.js';
 
 const IMG_EXT = ['jpg', 'jpeg', 'png', 'webp'];
-const UA = 'Pelagic/0.1 (personal music player; ivanivamar99@gmail.com)';
+const UA = 'MaterialMusic/0.1 (personal music player; ivanivamar99@gmail.com)';
 const norm = (s) =>
   s
     .normalize('NFKD')

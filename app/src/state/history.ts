@@ -34,7 +34,7 @@ export interface Play {
 
 /** history.json on Drive (before step 39; read once to migrate) */
 interface HistoryFile {
-  format: 'pelagic-history'
+  format: 'material-music-history'
   v: 1
   updatedAt: string
   plays: [number, string, string][]
@@ -83,7 +83,7 @@ const fromRow = (r: unknown): Play | null =>
 
 /* ── Device id ──────────────────────────────────────── */
 
-const DEVICE_KEY = 'pelagic.device.v1'
+const DEVICE_KEY = 'material-music.device.v1'
 function deviceId(): string {
   try {
     const saved = localStorage.getItem(DEVICE_KEY)

@@ -17,8 +17,8 @@
  * rate-limited queue in lib/musicbrainz.ts), syncing first so the PC and the phone don't both do it.
  */
 import { useSyncExternalStore } from 'react'
-import { DRIVE_ROOT, GENRES_NAME } from '../config'
-import { AuthError, download, driveFetch, findChild } from '../lib/drive'
+import { GENRES_NAME } from '../config'
+import { AuthError, download, driveFetch, findChild, rootFolder } from '../lib/drive'
 import { idbGet, idbSet } from '../lib/idb'
 import { artistGenres as mbArtistGenres, browseReleaseGroupGenres, findArtist, foldTitle, MbOffline, SPECIAL_ARTISTS, type MbGenre } from '../lib/musicbrainz'
 import { libraryStore, type Album, type Catalogue } from './library'
@@ -44,7 +44,7 @@ export interface GenresDoc {
 }
 
 interface GenresFile extends GenresDoc {
-  format: 'pelagic-genres'
+  format: 'material-music-genres'
   v: 1
   updatedAt: string
 }
@@ -264,12 +264,12 @@ function change(doc: GenresDoc, syncIn = 3_000) {
 }
 
 async function writeFile(doc: GenresDoc, parent: string, existingId: string | null): Promise<{ id: string; version: string | null }> {
-  const body = JSON.stringify({ format: 'pelagic-genres', v: 1, updatedAt: new Date().toISOString(), ...doc } satisfies GenresFile)
+  const body = JSON.stringify({ format: 'material-music-genres', v: 1, updatedAt: new Date().toISOString(), ...doc } satisfies GenresFile)
   let res: Response
   if (existingId) {
     res = await driveFetch(`${UPLOAD}/${existingId}?uploadType=media&fields=id,version`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body })
   } else {
-    const boundary = `pelagic${Math.random().toString(36).slice(2)}`
+    const boundary = `materialmusic${Math.random().toString(36).slice(2)}`
     res = await driveFetch(`${UPLOAD}?uploadType=multipart&fields=id,version`, {
       method: 'POST',
       headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
@@ -336,7 +336,7 @@ export const genresStore = {
       await genresStore.load()
       set({ syncing: true })
       try {
-        const parent = (await findChild(DRIVE_ROOT, 'root', true))?.id ?? null
+        const parent = (await rootFolder())?.id ?? null
         if (gen !== generation || !parent) return
         for (let attempt = 1; ; attempt++) {
           const meta = await findChild(GENRES_NAME, parent, false)

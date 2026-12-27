@@ -8,13 +8,13 @@
  *
  * Playlist covers (`playlists/<id>.jpg`) stay: the playlists still point at them.
  */
-import { CATALOGUE_NAME, DRIVE_ROOT, HISTORY_NAME, PLAYLISTS_DIR } from '../config'
-import { download, driveFetch, findChild, FOLDER_MIME } from '../lib/drive'
+import { CATALOGUE_NAME, HISTORY_NAME, PLAYLISTS_DIR } from '../config'
+import { download, driveFetch, findChild, FOLDER_MIME, rootFolder } from '../lib/drive'
 
 export const LEGACY_ROOT_FILES = [HISTORY_NAME, 'recent.json', 'dj.json', 'concerts.json', CATALOGUE_NAME] as const
 
 async function rootId(): Promise<string | null> {
-  return (await findChild(DRIVE_ROOT, 'root', true))?.id ?? null
+  return (await rootFolder())?.id ?? null
 }
 
 /** Parsed `Pelagic/<name>`, or null when it isn't there. */

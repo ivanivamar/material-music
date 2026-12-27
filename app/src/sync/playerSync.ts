@@ -108,8 +108,8 @@ const MAX_QUEUE_JSON = 800_000
 
 /* ── This device ────────────────────────────────────── */
 
-const DEVICE_KEY = 'pelagic.device.v1'
-const SYNC_KEY = 'pelagic.sync.v1'
+const DEVICE_KEY = 'material-music.device.v1'
+const SYNC_KEY = 'material-music.sync.v1'
 
 function defaultName(): string {
   if (isNative) return 'Phone'

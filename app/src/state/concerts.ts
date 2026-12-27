@@ -25,7 +25,7 @@ import { useSyncExternalStore } from 'react'
 import { AuthError } from '../lib/drive'
 import { idbGet, idbSet } from '../lib/idb'
 import { isNative } from '../native/bridge'
-import { emptyDoc, mergeDocs, normalise, prune, type City, type ConcertsDoc, type ManualShow, type Radius } from './concertDoc'
+import { emptyDoc, mergeDocs, normalise, prune, type City, type ConcertsDoc, type ManualShow, type Radius, type SaleReminder } from './concertDoc'
 import { DEVICE } from './history'
 import { libraryStore, type Catalogue } from './library'
 import { cycleStart } from './releases'
@@ -37,7 +37,7 @@ import type { SyncBackend } from '../sync/firebase'
 import { readRootJson } from '../sync/legacyDrive'
 
 export { isoDay, RADII } from './concertDoc'
-export type { City, ConcertsDoc, ManualShow, Radius, ShowArtist, Stamped } from './concertDoc'
+export type { City, ConcertsDoc, ManualShow, Radius, SaleReminder, ShowArtist, Stamped } from './concertDoc'
 
 /* ── Types ──────────────────────────────────────────── */
 
@@ -102,7 +102,7 @@ export const CONCERTS_NAME = 'concerts.json'
 const CLOUD_PATH = 'state/concerts'
 const CACHE_KEY = 'concerts'
 const GAP_MS = 700
-const API_BASE: string = isNative ? ((import.meta.env.VITE_PELAGIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
+const API_BASE: string = isNative ? ((import.meta.env.VITE_MATERIAL_MUSIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
 const VARIOUS = /^(various artists?|va|soundtrack|unknown artist)$/i
 
 /* ── Store plumbing ─────────────────────────────────── */
@@ -416,6 +416,18 @@ export const concertsStore = {
   },
   saveShow(show: ManualShow) {
     change({ ...state.doc, manual: { ...state.doc.manual, [show.id]: [show, Date.now()] } })
+  },
+  /** Tell me when this show goes on sale (null: don't). */
+  setReminder(eventId: string, r: SaleReminder | null) {
+    change({ ...state.doc, remind: { ...state.doc.remind, [eventId]: [r, Date.now()] } })
+  },
+  /** Reminders whose sale has started; each is given once. */
+  takeDue(now = Date.now()): SaleReminder[] {
+    const due = Object.entries(state.doc.remind ?? {}).filter(([, [r]]) => r && new Date(r.at).getTime() <= now)
+    if (!due.length) return []
+    change({ ...state.doc, remind: { ...state.doc.remind, ...Object.fromEntries(due.map(([k]) => [k, [null, now] as [null, number]])) } })
+    // one the app comes to days later is no news any more
+    return due.map(([, [r]]) => r!).filter((r) => new Date(r.at).getTime() > now - 3 * 86_400_000)
   },
   removeShow(id: string) {
     change({ ...state.doc, manual: { ...state.doc.manual, [id]: [null, Date.now()] } })

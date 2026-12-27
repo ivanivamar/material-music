@@ -1,7 +1,7 @@
 {
-  "name": "pelagic-firebase-functions",
+  "name": "material-music-firebase-functions",
   "private": true,
-  "description": "Pelagic /api function: sign-in helper, Deezer proxy, DJ voice (bundled with esbuild)",
+  "description": "Material Music /api function: sign-in helper, Deezer proxy, DJ voice (bundled with esbuild)",
   "main": "lib/index.js",
   "engines": {
     "node": "22"

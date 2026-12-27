@@ -1,4 +1,4 @@
-# Pelagic web app + /api function → Firebase (the only hosting since Oct 20, 2026; Cloudflare Pages retired).
+# Material Music web app + /api function → Firebase (the only hosting since Oct 20, 2026; Cloudflare Pages retired).
 #   hosting:   app/ → npm run build → app/dist → Firebase Hosting (live channel)
 #   functions: firebase/functions (sign-in helper, Deezer proxy, DJ voice) → Cloud Function `api`
 # Each job only runs when its files changed (both on a manual run).

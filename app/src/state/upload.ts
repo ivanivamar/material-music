@@ -396,9 +396,9 @@ export function setFilter(filter: UploadFilter) {
   set({ filter })
 }
 
-/** Clear finished: drop the releases already added to the library (and the skipped-file counts). */
+/** Clear finished: drop the releases already added to the library or skipped (and the skipped-file counts). */
 export function clearFinished() {
-  const gone = state.albums.filter((a) => a.phase === 'added')
+  const gone = state.albums.filter((a) => a.phase === 'added' || a.skipped)
   if (!gone.length) return
   const items = { ...state.items }
   for (const a of gone) {
@@ -800,7 +800,7 @@ function finishAlbum(key: string): Promise<void> {
         // songs that came without lyrics in their tags: look them up (LRCLIB) and save them next to the song
         autoFetchLyrics(ready.map((it) => it.trackId!))
       } catch (e) {
-        for (const it of ready) patchItem(it.id, { state: 'error', error: `Uploaded, but library.json wasn’t updated: ${errorText(e)}` })
+        for (const it of ready) patchItem(it.id, { state: 'error', error: `Uploaded, but not added to your library. ${errorText(e)}` })
       }
     }
     const cur = albumOf(key)!

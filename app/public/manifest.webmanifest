@@ -1,13 +1,13 @@
 {
   "id": "./",
-  "name": "Sonnar",
-  "short_name": "Sonnar",
+  "name": "Material Music",
+  "short_name": "Material Music",
   "description": "Your own music library: FLAC from your PC or Google Drive.",
   "start_url": "./#/home",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#050505",
-  "theme_color": "#050505",
+  "background_color": "#0d0d0f",
+  "theme_color": "#0d0d0f",
   "categories": [
     "music",
     "entertainment"

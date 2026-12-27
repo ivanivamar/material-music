@@ -5,7 +5,7 @@
  * The app is already signed in to Firebase Auth for the player sync (`/api/sync/token` swaps its Google
  * session for a Firebase one), so it sends that session's ID token as `Authorization: Bearer <token>`
  * and this checks the signature. Checked locally against Google's public keys (cached by the Admin
- * SDK): no extra network call per request. The `X-Pelagic: 1` header alone is not a login — anyone
+ * SDK): no extra network call per request. The `X-Material-Music: 1` header alone is not a login — anyone
  * can send it.
  */
 import { getApps, initializeApp } from 'firebase-admin/app'

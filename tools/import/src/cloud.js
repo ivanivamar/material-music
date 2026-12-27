@@ -27,7 +27,7 @@ async function signIn(oauth) {
   if (!access) throw new Error('No Google access token (sign in again: delete secrets/token.json).');
   const res = await fetch(new URL('api/sync/token', API_BASE), {
     method: 'POST',
-    headers: { 'X-Pelagic': '1', Authorization: `Bearer ${access}` },
+    headers: { 'X-Material-Music': '1', Authorization: `Bearer ${access}` },
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || !j.token) {
@@ -36,7 +36,7 @@ async function signIn(oauth) {
         (res.status === 403 ? ' The importer’s OAuth client must be in the same Google Cloud project as the app.' : ''),
     );
   }
-  const app = initializeApp(FIREBASE_CONFIG, 'pelagic-import');
+  const app = initializeApp(FIREBASE_CONFIG, 'material-music-import');
   const user = (await signInWithCustomToken(getAuth(app), j.token)).user;
   const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
   return { app, db, base: `users/${user.uid}` };

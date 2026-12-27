@@ -21,7 +21,7 @@ import { onQueueEnd, playerStore } from './player'
 import { settingsStore } from './settings'
 import { onAccountReset } from './session'
 
-const KEY = 'pelagic.radio.v1'
+const KEY = 'material-music.radio.v1'
 const BATCH = 10
 const REFILL_AT = 5
 /** a song comes back in a long radio run only after this many others */

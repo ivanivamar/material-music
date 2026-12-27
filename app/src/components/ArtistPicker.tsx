@@ -21,7 +21,7 @@ import { useLibrary, type Catalogue, type Track } from '../state/library'
 import { useIsPhone } from '../state/viewport'
 import { artistInfos, monogram, plural } from '../state/views'
 import { Menu, MenuItem, MenuLabel, MenuSeparator, type MenuAnchor, type MenuPlacement } from './ui/Menu'
-import { Art, artistArt } from './ui/Sonnar'
+import { Art, artistArt } from './ui/MediaParts'
 
 /* ── store ── */
 

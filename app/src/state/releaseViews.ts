@@ -20,7 +20,7 @@ import { qualityLabel } from '../components/ui/Status'
 import { albumTrackIds } from '../pages/library/playback'
 import type { Play } from './history'
 import { tracksByAlbum, type Album, type Artist, type Catalogue } from './library'
-import { SHOWN_TYPES, dayOf, followedExternal, isUpcoming, nextSweepAt, setLinker, setMatcher, sweepTargets, releasesStore, type Mark, type Rel, type ReleasePrefs, type ReleasesDoc } from './releases'
+import { SHOWN_TYPES, dayOf, followedExternal, isFollowing, isUnfollowed, isUpcoming, nextSweepAt, setLinker, setMatcher, sweepTargets, releasesStore, type Mark, type Rel, type ReleasePrefs, type ReleasesDoc } from './releases'
 import { artistInfos } from './views'
 
 export type RelStatus = 'new' | 'seen' | 'acq' | 'lib' | 'pre' | 'part' | 'gone'
@@ -505,7 +505,7 @@ export function buildFeed(doc: ReleasesDoc, c: Catalogue, plays: readonly Play[]
   }
   for (const it of items.values()) {
     const ids = it.owners.map((a) => a.id)
-    it.muted = ids.every((id) => doc.muted[id]?.[0])
+    it.muted = ids.every((id) => !isFollowing(doc, id))
     const mark = doc.marks[it.rel.id]?.[0] ?? 'new'
     it.mark = mark
     it.external = it.owners.every((a) => !c.artists[a.id])
@@ -664,27 +664,25 @@ export interface FollowedRow {
   artist: Artist
   mbid: string | null
   muted: boolean
-  line: string
+  unfollowed: boolean
+  /** their next release, else their last one in the window */
+  next: Rel | null
+  last: Rel | null
+  /** why there is none */
+  note: string
   /** followed from Discover, not in the library: its Deezer id (Unfollow) */
   dz: number | null
 }
 
 export function followedArtists(c: Catalogue, doc: ReleasesDoc): FollowedRow[] {
-  return sweepTargets(c, doc).map((t) => {
+  return sweepTargets(c, doc, true).map((t) => {
     const artist = c.artists[t.artistId] ?? { id: t.artistId, name: t.name, addedAt: '' }
     const dz = t.external ? (doc.follow[t.artistId]?.[0]?.dz ?? null) : null
     const muted = !!doc.muted[t.artistId]?.[0]
-    let line: string
-    if (!t.mbid) line = doc.resolved[t.artistId] ? 'Not on MusicBrainz' : 'Not checked yet'
-    else {
-      const e = doc.artists[t.mbid]
-      if (!e) line = 'Not checked yet'
-      else {
-        const next = e.rel.filter((r) => isUpcoming(r.date)).sort((a, b) => a.date.localeCompare(b.date))[0]
-        const last = e.rel.filter((r) => !isUpcoming(r.date)).sort((a, b) => b.date.localeCompare(a.date))[0]
-        line = next ? `Next · ${fmtRelDate(next.date)}` : last ? `Last · ${fmtRelDate(last.date)}` : 'Nothing in 6 months'
-      }
-    }
-    return { artist, mbid: t.mbid, muted, line, dz }
+    const rel = (t.mbid && doc.artists[t.mbid]?.rel) || []
+    const next = rel.filter((r) => isUpcoming(r.date)).sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+    const last = rel.filter((r) => !isUpcoming(r.date)).sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+    const note = t.mbid ? (doc.artists[t.mbid] ? 'Nothing in the last 6 months' : 'Not checked yet') : doc.resolved[t.artistId] ? 'Not on MusicBrainz' : 'Not checked yet'
+    return { artist, mbid: t.mbid, muted, unfollowed: isUnfollowed(doc, t.artistId), next, last, note, dz }
   })
 }

@@ -1,6 +1,6 @@
 /**
  * Android APK update check (step 7). GitHub Actions publishes every Android build as a GitHub
- * Release tagged `android-<versionCode>` with `pelagic.apk` attached (.github/workflows/android.yml).
+ * Release tagged `android-<versionCode>` with `material-music.apk` attached (.github/workflows/android.yml).
  * On launch (and when the app returns to the foreground, at most every 6 h) the app compares the
  * latest release with its own versionCode and offers the update; "Install" opens the APK download
  * in the browser and Android's installer takes it from there (same signing key → in-place update).
@@ -9,7 +9,7 @@
  * toast appeared is the one that gets installed.
  */
 import { useSyncExternalStore } from 'react'
-import { isNative, PelagicNative, type NativeAppInfo } from './bridge'
+import { isNative, MaterialMusicNative, type NativeAppInfo } from './bridge'
 
 const REPO = 'ivanivamar/material-music'
 const EVERY_MS = 6 * 60 * 60 * 1000
@@ -46,7 +46,7 @@ interface GhRelease {
 async function check(): Promise<AppRelease | null> {
   lastCheck = Date.now()
   try {
-    const current = state.current ?? (await PelagicNative.appInfo())
+    const current = state.current ?? (await MaterialMusicNative.appInfo())
     if (!state.current) set({ current })
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, {
       headers: { Accept: 'application/vnd.github+json' },
@@ -84,7 +84,7 @@ export const nativeUpdates = {
   async install() {
     // a newer build may have finished since the toast appeared: always open the newest one
     const newest = (await check()) ?? state.available
-    if (newest) void PelagicNative.openUrl({ url: newest.url })
+    if (newest) void MaterialMusicNative.openUrl({ url: newest.url })
   },
 }
 

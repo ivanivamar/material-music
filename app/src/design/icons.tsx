@@ -1,16 +1,10 @@
 /**
- * Sonnar icons: Material Symbols Rounded (variable font, self-hosted through
- * @fontsource-variable/material-symbols-rounded, imported in main.tsx). One set for the whole app.
- *
- * `<Icon name="play_arrow" />` takes any Material Symbols name. The app's older short names
- * (playF, heart, gear, …) are mapped below so every existing call site draws the same set.
- * Icons are outlined at rest (`sn-icon--line`) and filled when `filled` is set or for the
- * transport glyphs (play, pause, previous, next), as the design system asks.
- *
- * Sizing: the glyph is 1em square and also carries the `ms` class, so `.x .ms { font-size }`
- * rules size it; the DS classes (.sn-btn .sn-icon, .sn-icon-btn .sn-icon…) size it inside DS parts.
+ * Icons: Material Symbols Rounded at weight 700, drawn as SVG (design/symbols.ts). `<Icon name="play_arrow" />`
+ * takes any name in that file; the older short names (playF, heart, gear…) are mapped below. The drawing is 1em
+ * square, so `.x .ms { font-size }` rules size it. New screens use `Sym` from mm/kit.tsx.
  */
 import type { CSSProperties } from 'react'
+import { SYMBOLS } from './symbols'
 
 /** old name → [Material Symbols name, filled by default] */
 const ALIASES = {
@@ -166,6 +160,9 @@ export function symbolOf(name: IconName): string {
   return a ? a[0] : name
 }
 
+/** names the set has no drawing for */
+const STAND_IN: Record<string, string> = { gps_off: 'location_on', insights: 'bar_chart', new_releases: 'album', remove_circle_outline: 'close', sd_storage: 'storage', system_update: 'download' }
+
 export interface IconProps {
   name: IconName
   /** px or CSS length; defaults to the context's size */
@@ -182,6 +179,7 @@ export function Icon({ name, size, className, style, filled, title }: IconProps)
   const a = (ALIASES as Record<string, readonly [string, boolean?]>)[name]
   const glyph = a ? a[0] : name
   const fill = filled ?? (a ? !!a[1] : false)
+  const p = SYMBOLS[glyph] ?? SYMBOLS[STAND_IN[glyph] ?? 'help']
   return (
     <span
       className={'sn-icon ms' + (fill ? '' : ' sn-icon--line') + (className ? ' ' + className : '')}
@@ -190,7 +188,9 @@ export function Icon({ name, size, className, style, filled, title }: IconProps)
       aria-hidden={title ? undefined : true}
       aria-label={title}
     >
-      {glyph}
+      <svg width="1em" height="1em" viewBox="0 -960 960 960" fill="currentColor" aria-hidden="true">
+        <path d={p?.[fill ? 1 : 0]} />
+      </svg>
     </span>
   )
 }

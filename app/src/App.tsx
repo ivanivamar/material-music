@@ -7,7 +7,8 @@ import { initNativeUpdates } from './native/updates'
 import { initBackButton } from './native/backButton'
 import { initWidget } from './native/widget'
 import { initReleaseNotifications } from './native/releaseNotify'
-import { Home } from './pages/Home'
+import { Home } from './mm/Home'
+import { useThemeOnRoot } from './mm/theme'
 import { LibraryError, LoadingLibrary, NoLibrary } from './screens/LibraryStatus'
 import { createHtmlAudioEngine } from './player/htmlEngine'
 import { createNativeEngine } from './player/nativeEngine'
@@ -34,7 +35,6 @@ import { initPlayerSync } from './sync/playerSync'
 import { initCloud } from './sync/cloud'
 import { initSettingsSync } from './sync/settingsSync'
 import { useSession } from './state/session'
-import { NowPlayingHue } from './design/NowPlayingHue'
 import { initDiscovery } from './state/discovery'
 
 /*
@@ -44,33 +44,27 @@ import { initDiscovery } from './state/discovery'
  * main stylesheet (styles/all.css).
  */
 const load = {
-  Library: () => import('./pages/library/Library'),
-  AlbumPage: () => import('./pages/library/AlbumPage'),
-  ArtistPage: () => import('./pages/library/ArtistPage'),
-  PlaylistPage: () => import('./pages/playlists/PlaylistPage'),
+  Library: () => import('./mm/Library'),
+  AlbumPage: () => import('./mm/Album'),
+  ArtistPage: () => import('./mm/Artist'),
+  PlaylistPage: () => import('./mm/Playlist'),
   MixPage: () => import('./pages/mix/MixPage'),
-  NewReleases: () => import('./pages/releases/NewReleases'),
-  Concerts: () => import('./pages/concerts/Concerts'),
-  Upload: () => import('./pages/upload/Upload'),
+  NewReleases: () => import('./mm/Releases'),
+  Concerts: () => import('./mm/Concerts'),
   Downloads: () => import('./pages/downloads/Downloads'),
-  Stats: () => import('./pages/stats/Stats'),
   Settings: () => import('./pages/settings/Settings'),
   Health: () => import('./pages/health/Health'),
-  Search: () => import('./pages/search/SearchPage'),
 }
 const Library = lazy(() => load.Library().then((m) => ({ default: m.Library })))
 const AlbumPage = lazy(() => load.AlbumPage().then((m) => ({ default: m.AlbumPage })))
 const ArtistPage = lazy(() => load.ArtistPage().then((m) => ({ default: m.ArtistPage })))
 const PlaylistPage = lazy(() => load.PlaylistPage().then((m) => ({ default: m.PlaylistPage })))
 const MixPage = lazy(() => load.MixPage().then((m) => ({ default: m.MixPage })))
-const NewReleases = lazy(() => load.NewReleases().then((m) => ({ default: m.NewReleases })))
+const NewReleases = lazy(() => load.NewReleases().then((m) => ({ default: m.Releases })))
 const Concerts = lazy(() => load.Concerts().then((m) => ({ default: m.Concerts })))
-const Upload = lazy(() => load.Upload().then((m) => ({ default: m.Upload })))
 const Downloads = lazy(() => load.Downloads().then((m) => ({ default: m.Downloads })))
-const Stats = lazy(() => load.Stats().then((m) => ({ default: m.Stats })))
 const Settings = lazy(() => load.Settings().then((m) => ({ default: m.Settings })))
 const Health = lazy(() => load.Health().then((m) => ({ default: m.Health })))
-const Search = lazy(() => load.Search().then((m) => ({ default: m.SearchPage })))
 
 // warm the page chunks once the app has settled (a failure here is retried when the page is opened)
 window.setTimeout(() => {
@@ -80,7 +74,7 @@ window.setTimeout(() => {
 // The first, local-only likes (Oct 2026, dropped): clear that old store. Liked songs now live in
 // the synced Liked songs playlist (state/playlists.ts LIKED_ID).
 try {
-  localStorage.removeItem('pelagic.likes.v1')
+  localStorage.removeItem('material-music.likes.v1')
 } catch {
   /* storage unavailable */
 }
@@ -145,23 +139,23 @@ function Page({ route }: { route: Extract<Route, { kind: 'app' }> }) {
       return <NewReleases />
     case 'concerts':
       return <Concerts />
+    // the upload popup opens over whatever page is there (AppShell)
     case 'upload':
-      return <Upload />
+      return null
     case 'downloads':
       return <Downloads />
-    case 'stats':
-      return <Stats period={route.period} />
     case 'settings':
       return <Settings />
     case 'health':
       return <Health />
-    case 'search':
-      return <Search />
+    case 'search': // the search popup opens over Home (AppShell)
+      return <Home />
   }
 }
 
 export default function App() {
   useMotionAttribute()
+  useThemeOnRoot()
   const route = useRoute()
   const session = useSession()
   const lib = useLibrary()
@@ -196,7 +190,6 @@ export default function App() {
 
   return (
     <ToastProvider className={inShell ? 'toasts-shell' : undefined}>
-      <NowPlayingHue />
       {screen}
     </ToastProvider>
   )

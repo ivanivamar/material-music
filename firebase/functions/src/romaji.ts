@@ -10,8 +10,9 @@
  *
  * Its own function (firebase.json rewrites /api/romaji/** here) because the dictionary needs more
  * memory than the `api` function has. The app caches each song's result, so a song is converted once.
- * Needs the `X-Pelagic: 1` header, like the other endpoints. Nothing is stored.
+ * Needs the `X-Material-Music: 1` header, like the other endpoints. Nothing is stored.
  */
+import { APP_HEADERS, fromApp } from './api/fromApp.ts'
 import { onRequest } from 'firebase-functions/v2/https'
 import kuromoji from 'kuromoji'
 import { toRomaji } from 'wanakana'
@@ -127,7 +128,7 @@ function cors(origin: string | undefined): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'POST, OPTIONS',
-    'access-control-allow-headers': 'x-pelagic, content-type, authorization',
+    'access-control-allow-headers': `${APP_HEADERS}, content-type, authorization`,
     'access-control-max-age': '86400',
     vary: 'Origin',
   }
@@ -139,7 +140,7 @@ export const romaji = onRequest({ region: 'europe-west1', memory: '1GiB', maxIns
   res.set('cache-control', 'no-store')
   if (req.method === 'OPTIONS') return void res.status(204).send('')
   if (req.method !== 'POST') return void res.status(405).json({ error: 'method_not_allowed' })
-  if (req.headers['x-pelagic'] !== '1') return void res.status(403).json({ error: 'forbidden' })
+  if (!fromApp((h) => req.headers[h])) return void res.status(403).json({ error: 'forbidden' })
   if (!(await caller(req.headers.authorization))) return void res.status(401).json({ error: 'unauthorized' })
   const body = (typeof req.body === 'object' && req.body) || {}
   const lines: unknown = (body as { lines?: unknown }).lines

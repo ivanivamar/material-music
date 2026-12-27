@@ -7,7 +7,7 @@ import { authCookieHeader, onRequest, parseAuthCookie, stateMatches, DRIVE_SCOPE
 
 const SITE = 'https://music.example.test'
 const env = { GOOGLE_CLIENT_ID: 'cid', GOOGLE_CLIENT_SECRET: 'secret' }
-const COOKIE = '__Host-pelagic_rt'
+const COOKIE = '__Host-material_music_rt'
 
 /** The cookie value from a Set-Cookie header ('' when it clears it). */
 function cookieOf(res: Response): { value: string; maxAge: number; header: string } | null {
@@ -70,7 +70,7 @@ test('cookie: JSON round trip, legacy plain refresh token, junk', () => {
   assert.deepEqual(parseAuthCookie(decodeURIComponent(set.split(';')[0].slice(COOKIE.length + 1))), { rt: 'R', st: 'S' })
   // only a pending sign-in: short-lived; nothing: cleared
   assert.match(authCookieHeader({ st: 'S' }), /Max-Age=900;/)
-  assert.match(authCookieHeader({}), /^__Host-pelagic_rt=; .*Max-Age=0;/)
+  assert.match(authCookieHeader({}), /^__Host-material_music_rt=; .*Max-Age=0;/)
 })
 
 test('stateMatches: exact match only', () => {
@@ -164,7 +164,7 @@ test('callback: no new refresh token keeps the old one; a grant without Drive is
 
 /* ── Helper: refresh, unchanged contract ──────────────── */
 
-const post = (action: string, cookie?: string) => call(action, { method: 'POST', cookie, headers: { 'x-pelagic': '1', origin: SITE } })
+const post = (action: string, cookie?: string) => call(action, { method: 'POST', cookie, headers: { 'x-material-music': '1', origin: SITE } })
 
 test('refresh: a legacy cookie still works and moves to the JSON form', async () => {
   const g = withGoogle((b) => ({ json: { access_token: `for-${b.get('refresh_token')}`, expires_in: 3599, scope: DRIVE_SCOPE } }))

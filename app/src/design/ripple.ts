@@ -77,6 +77,8 @@ export function installRipple() {
     (e) => {
       if (e.button > 0 || reduced()) return
       let el = e.target as HTMLElement | null
+      // the new design's parts answer presses themselves (mm/fx.ts)
+      if (el?.closest?.('.ib, .chip, .nv, .play, .card, .pill, .side, .pnav, .ptop, .fp, .psea')) return
       while (el && el !== document.body) {
         if (el.nodeType === 1 && !/^(SPAN|I|IMG|SVG|PATH|B|STRONG|EM|INPUT|TEXTAREA|SELECT)$/i.test(el.tagName)) {
           const cs = getComputedStyle(el)

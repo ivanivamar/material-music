@@ -112,12 +112,12 @@ export type PlayerSnapshot = Pick<PlayerState, 'queue' | 'index' | 'context' | '
 /** DJ intro items in the queue (step 22): `dj:intro:<sessionId>`; never a catalogue track. */
 export const isIntroId = (id: string | null | undefined): id is string => !!id && id.startsWith('dj:intro:')
 
-const KEY = 'pelagic.player.v1'
+const KEY = 'material-music.player.v1'
 /**
  * The position on its own (`{ id, p }`: the track it belongs to + seconds). It moves all the time
  * while playing, so it is saved here every few seconds instead of rewriting the whole queue under KEY.
  */
-const POS_KEY = 'pelagic.player.pos.v1'
+const POS_KEY = 'material-music.player.pos.v1'
 /** the fields saved under KEY besides the position: a change to one of them rewrites KEY */
 const SAVED: readonly (keyof PlayerState)[] = ['queue', 'index', 'context', 'volume', 'muted', 'shuffle', 'unshuffled', 'repeat']
 type Persisted = Pick<PlayerState, 'queue' | 'index' | 'context' | 'position' | 'volume' | 'muted' | 'shuffle' | 'unshuffled' | 'repeat'>

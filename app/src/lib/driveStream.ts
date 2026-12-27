@@ -16,7 +16,7 @@ function listen() {
   const sw = navigator.serviceWorker
   sw.addEventListener('message', (e: MessageEvent) => {
     const type = (e.data as { type?: string } | null)?.type
-    if (type === 'pelagic:token') {
+    if (type === 'material-music:token') {
       // after a reload the token is not in storage any more (state/session.ts): wait for the renewal
       const port = e.ports[0]
       void sessionStore.ensureToken().then(
@@ -24,7 +24,7 @@ function listen() {
         () => port?.postMessage({ token: null }),
       )
     }
-    else if (type === 'pelagic:drive-401') sessionStore.expire()
+    else if (type === 'material-music:drive-401') sessionStore.expire()
   })
   sw.startMessages()
 }
@@ -53,10 +53,10 @@ export function initDriveStream(): Promise<boolean> {
       await navigator.serviceWorker.register(`${BASE}sw.js`, { scope: BASE })
       const reg = await navigator.serviceWorker.ready
       // After a hard reload the page starts uncontrolled: ask the active worker to claim it.
-      if (!navigator.serviceWorker.controller) reg.active?.postMessage({ type: 'pelagic:claim' })
+      if (!navigator.serviceWorker.controller) reg.active?.postMessage({ type: 'material-music:claim' })
       return await waitForController(4000)
     } catch (e) {
-      console.warn('[pelagic] service worker unavailable, Drive playback will download whole files', e)
+      console.warn('[material-music] service worker unavailable, Drive playback will download whole files', e)
       return false
     }
   })()
@@ -68,5 +68,5 @@ export async function streamUrl(fileId: string, size: number, type = 'audio/flac
   if (!(await initDriveStream())) return null
   if (!navigator.serviceWorker.controller) return null
   const q = new URLSearchParams({ size: String(size || 0), type })
-  return `${BASE}__pelagic/drive/${encodeURIComponent(fileId)}?${q}`
+  return `${BASE}__material-music/drive/${encodeURIComponent(fileId)}?${q}`
 }

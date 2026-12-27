@@ -12,11 +12,15 @@
  */
 import { LocalNotifications, type LocalNotificationSchema } from '@capacitor/local-notifications'
 import { allReleases, matchProgressOf, releasesStore, type Rel } from '../state/releases'
-import { go, releaseHref } from '../shell/routes'
+import { concertsStore } from '../state/concerts'
+import { go, href, releaseHref } from '../shell/routes'
 import { isNative } from './bridge'
 
 const HOUR = 9
-const KIND = 'pelagic-release'
+const KIND = 'material-music-release'
+const SALE = 'material-music-sale'
+/** ours, also those set before the app's rename */
+const isOurs = (x: { kind?: string } | undefined) => !!x?.kind?.endsWith('-release') || x?.kind === SALE
 
 /** Stable 31-bit id from the release id. */
 function idOf(relId: string): number {
@@ -52,6 +56,13 @@ function wanted(): Map<number, LocalNotificationSchema> {
       extra: { kind: KIND, rel: rel.id, at },
     })
   }
+  // concerts: "Remind me" on a show, at the moment its tickets go on sale
+  for (const [ev, [r]] of Object.entries(concertsStore.get().doc.remind ?? {})) {
+    const at = r ? new Date(r.at).getTime() : 0
+    if (!r || !(at > now + 60_000)) continue
+    const id = idOf(`sale:${ev}`)
+    out.set(id, { id, title: `Tickets for ${r.who} are on sale`, body: r.place, schedule: { at: new Date(at), allowWhileIdle: true }, isExactNotification: false, extra: { kind: SALE, at } })
+  }
   return out
 }
 
@@ -73,10 +84,12 @@ async function reconcile() {
       perm = (await LocalNotifications.requestPermissions()).display
     }
     if (perm !== 'granted') return
-    const pending = (await LocalNotifications.getPending()).notifications.filter((n) => (n.extra as { kind?: string } | undefined)?.kind === KIND)
+    const pending = (await LocalNotifications.getPending()).notifications.filter((n) => isOurs(n.extra as { kind?: string } | undefined))
     const have = new Map(pending.map((n) => [n.id, n]))
     const cancel = pending.filter((n) => {
       const w = want.get(n.id)
+      // its moment has come: let it ring
+      if (((n.extra as { at?: number }).at ?? 0) <= Date.now()) return false
       return !w || (w.extra as { at: number }).at !== (n.extra as { at?: number }).at || w.body !== n.body
     })
     if (cancel.length) await LocalNotifications.cancel({ notifications: cancel.map((n) => ({ id: n.id })) })
@@ -98,16 +111,27 @@ export function initReleaseNotifications() {
   if (!isNative) return
   let timer = 0
   let lastDoc = releasesStore.get().doc
+  let lastSales = concertsStore.get().doc.remind
+  const soon = () => {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => void reconcile(), 3_000)
+  }
+  concertsStore.subscribe(() => {
+    const r = concertsStore.get().doc.remind
+    if (r === lastSales) return
+    lastSales = r
+    soon()
+  })
   releasesStore.subscribe(() => {
     const st = releasesStore.get()
     if (!st.loaded || st.doc === lastDoc) return
     lastDoc = st.doc
-    window.clearTimeout(timer)
-    timer = window.setTimeout(() => void reconcile(), 3_000)
+    soon()
   })
   void releasesStore.load().then(() => window.setTimeout(() => void reconcile(), 10_000))
   void LocalNotifications.addListener('localNotificationActionPerformed', (e) => {
     const x = e.notification.extra as { kind?: string; rel?: string } | undefined
-    if (x?.kind === KIND && x.rel) go(releaseHref(x.rel))
+    if (x?.kind === SALE) go(href('concerts'))
+    else if (isOurs(x) && x?.rel) go(releaseHref(x.rel))
   }).catch(() => undefined)
 }

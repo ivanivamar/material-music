@@ -1,9 +1,9 @@
 {
-  "name": "pelagic-import",
+  "name": "material-music-import",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Scans a local FLAC library and syncs it (FLAC + Opus phone copies + covers to Google Drive, catalogue to Firestore) for Pelagic.",
+  "description": "Scans a local FLAC library and syncs it (FLAC + Opus phone copies + covers to Google Drive, catalogue to Firestore) for Material Music.",
   "engines": { "node": ">=20" },
   "scripts": {
     "import": "node src/import.js",

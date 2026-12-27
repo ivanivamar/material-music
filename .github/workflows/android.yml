@@ -1,6 +1,6 @@
 # Android APK (step 7): builds the Capacitor app on every push to main that touches app/,
 # signs it with the release key and publishes it as a GitHub Release "android-<run number>"
-# with pelagic.apk attached. The app checks these releases on launch (app/src/native/updates.ts).
+# with material-music.apk attached. The app checks these releases on launch (app/src/native/updates.ts).
 #
 # Secrets (repo → Settings → Secrets and variables → Actions):
 #   PELAGIC_KEYSTORE_BASE64    base64 of secrets/pelagic-release.jks
@@ -65,15 +65,15 @@ jobs:
           KEYSTORE_B64: ${{ secrets.PELAGIC_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then echo "::error::Secret PELAGIC_KEYSTORE_BASE64 is missing"; exit 1; fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/pelagic-release.jks"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/material-music-release.jks"
 
       - name: Build the APK
         working-directory: app/android
         env:
-          PELAGIC_KEYSTORE_FILE: ${{ runner.temp }}/pelagic-release.jks
-          PELAGIC_KEYSTORE_PASSWORD: ${{ secrets.PELAGIC_KEYSTORE_PASSWORD }}
-          PELAGIC_KEY_ALIAS: pelagic
-          PELAGIC_KEY_PASSWORD: ${{ secrets.PELAGIC_KEYSTORE_PASSWORD }}
+          MATERIAL_MUSIC_KEYSTORE_FILE: ${{ runner.temp }}/material-music-release.jks
+          MATERIAL_MUSIC_KEYSTORE_PASSWORD: ${{ secrets.PELAGIC_KEYSTORE_PASSWORD }}
+          MATERIAL_MUSIC_KEY_ALIAS: pelagic # the name inside the keystore file, fixed when it was made
+          MATERIAL_MUSIC_KEY_PASSWORD: ${{ secrets.PELAGIC_KEYSTORE_PASSWORD }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease -PversionCode=${{ github.run_number }} --no-daemon --stacktrace
@@ -84,8 +84,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/pelagic.apk"
-          gh release create "android-${{ github.run_number }}" "$RUNNER_TEMP/pelagic.apk" \
+          cp android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/material-music.apk"
+          gh release create "android-${{ github.run_number }}" "$RUNNER_TEMP/material-music.apk" \
             --title "1.0.${{ github.run_number }}" \
             --notes "Android build from ${GITHUB_SHA::7}: $(git log -1 --format=%s)" \
             --target "$GITHUB_SHA"

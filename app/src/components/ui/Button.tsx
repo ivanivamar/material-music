@@ -1,11 +1,11 @@
 /**
- * Sonnar buttons (sonnar.css: .sn-btn pills, .sn-icon-btn discs). Shapes have jobs: pills are actions,
+ * Material Music buttons (material-music.css: .sn-btn pills, .sn-icon-btn discs). Shapes have jobs: pills are actions,
  * round discs are icon actions, white is the one main action of a view.
  */
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { Icon, type IconName } from '../../design/icons'
 
-/** Older variant names map onto the four Sonnar pills: primary (white), tonal (fill), outlined, text. */
+/** Older variant names map onto the four Material Music pills: primary (white), tonal (fill), outlined, text. */
 export type ButtonVariant =
   | 'filled'
   | 'primary'

@@ -1,6 +1,6 @@
 /**
  * The DJ as the UI sees it: where the run is (on / intro / session / song n of m), from the player queue.
- * The DJ itself lives in Ask Sonnar (ask/AskPanel.tsx); there is no DJ screen.
+ * The DJ itself lives in Ask Material Music (ask/AskPanel.tsx); there is no DJ screen.
  */
 import { useMemo } from 'react'
 import { djViewOf, useDj, type DjView } from './dj'

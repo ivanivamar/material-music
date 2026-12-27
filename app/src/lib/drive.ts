@@ -95,9 +95,12 @@ export async function findChild(name: string, parentId: string, folder: boolean)
   return files[0] ?? null
 }
 
+/** The app's folder in My Drive, or null. */
+export const rootFolder = (): Promise<DriveFile | null> => findChild(DRIVE_ROOT, 'root', true)
+
 /** Pelagic/library.json metadata, or null when the folder or file doesn't exist. */
 export async function findCatalogue(): Promise<DriveFile | null> {
-  const root = await findChild(DRIVE_ROOT, 'root', true)
+  const root = await rootFolder()
   if (!root) return null
   return findChild(CATALOGUE_NAME, root.id, false)
 }

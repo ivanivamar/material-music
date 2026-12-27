@@ -3,12 +3,12 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-/** Repo root (D:\pelagic) */
+/** Repo root (D:\material-music) */
 export const ROOT = path.resolve(here, '../../..');
 export const SECRETS_DIR = path.join(ROOT, 'secrets');
 export const CLIENT_FILE = path.join(SECRETS_DIR, 'client_desktop.json');
 export const TOKEN_FILE = path.join(SECRETS_DIR, 'token.json');
-export const TMP_DIR = path.join(ROOT, '.pelagic-tmp');
+export const TMP_DIR = path.join(ROOT, '.material-music-tmp');
 
 export const DEFAULTS = {
   musicDir: 'C:\\Users\\ivani\\Music',

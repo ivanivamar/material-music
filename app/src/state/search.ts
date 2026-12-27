@@ -8,7 +8,7 @@
  * When nothing matches, `suggest()` offers the closest name ("spiritbx" → Spiritbox).
  *
  * The query, filter and recent searches live in `searchStore` (query survives navigation and
- * reloads in the tab; recents in localStorage `pelagic.search.v1`). Since the Library + Search merge
+ * reloads in the tab; recents in localStorage `material-music.search.v1`). Since the Library + Search merge
  * the field lives on Library; `filter` is the results tab ('all' once a query starts).
  */
 import { useSyncExternalStore } from 'react'
@@ -17,7 +17,6 @@ import type { Playlist } from './playlists'
 import { onAccountReset } from './session'
 import { artistInfos, byName } from './views'
 import { go, replace, href } from '../shell/routes'
-import { PHONE_QUERY } from './viewport'
 
 /* ── Folding ───────────────────────────────────────────
  * Folded text starts with a space and keeps one space between words, so "starts a word" is
@@ -320,8 +319,8 @@ export interface SearchState {
   runTick: number
 }
 
-const RECENT_KEY = 'pelagic.search.v1'
-const SESSION_KEY = 'pelagic.search.session'
+const RECENT_KEY = 'material-music.search.v1'
+const SESSION_KEY = 'material-music.search.session'
 const MAX_RECENT = 8
 
 function loadRecent(): string[] {
@@ -402,18 +401,8 @@ onAccountReset(() => emit({ query: '', filter: 'all', recent: [], focusTick: sta
 /** Is the search results page showing? */
 export const onSearch = () => /^#\/search(\/|$|\?)/.test(window.location.hash || '')
 
-/**
- * / or Ctrl+K, the phone's search button: focus the search field (the desktop top bar's; on the phone the
- * search page carries it, so go there first).
- */
-export function focusLibrarySearch() {
-  if (window.matchMedia(PHONE_QUERY).matches && !onSearch()) {
-    // a fresh visit starts with an empty field (Back to a results page still brings its search back)
-    searchStore.setQuery('')
-    go(href('search'))
-  }
-  searchStore.requestFocus()
-}
+/** / or Ctrl+K: open search (the desktop field, or the phone's search screen). */
+export const focusLibrarySearch = () => searchStore.requestFocus()
 
 /** The results page's address for a query (`#/search?q=…`). */
 export const searchHref = (query: string) => (query.trim() ? `${href('search')}?q=${encodeURIComponent(query.trim())}` : href('search'))

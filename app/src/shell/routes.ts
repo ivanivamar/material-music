@@ -1,12 +1,12 @@
 /**
  * Hash routes: #/home, #/library[/artists|albums|playlists|songs], #/album/<id>, #/artist/<id>,
- * #/playlist/<id>, #/mix/<id>, #/stats[/<year>|/<year>-<month>], #/health (Library health, opened from Settings),
+ * #/playlist/<id>, #/mix/<id>, #/health (Library health, opened from Settings),
  * #/concerts[?loc|?add] (Concerts near you; ?loc opens the location picker, ?add the Add a show form) …
  */
 import { useSyncExternalStore } from 'react'
 import type { IconName } from '../design/icons'
 
-export type RouteKey = 'home' | 'search' | 'library' | 'new' | 'concerts' | 'upload' | 'downloads' | 'settings' | 'health' | 'album' | 'artist' | 'playlist' | 'stats' | 'mix'
+export type RouteKey = 'home' | 'search' | 'library' | 'new' | 'concerts' | 'upload' | 'downloads' | 'settings' | 'health' | 'album' | 'artist' | 'playlist' | 'mix'
 export type LibraryTab = 'all' | 'albums' | 'artists' | 'playlists' | 'songs'
 export const LIBRARY_TABS: LibraryTab[] = ['all', 'albums', 'artists', 'playlists', 'songs']
 
@@ -26,15 +26,13 @@ export const NAV: NavItem[] = [
 /** Pinned to the bottom of the sidebar (handoff Settings). */
 export const SETTINGS_NAV: NavItem = { key: 'settings', label: 'Settings', icon: 'gear' }
 
-type SimpleKey = Exclude<RouteKey, 'library' | 'album' | 'artist' | 'playlist' | 'stats' | 'mix'>
+type SimpleKey = Exclude<RouteKey, 'library' | 'album' | 'artist' | 'playlist' | 'mix'>
 const KEYS = new Set<string>(['home', 'search', 'new', 'concerts', 'upload', 'downloads', 'settings', 'health'])
 
 export type Route =
   | { kind: 'app'; key: SimpleKey; path: string }
   | { kind: 'app'; key: 'library'; tab: LibraryTab | null; path: string }
   | { kind: 'app'; key: 'album' | 'artist' | 'playlist' | 'mix'; id: string; path: string }
-  /** listening stats (step 21); `period` = "2026" / "2026-10", null = the latest */
-  | { kind: 'app'; key: 'stats'; period: string | null; path: string }
 
 function parse(hash: string): Route {
   const path = hash.replace(/^#\/?/, '').split('?')[0]
@@ -52,7 +50,6 @@ function parse(hash: string): Route {
     }
     return { kind: 'app', key: head, id, path }
   }
-  if (head === 'stats') return { kind: 'app', key: 'stats', period: rest[0] || null, path }
   if (KEYS.has(path)) return { kind: 'app', key: path as SimpleKey, path }
   return { kind: 'app', key: 'home', path: 'home' }
 }
@@ -83,8 +80,6 @@ export const playlistHref = (id: string) => `#/playlist/${encodeURIComponent(id)
 export const mixHref = (id: string) => `#/mix/${encodeURIComponent(id)}`
 /** New releases with one release's detail open (reminder toast / notification) */
 export const releaseHref = (id: string) => `#/new?rel=${encodeURIComponent(id)}`
-/** `period`: "2026" / "2026-10" (state/stats.ts periodKey) */
-export const statsHref = (period?: string) => (period ? `#/stats/${period}` : '#/stats')
 
 export function navigate(key: RouteKey) {
   window.location.hash = `/${key}`

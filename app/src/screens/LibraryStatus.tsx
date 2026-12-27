@@ -5,12 +5,12 @@
  *                   artists' new releases, look up missing lyrics), then Start listening
  *   NoLibrary       nothing in Drive yet: "No music here yet"
  *   LibraryError    the library couldn't be read
- * Sonnar reads its own folder (My Drive / Pelagic), so there is no folder to pick: "Your music" is done once it's found.
+ * Material Music reads its own folder (My Drive / Pelagic), so there is no folder to pick: "Your music" is done once it's found.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Art, Button, Glow, Toggle } from '../components/ui'
 import { Icon } from '../design/icons'
-import { SonnarMark } from '../components/Logo'
+import { MaterialMusicMark } from '../components/Logo'
 import { libraryStats, libraryStore, useLibrary, type Catalogue } from '../state/library'
 import { useMotion } from '../state/motion'
 import { sessionStore, useSession } from '../state/session'
@@ -18,7 +18,7 @@ import { useIsPhone } from '../state/viewport'
 import { settingsStore, useSettings } from '../state/settings'
 import { concertsStore, searchCities, useConcerts, type City } from '../state/concerts'
 import { releasesStore, useReleases } from '../state/releases'
-import { Avatar } from '../pages/AccountMenu'
+import { Avatar } from '../mm/Sidebar'
 import { albumInfos } from '../state/views'
 
 const fmtN = (n: number) => n.toLocaleString('en-GB')
@@ -56,8 +56,8 @@ function FirstRun({ step, children }: { step: 'folder' | 'scan' | 'setup' | 'emp
       <Glow className="sn-fr-glow" />
       <header className="sn-fr-top">
         <div className="sn-auth-brand">
-          <SonnarMark size={28} />
-          <span>Sonnar</span>
+          <MaterialMusicMark size={28} />
+          <span>Material Music</span>
         </div>
         <ol className="sn-fr-steps">
           {steps.map((s, i) => (
@@ -253,8 +253,8 @@ export function NoLibrary() {
         <h1>No music here yet</h1>
         <p className="sn-fr-sub">
           {phone
-            ? 'There is no Sonnar library on this account yet. Open Sonnar on a computer to add your albums, then check again.'
-            : 'There is no Sonnar library on this account yet. Add your albums on the Upload page or with the importer on your computer, then check again.'}
+            ? 'There is no Material Music library on this account yet. Open Material Music on a computer to add your albums, then check again.'
+            : 'There is no Material Music library on this account yet. Add your albums on the Upload page or with the importer on your computer, then check again.'}
         </p>
         <div className="sn-fr-acts is-center">
           <Button variant="outlined" icon="switch_account" disabled={pending} onClick={() => void sessionStore.signIn({ switchAccount: true })}>
@@ -280,7 +280,7 @@ export function LibraryError() {
           <Icon name="cloud_off" />
         </div>
         <h1>Couldn’t reach your library</h1>
-        <p className="sn-fr-sub">Sonnar couldn’t load your library from the cloud. Check your connection and try again.</p>
+        <p className="sn-fr-sub">Material Music couldn’t load your library from the cloud. Check your connection and try again.</p>
         {error && <p className="sn-fr-fine">{error}</p>}
         <div className="sn-fr-acts is-center">
           <Button variant="outlined" icon="switch_account" disabled={pending} onClick={() => void sessionStore.signIn({ switchAccount: true })}>

@@ -11,7 +11,7 @@
 import { whenCloud } from './cloud'
 
 export async function apiHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { 'X-Pelagic': '1', ...extra }
+  const headers: Record<string, string> = { 'X-Material-Music': '1', ...extra }
   try {
     if (!(await whenCloud())) return headers
     const { idToken } = await import('./firebase')

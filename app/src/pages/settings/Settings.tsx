@@ -1,5 +1,5 @@
 /**
- * Settings (handoff `Settings.dc.html`, DJ section from the DJ handoff; original Pelagic design, rolled
+ * Settings (handoff `Settings.dc.html`, DJ section from the DJ handoff; original Material Music design, rolled
  * back from Material in Nov 2026). Everything saves the moment it changes; there is no Save button.
  *
  * Desktop: a 200px sticky column (SAVED AUTOMATICALLY · Settings · section list with a glowing dot on
@@ -368,7 +368,7 @@ function AccountSection() {
             </Act>
           </>
         }
-        below={c.box('Sign out? Sonnar forgets this library on this device until you sign in again.', 'Sign out', () => {
+        below={c.box('Sign out? Material Music forgets this library on this device until you sign in again.', 'Sign out', () => {
           sessionStore.signOut()
           toast.show({ icon: 'check', text: 'Signed out.' })
         })}
@@ -744,7 +744,7 @@ function DownloadsSection() {
                   <span className="other" style={{ width: pct(other) }} />
                 </div>
                 <div className="sn-t-caption sn-t-faint">
-                  <span>Sonnar {used ? fmtBytes(used) : '0 MB'}</span>
+                  <span>Material Music {used ? fmtBytes(used) : '0 MB'}</span>
                   <span>{fmtBytes(n.free)} FREE</span>
                 </div>
               </div>
@@ -992,7 +992,7 @@ function AboutSection() {
     <SectionGroup label="About">
       <Row
         label="Version"
-        hint={pwa.updateReady ? 'A new version is ready' : apk.available ? `Sonnar ${apk.available.versionName} is available` : undefined}
+        hint={pwa.updateReady ? 'A new version is ready' : apk.available ? `Material Music ${apk.available.versionName} is available` : undefined}
         dot={pwa.updateReady || !!apk.available}
         control={
           pwa.updateReady ? (
@@ -1006,7 +1006,7 @@ function AboutSection() {
       />
       {pwa.canInstall && !pwa.installed && !isNative && (
         <Row
-          label="Install Sonnar as an app"
+          label="Install Material Music as an app"
           hint="Opens in its own window"
           control={<Act onClick={() => void appUpdate.install()}>Install</Act>}
         />

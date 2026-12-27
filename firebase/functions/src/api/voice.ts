@@ -15,13 +15,14 @@
  * day (counted per function instance — at most 3 — unless a store is passed as DJ_VOICE_KV);
  * and the Google Cloud project has a lowered quota + a €1 budget alert.
  *
- * Needs the `X-Pelagic: 1` header (like the other helpers). The Android app calls it from
+ * Needs the `X-Material-Music: 1` header (like the other helpers). The Android app calls it from
  * https://localhost, so that origin gets CORS headers.
  *
  * Setup: Google Cloud project → enable "Cloud Text-to-Speech API" → Credentials → API key
  * restricted to that API → `firebase functions:secrets:set GOOGLE_TTS_API_KEY` → deploy the function
  * (the Firebase workflow does it on push). Default voice en-US-Chirp3-HD-Charon.
  */
+import { APP_HEADERS, fromApp } from './fromApp.ts'
 import { caller } from './guard.ts'
 
 interface Kv {
@@ -70,7 +71,7 @@ function cors(request: Request): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'GET, POST, OPTIONS',
-    'access-control-allow-headers': 'content-type, x-pelagic, authorization',
+    'access-control-allow-headers': `content-type, ${APP_HEADERS}, authorization`,
     'access-control-max-age': '86400',
     vary: 'Origin',
   }
@@ -133,7 +134,7 @@ async function synthesize(key: string, text: string, voice: string): Promise<{ a
 export async function onRequest({ request, env, params }: Ctx): Promise<Response> {
   const action = Array.isArray(params.action) ? params.action[0] : params.action
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request) })
-  if (request.headers.get('x-pelagic') !== '1') return json(request, { error: 'forbidden' }, 403)
+  if (!fromApp((h) => request.headers.get(h))) return json(request, { error: 'forbidden' }, 403)
   if (!(await caller(request.headers.get('authorization')))) return json(request, { error: 'unauthorized' }, 401)
   const key = env.GOOGLE_TTS_API_KEY?.trim()
   const fallbackVoice = env.TTS_VOICE?.trim() && VOICES.has(env.TTS_VOICE.trim()) ? env.TTS_VOICE.trim() : DEFAULT_VOICE

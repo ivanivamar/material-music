@@ -145,7 +145,7 @@ export function useActions(): ActionsState {
 
 /* ── Drag tracks onto a sidebar playlist ───────────── */
 
-export const DRAG_MIME = 'application/x-pelagic-tracks'
+export const DRAG_MIME = 'application/x-material-music-tracks'
 
 /** Props for a draggable row / card carrying track ids (desktop only: nothing on touch screens). */
 export function trackDrag(ids: () => string[], label: string) {

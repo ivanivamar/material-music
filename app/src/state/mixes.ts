@@ -83,7 +83,7 @@ export function findMix(id: string, nowMs = Date.now()): MixPlan | null {
 
 /* ── What a mix link was (expired page) ────────────── */
 
-const SEEN_KEY = 'pelagic.mixes.seen.v1'
+const SEEN_KEY = 'material-music.mixes.seen.v1'
 export interface SeenMix {
   n?: number
   title: string

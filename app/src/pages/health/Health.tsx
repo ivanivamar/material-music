@@ -17,7 +17,7 @@ import { Art, Button, Chip, IconButton, QualityBadge, Skeleton, StickyTitle, for
 import { Icon, type IconName } from '../../design/icons'
 import { AuthError } from '../../lib/drive'
 import { removeFromLibraryOp } from '../../actions/ops'
-import { albumHref, go, href } from '../../shell/routes'
+import { albumHref } from '../../shell/routes'
 import {
   cancelLyrics,
   coverCandidates,
@@ -42,6 +42,7 @@ import {
   type YearSuggestion,
 } from '../../state/health'
 import { useGenres } from '../../state/genres'
+import { uploadUi } from '../../mm/uploadUi'
 import { useLibrary, type Album, type Catalogue, type Track } from '../../state/library'
 import { playerStore } from '../../state/player'
 import { useIsPhone } from '../../state/viewport'
@@ -73,7 +74,7 @@ const KINDS: Record<IssueKind, KindDef> = {
     icon: 'lyrics',
     title: 'Missing lyrics',
     of: 'songs',
-    hint: 'Songs with no lyrics in the file. Sonnar looks them up on LRCLIB, synced to the music where it can.',
+    hint: 'Songs with no lyrics in the file. Material Music looks them up on LRCLIB, synced to the music where it can.',
     clear: ['Every song has lyrics', 'Or is marked as instrumental.'],
   },
   genre: {
@@ -935,7 +936,7 @@ function BitrateRow({ track, why, c, phone }: { track: Track; why: string; c: Ca
           size="sm"
           icon={phone ? undefined : 'upload'}
           onClick={() => {
-            go(href('upload'))
+            uploadUi.show()
             toast.show({ icon: 'upload', text: `Drop a better copy of “${track.title}”`, meta: 'Replacing keeps your plays, likes and playlists', duration: 7000 })
           }}
         >

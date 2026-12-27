@@ -1,6 +1,6 @@
 /**
  * Android app bridge (step 7). `isNative` is true inside the Capacitor APK; everything native goes
- * through one plugin, PelagicNative (android/app/src/main/java/com/ivan/pelagic/PelagicNativePlugin.java).
+ * through one plugin, MaterialMusicNative (android/app/src/main/java/com/ivan/materialmusic/MaterialMusicNativePlugin.java).
  *
  * In a browser `isNative` is false and none of these methods are called.
  */
@@ -17,7 +17,7 @@ export interface NativeAppInfo {
   versionCode: number
 }
 
-interface PelagicNativePlugin {
+interface MaterialMusicNativePlugin {
   /**
    * Google authorization for the Drive scope (Play services AuthorizationClient).
    * interactive=false never shows UI: it rejects with code "needs_consent" if the user must act.
@@ -31,7 +31,7 @@ interface PelagicNativePlugin {
   openUrl(opts: { url: string }): Promise<void>
 }
 
-export const PelagicNative = registerPlugin<PelagicNativePlugin>('PelagicNative')
+export const MaterialMusicNative = registerPlugin<MaterialMusicNativePlugin>('MaterialMusicNative')
 
 /* ── Native player (phase C) ─────────────────────────── */
 
@@ -73,7 +73,7 @@ export interface NativePlayerError {
   message: string
 }
 
-interface PelagicPlayerPlugin {
+interface MaterialMusicPlayerPlugin {
   setAuth(opts: { email: string | null; token: string | null; expiresAt: number }): Promise<void>
   clearAuth(): Promise<void>
   setQueue(opts: { items: NativeQueueItem[]; index: number; positionMs?: number; play: boolean; keepCurrent: boolean; repeat: 'off' | 'all' | 'one' }): Promise<void>
@@ -90,8 +90,8 @@ interface PelagicPlayerPlugin {
   addListener(event: 'error', cb: (e: NativePlayerError) => void): Promise<PluginListenerHandle>
 }
 
-/** ExoPlayer + MediaSessionService (android/…/PelagicPlayerPlugin.java, PelagicPlaybackService.java). */
-export const PelagicPlayer = registerPlugin<PelagicPlayerPlugin>('PelagicPlayer')
+/** ExoPlayer + MediaSessionService (android/…/MaterialMusicPlayerPlugin.java, MaterialMusicPlaybackService.java). */
+export const MaterialMusicPlayer = registerPlugin<MaterialMusicPlayerPlugin>('MaterialMusicPlayer')
 
 /* ── Offline downloads (phase D) ─────────────────────── */
 
@@ -125,13 +125,13 @@ export interface NativeDownloadState {
   network: 'wifi' | 'cellular' | 'none'
   /** the worker stopped: no space left, or no Drive token */
   error: 'storage' | 'auth' | null
-  /** bytes: Pelagic's files, free and total on the phone's storage */
+  /** bytes: Material Music's files, free and total on the phone's storage */
   used: number
   free: number
   total: number
 }
 
-interface PelagicDownloadsPlugin {
+interface MaterialMusicDownloadsPlugin {
   /** The complete list of Drive files to keep offline: the rest is deleted, missing ones downloaded. */
   sync(opts: { items: NativeDownloadItem[]; wifiOnly: boolean }): Promise<NativeDownloadState>
   state(): Promise<NativeDownloadState>
@@ -143,7 +143,7 @@ interface PelagicDownloadsPlugin {
 }
 
 /** WorkManager downloads into the app's storage (android/…/Offline.java, DownloadWorker.java). */
-export const PelagicDownloads = registerPlugin<PelagicDownloadsPlugin>('PelagicDownloads')
+export const MaterialMusicDownloads = registerPlugin<MaterialMusicDownloadsPlugin>('MaterialMusicDownloads')
 
 /* ── Home screen widget ──────────────────────────────── */
 
@@ -171,11 +171,11 @@ export interface WidgetInfo {
   picks: WidgetPick[]
 }
 
-interface PelagicWidgetPlugin {
+interface MaterialMusicWidgetPlugin {
   setInfo(info: WidgetInfo): Promise<void>
   /** a widget tap the app performs: open, shuffle, repeat, dj, mix:<id>, radio:<id>, shuffle-all */
   addListener(event: 'action', cb: (e: { action: string }) => void): Promise<PluginListenerHandle>
 }
 
-/** The "Now playing" home screen widget (android/…/PelagicWidget*.java, Widget*.java). */
-export const PelagicWidget = registerPlugin<PelagicWidgetPlugin>('PelagicWidget')
+/** The "Now playing" home screen widget (android/…/MaterialMusicWidget*.java, Widget*.java). */
+export const MaterialMusicWidget = registerPlugin<MaterialMusicWidgetPlugin>('MaterialMusicWidget')

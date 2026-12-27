@@ -196,7 +196,7 @@ export function withTimeout<T>(p: Promise<T>, ms = 25_000): Promise<T> {
 
 /* ── Migration from the Drive JSON files ────────────── */
 
-const MIGRATED_KEY = 'pelagic.cloud.migrated.v1'
+const MIGRATED_KEY = 'material-music.cloud.migrated.v1'
 
 function migratedHere(): Record<string, CloudStoreName[]> {
   try {

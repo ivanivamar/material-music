@@ -6,7 +6,7 @@
  * Download) or the whole library. Albums can be left out of an artist / library
  * pin (`excluded`). From the pins and the catalogue the store derives the exact list of Drive files
  * — each album's cover, then its tracks in the chosen quality (Opus 160, or the original FLAC) — and
- * hands that complete list to the native side (PelagicDownloads.sync). Native deletes anything not
+ * hands that complete list to the native side (MaterialMusicDownloads.sync). Native deletes anything not
  * listed and a WorkManager job fetches what's missing, in list order, with the app closed too.
  *
  * Playback needs nothing from here: the native player plays a stored copy of a Drive file whenever
@@ -16,11 +16,11 @@
  * switch). While an album switches quality, the copy already on the phone is kept in the list (`plan.keep`)
  * until its replacement has arrived, so the album stays playable offline the whole time.
  *
- * Persisted in localStorage `pelagic.downloads.v1` (pins, quality, per-album quality, Wi-Fi only). In the browser
+ * Persisted in localStorage `material-music.downloads.v1` (pins, quality, per-album quality, Wi-Fi only). In the browser
  * (`isNative` false) the store stays empty and the UI shows no download controls.
  */
 import { useSyncExternalStore } from 'react'
-import { isNative, PelagicDownloads, type NativeDownloadItem, type NativeDownloadProgress, type NativeDownloadState } from '../native/bridge'
+import { isNative, MaterialMusicDownloads, type NativeDownloadItem, type NativeDownloadProgress, type NativeDownloadState } from '../native/bridge'
 import { libraryStore, tracksByAlbum, type Catalogue, type Track } from './library'
 import { historyStore } from './history'
 import { playlistsStore, type Playlist } from './playlists'
@@ -41,7 +41,7 @@ export interface Prefs {
   wifiOnly: boolean
 }
 
-const KEY = 'pelagic.downloads.v1'
+const KEY = 'material-music.downloads.v1'
 const DEFAULT_PREFS: Prefs = { pins: [], excluded: [], quality: 'opus', albumQuality: {}, wifiOnly: true }
 
 function loadPrefs(): Prefs {
@@ -307,7 +307,7 @@ function schedulePush(delay = 300) {
   if (syncTimer !== null) window.clearTimeout(syncTimer)
   syncTimer = window.setTimeout(() => {
     syncTimer = null
-    void PelagicDownloads.sync({ items: state.plan.items, wifiOnly: state.prefs.wifiOnly })
+    void MaterialMusicDownloads.sync({ items: state.plan.items, wifiOnly: state.prefs.wifiOnly })
       .then((s) => {
         applyNative(s)
         if (state.syncError) set({ syncError: null })
@@ -329,14 +329,14 @@ let started = false
 function start() {
   if (started || !isNative) return
   started = true
-  void PelagicDownloads.addListener('progress', (p) => {
+  void MaterialMusicDownloads.addListener('progress', (p) => {
     progress = p
     emitProgress()
   })
-  void PelagicDownloads.addListener('changed', () => {
-    void PelagicDownloads.state().then(applyNative).catch(() => {})
+  void MaterialMusicDownloads.addListener('changed', () => {
+    void MaterialMusicDownloads.state().then(applyNative).catch(() => {})
   })
-  void PelagicDownloads.state()
+  void MaterialMusicDownloads.state()
     .then(applyNative)
     .catch(() => {
       nativeUnknown = true
@@ -367,7 +367,7 @@ function start() {
     historyWasReady = ready
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void PelagicDownloads.state().then(applyNative).catch(() => {})
+    if (document.visibilityState === 'visible') void MaterialMusicDownloads.state().then(applyNative).catch(() => {})
   })
 }
 
@@ -408,7 +408,7 @@ export const downloadsStore = {
     if (!isNative) return
     if (!askedNotifications) {
       askedNotifications = true
-      void PelagicDownloads.askNotifications().catch(() => {})
+      void MaterialMusicDownloads.askNotifications().catch(() => {})
     }
     updatePrefs((p) => {
       const pins = p.pins.filter((x) => !(x.kind === kind && x.id === id))
@@ -489,10 +489,10 @@ export const downloadsStore = {
     updatePrefs((p) => ({ ...p, wifiOnly }))
   },
   setPaused(paused: boolean) {
-    void PelagicDownloads.setPaused({ paused }).then(applyNative).catch(() => {})
+    void MaterialMusicDownloads.setPaused({ paused }).then(applyNative).catch(() => {})
   },
   retryFailed() {
-    void PelagicDownloads.retryFailed().then(applyNative).catch(() => {})
+    void MaterialMusicDownloads.retryFailed().then(applyNative).catch(() => {})
   },
 }
 

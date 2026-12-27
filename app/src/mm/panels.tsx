@@ -1,0 +1,618 @@
+/**
+ * The popups over the player: Up next, Lyrics, Play on and the DJ. Desktop: over the bar's right end;
+ * phone: the same sections as sheets (mm/PhoneShell.tsx puts a scrim before them and makes them draggable).
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { createPlaylist, setLike } from '../actions/ops'
+import { formatTime, useToast } from '../components/ui'
+import { lineAt, parseLyrics } from '../lib/lrc'
+import { lyricsScript, useRomaji } from '../lib/romaji'
+import { typeCounts, type DjType } from '../dj/engine'
+import { contextLine } from '../nowplaying/player'
+import { href } from '../shell/routes'
+import { djIntroInfo, djLearned, djLibrary, djStore, useDj } from '../state/dj'
+import { useDjView } from '../state/djUi'
+import { useLibrary } from '../state/library'
+import { useIsLiked } from '../state/likes'
+import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
+import { isIntroId, playerStore, usePlayer, usePlayerPosition, type RemoteDevice } from '../state/player'
+import { albumOf, isPreviewId, trackOf } from '../state/previews'
+import { settingsStore, useSettings } from '../state/settings'
+import { useIsPhone } from '../state/viewport'
+import { syncStore, useSync } from '../sync/playerSync'
+import { actions } from '../actions/actions'
+import { still } from './fx'
+import { Chip, Eq3, Ib, SwitchRow, Sym, Thumb, cx, sx } from './kit'
+import { usePlayPause } from '../nowplaying/parts'
+
+const close = () => nowPlayingStore.closePanel()
+
+function Panel({ label, origin, head, title = label, children, className }: { label: string; origin: string; head?: ReactNode; title?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cx('pill sheet', className)} role="dialog" aria-label={label} style={{ transformOrigin: `${origin} 100%` }}>
+      <header style={sx('display: flex; align-items: center; padding: 14px 14px 0 26px; flex: none')}>
+        {typeof title === 'string' ? <h2 style={H2}>{title}</h2> : title}
+        {head}
+        <Ib label="Close" icon="close" onClick={close} />
+      </header>
+      {children}
+    </section>
+  )
+}
+const H2 = sx('flex: 1; margin: 0; font-size: 22px; font-weight: 400')
+
+export function PlayerPanels() {
+  const { panel } = useNowPlayingUi()
+  if (panel === 'queue') return <UpNext />
+  if (panel === 'lyrics') return <LyricsPanel />
+  if (panel === 'devices') return <Devices />
+  if (panel === 'dj') return <DjPanel />
+  return null
+}
+
+/* ── Up next ────────────────────────────────────────── */
+
+/** rows drawn around the current song (a whole library can be queued) */
+const BEFORE = 30
+const AFTER = 200
+
+function UpNext() {
+  const p = usePlayer()
+  const { data } = useLibrary()
+  const toast = useToast()
+  const list = useRef<HTMLDivElement>(null)
+  const held = useRef<number | null>(null)
+  const [drag, setDrag] = useState<{ i: number; dy: number; to: number } | null>(null)
+  const [settle, setSettle] = useState(false)
+  const from = Math.max(0, p.index - BEFORE)
+  const rows = p.queue.slice(from, p.index + 1 + AFTER).map((id, i) => ({ id, abs: from + i }))
+  const more = p.queue.length - (from + rows.length)
+  const label = contextLine(p.context).label
+  const phone = useIsPhone()
+
+  // the current song near the top: at once when it opens, gliding when the song changes
+  const first = useRef(true)
+  useLayoutEffect(() => {
+    const b = list.current
+    const e = b?.querySelector<HTMLElement>('.qr.cur')
+    if (b && e) b.scrollTo({ top: Math.max(0, e.offsetTop - 64), behavior: first.current || still() ? 'auto' : 'smooth' })
+    first.current = false
+  }, [p.index, p.queue.length])
+
+  const height = (abs: number) => (abs === p.index ? 80 : 60)
+  const shift = (a: number, b: number) => {
+    if (a !== b && b >= 0 && b < p.queue.length) playerStore.move(a, b)
+    setDrag(null)
+    setSettle(true)
+    window.setTimeout(() => setSettle(false), 60)
+  }
+  const move = (e: ReactPointerEvent) => {
+    if (!drag || held.current === null) return
+    const dy = e.clientY - held.current
+    const d = dy < 0 ? -1 : 1
+    let left = Math.abs(dy)
+    let to = drag.i
+    while (to + d >= from && to + d < from + rows.length) {
+      const h = height(to + d)
+      if (left < h / 2) break
+      left -= h
+      to += d
+    }
+    setDrag({ ...drag, dy, to })
+  }
+  const drop = () => {
+    held.current = null
+    if (drag) shift(drag.i, drag.to)
+  }
+
+  return (
+    <Panel
+      label="Up next"
+      origin="71%"
+      head={
+        p.queue.length > 0 && (
+          <Ib
+            label="Save as playlist"
+            icon="playlist_add"
+            onClick={() =>
+              createPlaylist(
+                toast,
+                `${label} queue`,
+                p.queue.filter((id) => !!data?.tracks[id]),
+                false,
+              )
+            }
+          />
+        )
+      }
+    >
+      <p style={sx('margin: 0 26px 16px; color: var(--q); font-size: 15px')}>{p.queue.length ? `From ${label}, ${p.queue.length.toLocaleString('en-US')} ${p.queue.length === 1 ? 'song' : 'songs'}` : 'Play something and what comes next shows up here.'}</p>
+      <div className={cx('qs', settle && 'drop', drag && 'busy2')} ref={list}>
+        {rows.map(({ id, abs }) => {
+          let tf = 'none'
+          if (drag) {
+            if (abs === drag.i) tf = `translateY(${drag.dy}px)`
+            else if (drag.i < drag.to && abs > drag.i && abs <= drag.to) tf = 'translateY(-60px)'
+            else if (drag.to < drag.i && abs >= drag.to && abs < drag.i) tf = 'translateY(60px)'
+          }
+          return (
+            <QueueRow
+              key={`${abs}:${id}`}
+              id={id}
+              abs={abs}
+              state={abs === p.index ? 'cur' : abs < p.index ? 'old' : ''}
+              held={drag?.i === abs}
+              tf={tf}
+              phone={phone}
+              grab={(e) => {
+                e.preventDefault()
+                e.currentTarget.setPointerCapture(e.pointerId)
+                held.current = e.clientY
+                setDrag({ i: abs, dy: 0, to: abs })
+              }}
+              move={move}
+              drop={drop}
+              onKey={(e) => {
+                if (abs === p.index) return
+                if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                  e.preventDefault()
+                  shift(abs, abs + (e.key === 'ArrowUp' ? -1 : 1))
+                }
+                if (e.key === 'Delete') playerStore.remove(abs)
+              }}
+            />
+          )
+        })}
+        {p.queue.length > 0 && <p style={sx('margin: 12px 16px 16px; color: var(--q); font-size: 15px')}>{more > 0 ? `And ${more.toLocaleString('en-US')} more songs` : 'Nothing after this one.'}</p>}
+      </div>
+    </Panel>
+  )
+}
+
+function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, onKey }: { id: string; abs: number; state: 'cur' | 'old' | ''; held: boolean; tf: string; phone: boolean; grab: (e: ReactPointerEvent<HTMLButtonElement>) => void; move: (e: ReactPointerEvent) => void; drop: () => void; onKey: (e: KeyboardEvent) => void }) {
+  const { data } = useLibrary()
+  const p = usePlayer()
+  const liked = useIsLiked(id)
+  const toast = useToast()
+  const t = trackOf(data, id)
+  if (!t) return null
+  const cur = state === 'cur'
+  return (
+    <div className={cx('qr', state, held && 'held')} data-i={abs} onKeyDown={onKey} style={{ transform: tf }} onContextMenu={(e) => (phone ? e.preventDefault() : actions.menu({ kind: 'track', trackId: id }, e))}>
+      {!cur && (
+        <button type="button" className="grip" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} aria-label={`Move ${t.title}, use Alt and the arrow keys`}>
+          <Sym name="drag_indicator" size={22} />
+        </button>
+      )}
+      <button type="button" className="qm" onClick={() => (cur ? playerStore.toggle() : playerStore.jump(abs))} aria-label={`Play ${t.title}`} aria-current={cur || undefined}>
+        <Thumb pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
+        <span className="qx">
+          <span className="el">{t.title}</span>
+          <span className="el q2">
+            {cur && p.playing && <Eq3 style={{ marginRight: 8 }} />}
+            {t.artist}
+          </span>
+        </span>
+      </button>
+      <span className="qt">{t.duration ? formatTime(t.duration) : ''}</span>
+      <span className="qa">
+        {!isPreviewId(id) && <Ib label={`Like ${t.title}`} icon={liked ? 'favorite-fill' : 'favorite'} size={22} fx="heart" on={liked} onClick={() => setLike(toast, id, !liked, { quiet: true })} />}
+        {!cur && <Ib label={`Remove ${t.title}`} icon="close" size={22} onClick={() => playerStore.remove(abs)} />}
+      </span>
+    </div>
+  )
+}
+
+/* ── Lyrics ─────────────────────────────────────────── */
+
+function LyricsPanel() {
+  const p = usePlayer()
+  const { data } = useLibrary()
+  const phone = useIsPhone()
+  const t = p.index >= 0 ? trackOf(data, p.queue[p.index]) : undefined
+  const lyrics = useMemo(() => parseLyrics(t?.lyrics), [t?.lyrics])
+  return (
+    <Panel label="Lyrics" origin="61%" head={phone && t ? <PlayIb /> : null}>
+      {t && (
+        <p style={sx('margin: 0 26px 8px; color: var(--q); font-size: 15px')}>
+          {t.title}, {t.artist}
+        </p>
+      )}
+      {t && lyrics ? (
+        <Lines key={t.id} lines={lyrics.lines} synced={lyrics.synced} />
+      ) : (
+        <div style={sx('padding: 28px 26px 36px')}>
+          <p style={sx('margin: 0; font-size: 26px; line-height: 1.25; font-weight: 500')}>{t ? 'No lyrics for this song' : 'Nothing is playing'}</p>
+          <p style={sx('margin: 10px 0 24px; color: var(--q); font-size: 16px')}>{t ? 'Library health can look them up on LRCLIB.' : 'Lyrics show up here while a song plays.'}</p>
+          {t && (
+            <Chip
+              onClick={() => {
+                nowPlayingStore.closeAndGo(href('health'))
+              }}
+            >
+              Open Library health
+            </Chip>
+          )}
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+const PlayIb = () => {
+  const p = usePlayer()
+  const press = usePlayPause()
+  const on = p.playing || p.buffering
+  return <Ib label={on ? 'Pause' : 'Play'} icon={on ? 'pause-fill' : 'play_arrow-fill'} size={26} onClick={press} />
+}
+
+/** How far the wheel or a finger pushes the sung line away before it comes back (ms). */
+const FREE = 4000
+
+function Lines({ lines, synced }: { lines: { time: number; text: string }[]; synced: boolean }) {
+  const pos = usePlayerPosition()
+  const p = usePlayer()
+  const { romaji } = useSettings()
+  const texts = useMemo(() => lines.map((l) => l.text), [lines])
+  const script = useMemo(() => lyricsScript(texts), [texts])
+  const roma = useRomaji(texts, romaji)
+  const box = useRef<HTMLDivElement>(null)
+  const free = useRef(0)
+  const anchor = useRef({ pos, at: performance.now() })
+  if (anchor.current.pos !== pos) anchor.current = { pos, at: performance.now() }
+  const [now, setNow] = useState(() => (synced ? lineAt(lines, pos) : -1))
+
+  // the engine reports ~4 times a second: between reports the clock carries the line on
+  useEffect(() => {
+    if (!synced) return
+    if (!p.playing) return setNow(lineAt(lines, pos))
+    let raf = 0
+    const tick = () => {
+      const a = anchor.current
+      setNow(lineAt(lines, a.pos + Math.min(1, (performance.now() - a.at) / 1000) + 0.05))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [lines, synced, p.playing, p.playing ? 0 : pos])
+
+  const see = (hard: boolean) => {
+    const b = box.current
+    if (!b || !synced) return
+    const e = b.querySelector<HTMLElement>('.now')
+    b.scrollTo({ top: e ? e.offsetTop - b.clientHeight * 0.34 : 0, behavior: hard || still() ? 'auto' : 'smooth' })
+  }
+  const opened = useRef(false)
+  useLayoutEffect(() => {
+    if (opened.current && Date.now() < free.current) return
+    see(!opened.current)
+    opened.current = true
+  }, [now, roma.status])
+  useEffect(() => {
+    const t = window.setInterval(() => {
+      if (!free.current || Date.now() < free.current) return
+      free.current = 0
+      see(false)
+    }, 500)
+    return () => window.clearInterval(t)
+  })
+  const browse = () => {
+    free.current = Date.now() + FREE
+  }
+  return (
+    <>
+      <div className={cx('ly', synced ? 'sync' : 'plain')} ref={box} onWheel={browse} onPointerDown={browse}>
+        {lines.map((l, i) =>
+          l.text ? (
+            <button
+              key={i}
+              type="button"
+              className={!synced ? '' : i === now ? 'now' : i < now ? 'past' : ''}
+              aria-current={i === now || undefined}
+              tabIndex={synced ? undefined : -1}
+              onClick={() => {
+                if (!synced) return
+                free.current = 0
+                playerStore.seek(l.time + 0.01)
+                if (!playerStore.get().playing) playerStore.toggle()
+              }}
+            >
+              <span className="el2">{l.text}</span>
+              {roma.status === 'ready' && roma.lines[i] && (
+                <span className="ro" lang="und-Latn">
+                  {roma.lines[i]}
+                </span>
+              )}
+            </button>
+          ) : (
+            <div key={i} aria-hidden style={{ height: 14 }} className={i === now ? 'now' : undefined} />
+          ),
+        )}
+      </div>
+      <footer style={sx('display: flex; align-items: center; min-height: 64px; padding: 0 14px 6px 26px')}>
+        <span style={sx('flex: 1; color: var(--q); font-size: 15px')}>{synced ? 'Synced lyrics' : 'Lyrics from your library file'}</span>
+        {script && (
+          <Chip className="fc" aria-pressed={romaji} onClick={() => settingsStore.set('romaji', !romaji)} title={roma.status === 'unavailable' ? 'Needs the internet the first time for this song' : undefined}>
+            {script === 'ko' ? 'Romanized' : 'Romaji'}
+          </Chip>
+        )}
+      </footer>
+    </>
+  )
+}
+
+/* ── Play on ────────────────────────────────────────── */
+
+export const deviceIcon = (d: Pick<RemoteDevice, 'platform'>) => (d.platform === 'android' ? 'mobile' : 'desktop_windows')
+
+function Devices() {
+  const sync = useSync()
+  const p = usePlayer()
+  const { data } = useLibrary()
+  const phone = useIsPhone()
+  const toast = useToast()
+  const [conn, setConn] = useState<string | null>(null)
+  useEffect(() => {
+    if (!conn) return
+    if (p.remote?.id === conn || (conn === 'me' && !p.remote)) return setConn(null)
+    const t = window.setTimeout(() => setConn(null), 6000)
+    return () => window.clearTimeout(t)
+  }, [conn, p.remote])
+  const title = trackOf(data, p.queue[p.index])?.title ?? ''
+  const playing = title ? (p.playing ? title : `Paused, ${title}`) : ''
+  const rows = [
+    { id: 'me', name: phone ? 'This phone' : 'This computer', icon: phone ? 'mobile' : 'desktop_windows', on: !p.remote, off: false, idle: playing && !p.remote ? playing : 'Open', go: () => syncStore.playHere() },
+    ...sync.devices.map((d) => ({
+      id: d.id,
+      name: d.name,
+      icon: deviceIcon(d),
+      on: p.remote?.id === d.id,
+      off: !d.online,
+      idle: !d.online ? 'Offline' : p.remote?.id === d.id ? playing : 'Open',
+      go: () => syncStore.playOn(d.id),
+    })),
+  ]
+  const at = rows.findIndex((r) => r.on)
+  return (
+    <Panel label="Play on" origin="81%">
+      <div className="dv" role="radiogroup" aria-label="Devices">
+        <span className="dvi" style={{ transform: `translateY(${at * 72}px)` }} />
+        {rows.map((d) => {
+          const wait = conn === d.id
+          const on = d.on && !conn
+          return (
+            <button
+              key={d.id}
+              type="button"
+              className={d.off ? 'off' : wait ? 'on wait' : on ? 'on' : ''}
+              role="radio"
+              aria-checked={on}
+              aria-disabled={d.off}
+              onClick={() => {
+                if (d.off) return void toast.show({ text: `${d.name} is offline` })
+                if (d.on || conn) return
+                if (d.id !== 'me' && !p.remote && p.index < 0) return void toast.show({ text: 'Play something first' })
+                setConn(d.id)
+                d.go()
+              }}
+            >
+              <span className="di">
+                <Sym name={d.icon} size={26} />
+              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span className="el dn">{d.name}</span>
+                <span className="el ds">
+                  {on && p.playing && <Eq3 style={{ marginRight: 8 }} />}
+                  <span className="el">{wait ? 'Connecting…' : conn && d.on ? 'Handing over' : d.idle}</span>
+                </span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <p style={sx('margin: 12px 26px 24px; color: var(--q); font-size: 15px; line-height: 1.4')}>
+        {sync.status === 'error' ? 'Couldn’t reach your other devices. Music keeps playing here.' : sync.devices.length ? 'One device plays at a time. Starting music on one pauses the others.' : 'Open Material Music on another computer or phone signed in to this account and it shows up here.'}
+      </p>
+    </Panel>
+  )
+}
+
+/* ── Your DJ ────────────────────────────────────────── */
+
+type DjPick = 'any' | Exclude<DjType, 'genre'>
+const PICKS: [DjPick, string, string][] = [
+  ['any', 'Anything', 'all_inclusive'],
+  ['never', 'Never played', 'explore'],
+  ['forgotten', 'Forgotten', 'history'],
+  ['new', 'New this month', 'library_add'],
+]
+const MIXED: [Exclude<DjType, 'genre'>, string][] = [
+  ['never', 'Songs you’ve never played'],
+  ['forgotten', 'Forgotten songs'],
+  ['new', 'New arrivals'],
+]
+
+export async function startDj(pick: DjPick, toast: ReturnType<typeof useToast>) {
+  const ok = await djStore.start(pick === 'any' ? {} : { type: pick })
+  if (!ok) toast.show({ text: pick === 'any' ? 'The DJ needs some music in your library first' : 'Not enough songs for that yet' })
+}
+
+function DjPanel() {
+  const { run, doc } = useDj()
+  const view = useDjView()
+  const p = usePlayer()
+  const { data } = useLibrary()
+  const toast = useToast()
+  const [set, setSet] = useState(false)
+  const [, tick] = useState(0)
+  useEffect(() => {
+    const t = window.setInterval(() => tick((n) => n + 1), 30_000)
+    return () => window.clearInterval(t)
+  }, [])
+  const counts = useMemo(() => {
+    const lib = djLibrary()
+    return lib ? typeCounts(lib) : null
+  }, [data])
+  const live = view.on && !!run
+  const mode: DjPick = !run ? 'any' : run.mode.endless || run.mode.types.length !== 1 || run.mode.types[0] === 'genre' ? 'any' : run.mode.types[0]
+  const n = (x: number | undefined) => (x == null ? '' : `${x.toLocaleString('en-US')} ${x === 1 ? 'song' : 'songs'}`)
+  const subs: Record<DjPick, string> = { any: 'Close to what you play', never: n(counts?.never), forgotten: 'Not heard in six months', new: n(counts?.new) }
+
+  const log = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const b = log.current
+    if (b) b.scrollTop = b.scrollHeight
+  }, [p.index, live, set])
+
+  if (set) return <DjSettings back={() => setSet(false)} />
+  const tune = <Ib label="DJ settings" icon="tune" onClick={() => setSet(true)} />
+  if (!live)
+    return (
+      <Panel label="Your DJ" origin="82%" className="djp" head={tune}>
+        <p className="djt">It plays from your library, says a few words now and then, and never stops.</p>
+        <div className="djg">
+          {PICKS.map(([k, label, icon]) => (
+            <button key={k} type="button" onClick={() => void startDj(k, toast)}>
+              <Sym name={icon} size={26} />
+              <span>{label}</span>
+              <small>{subs[k]}</small>
+            </button>
+          ))}
+        </div>
+      </Panel>
+    )
+  const min = Math.floor((Date.now() - run.startedAt) / 60_000)
+  const said = p.queue.slice(Math.max(0, p.index - 60), p.index + 1).map((id, i, a) => ({ id, last: i === a.length - 1 }))
+  return (
+    <Panel
+      label="Your DJ"
+      origin="82%"
+      className="djp"
+      head={tune}
+      title={
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <h2 style={sx('margin: 0; font-size: 22px; font-weight: 400')}>Your DJ</h2>
+          <p style={sx('margin: 2px 0 0; color: var(--q); font-size: 15px')}>{[view.session?.title, min ? `on for ${min} min` : 'just started'].filter(Boolean).join(', ')}</p>
+        </div>
+      }
+    >
+      <div className="djlog" role="log" ref={log}>
+        {said.map(({ id, last }, i) => {
+          if (isIntroId(id)) {
+            const line = djIntroInfo(id)?.line
+            return line ? (
+              <div className="dsay" key={i + id}>
+                <Sym name="graphic_eq" size={22} />
+                <p>{line}</p>
+              </div>
+            ) : null
+          }
+          const t = trackOf(data, id)
+          return t ? (
+            <div className={cx('dsong', last && 'cur')} key={i + id}>
+              <Thumb pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
+              <span style={{ minWidth: 0 }}>
+                <span className="el">{t.title}</span>
+                <span className="el ss">{t.artist}</span>
+              </span>
+            </div>
+          ) : null
+        })}
+        <div className="dsong dnx">
+          <span className="orb">
+            <Sym name="graphic_eq" size={20} />
+          </span>
+          <span>
+            <span className="el">Next song</span>
+            <span className="el ss">A surprise</span>
+          </span>
+        </div>
+      </div>
+      <div className="djg2" role="group" aria-label="Play">
+        {PICKS.map(([k, label, icon]) => (
+          <button
+            key={k}
+            type="button"
+            aria-pressed={mode === k}
+            onClick={() => {
+              if (k !== mode) djStore.setMode(k === 'any' ? { types: [...doc.prefs.types], genres: [], endless: true } : { types: [k], genres: [], endless: false })
+              djStore.skip()
+            }}
+          >
+            <Sym name={icon} size={22} />
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      <footer className="djf">
+        <Chip onClick={() => (close(), djStore.stop())}>Stop</Chip>
+      </footer>
+    </Panel>
+  )
+}
+
+function DjSettings({ back }: { back: () => void }) {
+  const { doc } = useDj()
+  const toast = useToast()
+  const { voice, types } = doc.prefs
+  const vol = Math.round(Math.max(0.1, Math.min(1, doc.prefs.voiceVolume)) * 100)
+  const learned = djLearned()
+  const some = learned.more.length + learned.less.length > 0
+  const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0])
+  return (
+    <Panel
+      label="Your DJ"
+      origin="82%"
+      className="djp"
+      title={
+        <>
+          <Ib label="Back" icon="chevron_left" onClick={back} style={{ margin: '0 6px 0 -14px' }} />
+          <h2 style={H2}>DJ settings</h2>
+        </>
+      }
+    >
+      <div className="djs">
+        <SwitchRow on={voice} onClick={() => djStore.setPref('voice', !voice)}>
+          Talks between songs
+        </SwitchRow>
+        {voice && (
+          <label className="djv">
+            Voice volume
+            <input type="range" min={10} max={100} value={vol} onChange={(e) => djStore.setPref('voiceVolume', +e.target.value / 100)} style={{ ['--p' as string]: `${vol}%` }} />
+          </label>
+        )}
+        <hr />
+        <h3>Anything can include</h3>
+        {MIXED.map(([k, label]) => {
+          const on = types.includes(k)
+          return (
+            <SwitchRow key={k} on={on} onClick={() => djStore.setPref('types', (['genre', 'never', 'forgotten', 'new'] as DjType[]).filter((t) => t === 'genre' || (t === k ? !on : types.includes(t))))}>
+              {label}
+            </SwitchRow>
+          )
+        })}
+        <hr />
+        <h3>What it has learned</h3>
+        {some ? (
+          <>
+            <p className="djk">
+              {learned.more.length > 0 && <>Plays more {list(learned.more)}.</>}
+              {learned.more.length > 0 && learned.less.length > 0 && <br />}
+              {learned.less.length > 0 && <>Plays less {list(learned.less)}.</>}
+            </p>
+            <Chip
+              onClick={() => {
+                djStore.resetLearned()
+                toast.show({ text: 'The DJ starts from zero' })
+              }}
+            >
+              Forget it
+            </Chip>
+          </>
+        ) : (
+          <p className="djk">Nothing yet. It learns from the sessions you finish and the ones you skip.</p>
+        )}
+      </div>
+    </Panel>
+  )
+}

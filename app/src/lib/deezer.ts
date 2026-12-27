@@ -15,7 +15,7 @@ import type { Catalogue } from '../state/library'
 import { onAccountReset } from '../state/session'
 import { apiHeaders } from '../sync/apiAuth'
 
-const API_BASE: string = isNative ? ((import.meta.env.VITE_PELAGIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
+const API_BASE: string = isNative ? ((import.meta.env.VITE_MATERIAL_MUSIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
 const KEY = 'related'
 const TTL = 30 * 86_400_000
 const GAP_MS = 1000

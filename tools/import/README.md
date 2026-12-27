@@ -1,6 +1,6 @@
-# Pelagic import
+# Material Music import
 
-Syncs your local FLAC library to Google Drive (`/Pelagic`) for the Pelagic app:
+Syncs your local FLAC library to Google Drive (`/Pelagic`) for the Material Music app:
 
 - `library/Artist/Album/*.flac` — originals
 - `mobile/Artist/Album/*.opus` — 160 kbps phone copies (~5x smaller)
@@ -15,10 +15,10 @@ Safe to re-run: unchanged files are skipped, nothing is ever deleted from Drive.
 ## Setup (once)
 
 1. Install **Node.js 20+** (https://nodejs.org). ffmpeg is bundled — nothing else to install.
-2. Save the Google Cloud **Desktop** OAuth client JSON as `D:\pelagic\secrets\client_desktop.json`.
+2. Save the Google Cloud **Desktop** OAuth client JSON as `D:\material-music\secrets\client_desktop.json`.
 3. In this folder:
    ```
-   cd D:\pelagic\tools\import
+   cd D:\material-music\tools\import
    npm install
    ```
 

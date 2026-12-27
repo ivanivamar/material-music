@@ -19,7 +19,7 @@ export function qualityLabel(codec: 'flac' | 'opus', opts: { bitDepth?: number; 
 
 const Q_LABEL: Record<QualityKind, string> = { flac24: 'Hi-Res', flac16: 'Lossless', opus: 'Opus' }
 
-/** Sonnar quality badge: Hi-Res / Lossless / Opus in the quality colours; the exact format (FLAC 24/96) is its tooltip. */
+/** Material Music quality badge: Hi-Res / Lossless / Opus in the quality colours; the exact format (FLAC 24/96) is its tooltip. */
 export function QualityBadge({ kind, children }: { kind: QualityKind; children?: ReactNode }) {
   return (
     <span className={`sn-badge sn-badge--${kind}`} title={typeof children === 'string' ? children : undefined}>
@@ -124,7 +124,7 @@ export function LinearProgress({ value, className, label }: { value?: number; cl
   )
 }
 
-/** Device storage: Sonnar · other apps · free (Downloads, Settings). Bytes in. */
+/** Device storage: Material Music · other apps · free (Downloads, Settings). Bytes in. */
 export function StorageBar({ used, free, total, className }: { used: number; free: number; total: number; className?: string }) {
   const pct = (b: number) => (total > 0 ? `${Math.max(0, Math.min(100, (b / total) * 100))}%` : '0%')
   const other = Math.max(0, total - free - used)

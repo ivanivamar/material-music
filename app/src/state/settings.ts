@@ -14,7 +14,13 @@ import { isNative } from '../native/bridge'
 /** What streams from Drive: the Opus 160 copy (`track.mobile`) or the FLAC as stored. */
 export type StreamQuality = 'opus' | 'original'
 
+export type ThemeSetting = 'system' | 'dark' | 'light'
+
 export interface Settings {
+  /** Appearance */
+  theme: ThemeSetting
+  /** the desktop sidebar is folded to a rail */
+  rail: boolean
   /** Atmosphere */
   motion: MotionSetting
   particles: ParticleSetting
@@ -37,6 +43,8 @@ export interface Settings {
 }
 
 export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  rail: false,
   motion: 'system',
   particles: 'default',
   texture: true,
@@ -56,15 +64,15 @@ export const SHARED_SETTINGS = ['motion', 'particles', 'texture', 'romaji', 'eng
 export type SharedSetting = (typeof SHARED_SETTINGS)[number]
 const isShared = (k: keyof Settings): k is SharedSetting => (SHARED_SETTINGS as readonly string[]).includes(k)
 
-const KEY = 'pelagic.settings.v1'
+const KEY = 'material-music.settings.v1'
 /** ms of the last change of each shared setting on this device (0 / missing: never changed here) */
-const STAMPS_KEY = 'pelagic.settings.stamps.v1'
+const STAMPS_KEY = 'material-music.settings.stamps.v1'
 type Listener = () => void
 
 function load(): Settings {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) }
+    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>), autoplay: false } // autoplay left the queue in the new design
   } catch {
     /* storage unavailable or corrupt: fall back to defaults */
   }

@@ -1,6 +1,6 @@
 /**
- * Android playback engine (phase C): drives the native ExoPlayer (PelagicPlaybackService) through
- * the PelagicPlayer plugin. Same PlayerEngine contract as the PC engine (htmlEngine.ts).
+ * Android playback engine (phase C): drives the native ExoPlayer (MaterialMusicPlaybackService) through
+ * the MaterialMusicPlayer plugin. Same PlayerEngine contract as the PC engine (htmlEngine.ts).
  *
  * The native side owns playback: it holds a copy of the queue (in the store's play order — shuffle
  * is already applied by the store), advances on its own with the screen off, and serves the
@@ -17,7 +17,7 @@
  * Drive URL), else the Opus copy (`track.mobile`) when the importer made one, else the FLAC, streamed
  * from Drive by ExoPlayer (seekable, starts immediately). Covers for the notification load natively too.
  */
-import { isNative, PelagicPlayer, type NativePlayerState, type NativeQueueItem } from '../native/bridge'
+import { isNative, MaterialMusicPlayer, type NativePlayerState, type NativeQueueItem } from '../native/bridge'
 import { downloadsStore, storedFileOf } from '../state/downloads'
 import { libraryStore, type Catalogue } from '../state/library'
 import { isIntroId, playerStore, type PlayerEngine } from '../state/player'
@@ -56,8 +56,8 @@ function toItem(id: string, dj: boolean): NativeQueueItem {
       id,
       uri: introFiles.get(id) ?? 'https://www.googleapis.com/drive/v3/files/missing?alt=media',
       title: info?.title ?? 'DJ',
-      artist: 'Sonnar DJ · intro',
-      album: 'Sonnar DJ',
+      artist: 'Material Music DJ · intro',
+      album: 'Material Music DJ',
       artworkUri: markArt ?? undefined,
       dj: true,
       intro: true,
@@ -160,7 +160,7 @@ export function createNativeEngine(): PlayerEngine {
   let confirmTimer = 0
 
   /* ── launch: adopt what the native player is already doing ── */
-  const ready: Promise<void> = PelagicPlayer.getState()
+  const ready: Promise<void> = MaterialMusicPlayer.getState()
     .then((st) => {
       const s = playerStore.get()
       if (st.count > 0 && same(st.ids, s.queue) && st.index >= 0) {
@@ -189,7 +189,7 @@ export function createNativeEngine(): PlayerEngine {
     if (adopting || performance.now() < quietUntil) return
     adopting = true
     try {
-      const st = await PelagicPlayer.getState()
+      const st = await MaterialMusicPlayer.getState()
       if (playerStore.get().index >= 0 || loadReq || st.count === 0 || st.index < 0 || st.index >= st.ids.length) return
       if (st.ids.some((id) => isIntroId(id))) return
       playerStore.adopt(st.ids, st.index, { kind: 'queue', label: 'Queue' })
@@ -223,7 +223,7 @@ export function createNativeEngine(): PlayerEngine {
   function send() {
     const s = playerStore.get()
     if (s.index < 0 || !s.queue.length) {
-      if (sentQueue) void PelagicPlayer.stop().catch(() => {})
+      if (sentQueue) void MaterialMusicPlayer.stop().catch(() => {})
       sentQueue = null
       loadReq = null
       return
@@ -233,14 +233,14 @@ export function createNativeEngine(): PlayerEngine {
     if (!req && !itemsStale && sentQueue === s.queue && sentRepeat === s.repeat) return
     if (!req && !itemsStale && sentQueue === s.queue) {
       sentRepeat = s.repeat
-      void PelagicPlayer.setRepeat({ mode: s.repeat }).catch(() => {})
+      void MaterialMusicPlayer.setRepeat({ mode: s.repeat }).catch(() => {})
       return
     }
     sentQueue = s.queue
     sentRepeat = s.repeat
     sentData = libraryStore.get().data
     itemsStale = false
-    void PelagicPlayer.setQueue({
+    void MaterialMusicPlayer.setQueue({
       items: s.queue.map((id) => toItem(id, s.context?.kind === 'dj')),
       index: s.index,
       positionMs: req ? Math.round((req.position ?? 0) * 1000) : undefined,
@@ -299,7 +299,7 @@ export function createNativeEngine(): PlayerEngine {
       } else {
         candidate = { index: st.index, mediaId: st.mediaId }
         window.clearTimeout(confirmTimer)
-        confirmTimer = window.setTimeout(() => void PelagicPlayer.getState().then(apply).catch(() => {}), 350)
+        confirmTimer = window.setTimeout(() => void MaterialMusicPlayer.getState().then(apply).catch(() => {}), 350)
         return
       }
     } else candidate = null
@@ -340,13 +340,13 @@ export function createNativeEngine(): PlayerEngine {
     // fallback: the page may be hidden before the frame comes (rAF doesn't run in the background)
     drainTimer = window.setTimeout(drain, visible ? 250 : 0)
   }
-  void PelagicPlayer.addListener('state', onNativeState)
+  void MaterialMusicPlayer.addListener('state', onNativeState)
 
   // The service retries a 401 once and skips broken tracks (max 3 in a row) by itself; wait a moment
   // to see how that went before telling the user.
-  void PelagicPlayer.addListener('error', (e) => {
+  void MaterialMusicPlayer.addListener('error', (e) => {
     window.setTimeout(() => {
-      void PelagicPlayer.getState()
+      void MaterialMusicPlayer.getState()
         .then((st) => {
           if (st.playing && st.mediaId === e.mediaId) return // recovered (fresh token)
           const trackId = e.mediaId ?? playerStore.currentId()
@@ -362,7 +362,7 @@ export function createNativeEngine(): PlayerEngine {
   // happened while JS was asleep; the backlog of queued events is dropped
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return
-    void PelagicPlayer.getState()
+    void MaterialMusicPlayer.getState()
       .then((st) => {
         pendingState = null
         apply(st, true)
@@ -377,13 +377,13 @@ export function createNativeEngine(): PlayerEngine {
     const email = sessionStore.get().account?.email ?? null
     if (!info || info.token === lastToken) return
     lastToken = info.token
-    void PelagicPlayer.setAuth({ email, token: info.token, expiresAt: info.expiresAt }).catch(() => {})
+    void MaterialMusicPlayer.setAuth({ email, token: info.token, expiresAt: info.expiresAt }).catch(() => {})
   }
   pushAuth()
   sessionStore.subscribe(pushAuth)
   onAccountReset(() => {
     lastToken = null
-    void PelagicPlayer.clearAuth().catch(() => {})
+    void MaterialMusicPlayer.clearAuth().catch(() => {})
   })
 
   /* ── PlayerEngine ── */
@@ -406,24 +406,24 @@ export function createNativeEngine(): PlayerEngine {
         flush()
         return
       }
-      void ready.then(() => PelagicPlayer.play()).catch(() => playerStore.report({ playing: false }))
+      void ready.then(() => MaterialMusicPlayer.play()).catch(() => playerStore.report({ playing: false }))
     },
     pause() {
       playerStore.report({ playing: false, buffering: false })
-      void PelagicPlayer.pause().catch(() => {})
+      void MaterialMusicPlayer.pause().catch(() => {})
     },
     seek(seconds) {
-      void PelagicPlayer.seek({ positionMs: Math.round(seconds * 1000) }).catch(() => {})
+      void MaterialMusicPlayer.seek({ positionMs: Math.round(seconds * 1000) }).catch(() => {})
     },
     // the phone's volume buttons control the output; the in-app volume stays at full
     setVolume() {
-      void PelagicPlayer.setVolume({ volume: 1 }).catch(() => {})
+      void MaterialMusicPlayer.setVolume({ volume: 1 }).catch(() => {})
     },
     unload() {
       sentQueue = null
       loadReq = null
       quietUntil = performance.now() + 3000
-      void PelagicPlayer.stop().catch(() => {})
+      void MaterialMusicPlayer.stop().catch(() => {})
     },
   }
   return engine

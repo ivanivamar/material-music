@@ -6,7 +6,7 @@
  * genres change — always from the plays before the part started, so it doesn't change while you
  * listen and PC + phone agree. The DJ doesn't use any of this.
  *
- * "Hide from Day mix" keeps a song out for 30 days (localStorage `pelagic.daymix.hidden.v1`; per
+ * "Hide from Day mix" keeps a song out for 30 days (localStorage `material-music.daymix.hidden.v1`; per
  * device, small).
  */
 import { buildLibrary } from '../dj/engine'
@@ -19,7 +19,7 @@ import { libraryStore } from './library'
 import { likedIndex } from './likes'
 
 const DAY = 86_400_000
-const HIDE_KEY = 'pelagic.daymix.hidden.v1'
+const HIDE_KEY = 'material-music.daymix.hidden.v1'
 const HIDE_MS = 30 * DAY
 
 /** Hue per part of the day (oklch H): dawn peach, day blue, gold, sunset coral, night blue, late indigo. */

@@ -20,7 +20,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { idbGet, idbSet } from '../lib/idb'
-import { isNative, PelagicPlayer } from '../native/bridge'
+import { isNative, MaterialMusicPlayer } from '../native/bridge'
 import { markPng } from './mark'
 import { apiHeaders } from '../sync/apiAuth'
 
@@ -59,7 +59,7 @@ export const setVoiceHost = (h: VoiceHost) => {
 }
 
 /** Where /api lives: the site itself on PC; the Firebase copy of the site from the Android app. */
-const API_BASE: string = isNative ? ((import.meta.env.VITE_PELAGIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
+const API_BASE: string = isNative ? ((import.meta.env.VITE_MATERIAL_MUSIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
 
 const words = (line: string) => line.split(/\s+/).filter(Boolean)
 
@@ -315,7 +315,7 @@ export const djVoice = {
       f = (async () => {
         const audio = await djVoice.wait(sessionId, line)
         const ext = audio.blob.type === 'audio/wav' ? 'wav' : 'mp3'
-        const r = await PelagicPlayer.putFile({ name: `dj-${sessionId}.${ext}`, base64: await blobToB64(audio.blob) })
+        const r = await MaterialMusicPlayer.putFile({ name: `dj-${sessionId}.${ext}`, base64: await blobToB64(audio.blob) })
         return r.uri
       })().catch(() => null)
       files.set(sessionId, f)
@@ -327,7 +327,7 @@ export const djVoice = {
     let p: Promise<string | null> | null = null
     return () =>
       (p ??= markPng()
-        .then((png) => (png ? PelagicPlayer.putFile({ name: 'dj-mark.png', base64: png.slice(png.indexOf(',') + 1) }) : null))
+        .then((png) => (png ? MaterialMusicPlayer.putFile({ name: 'dj-mark.png', base64: png.slice(png.indexOf(',') + 1) }) : null))
         .then((r) => r?.uri ?? null)
         .catch(() => null))
   })(),

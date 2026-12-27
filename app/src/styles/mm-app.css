@@ -1,0 +1,160 @@
+/*
+ * What the real app adds to the design (mm-desk.css / mm-phone.css stay exactly as designed):
+ * the root, the design's colours on <html> so menus and dialogs outside the root have them, the older
+ * screens in the new colours until each one is redrawn, and small states the design had no need for.
+ */
+
+/* ── colours on the document ── */
+html.dark { --ink: #f1f2f4; --ring: #fff; --hov: rgba(140, 175, 255, .13); --now: rgba(110, 155, 255, .3); --err: #ffb0a8; --ol: #62666f; --os: #474a52; --ddv: #33363d; --ok: #7ddc9a; --warn: #ffc46b; color-scheme: dark; }
+html.light { --ink: #1c1c1f; color-scheme: light; }
+html, body { background: var(--side); }
+body { font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
+
+/* the older screens' names, on the new palette */
+html.dark, html.light {
+  --shell: var(--side); --canvas: var(--bg); --surface-1: var(--pill); --surface-2: var(--pill); --surface-3: var(--pillh);
+  --topbar-scrolled: var(--bg); --ink-secondary: var(--q); --ink-tertiary: var(--q); --ink-disabled: var(--rest);
+  --inverse: var(--circle); --on-inverse: var(--on); --accent: var(--blue); --on-accent: var(--bg); --focus-ring: var(--blue);
+  --fill-1: var(--sel); --fill-2: var(--pillh); --state-hover: var(--hov); --state-pressed: var(--now);
+  --hairline: var(--os); --border: var(--ol); --track-rail: var(--rest); --track-buffer: var(--ol);
+  --danger: var(--err); --success: var(--ok);
+  --radius-xs: 11px; --radius-sm: 16px; --radius-md: 20px; --radius-xl: 28px; --radius-2xl: 32px;
+  --shadow-menu: 0 18px 50px rgba(0, 0, 0, .45); --shadow-toast: var(--shadow-menu); --shadow-card: none;
+}
+html.light { --shadow-menu: 0 14px 44px rgba(40, 80, 150, .24); --scrim: rgba(20, 30, 60, .32); --q-flac16: #1f6d9c; --q-flac24: #5b3fb0; --q-opus: #8a5a00; }
+
+/* ── the root ── */
+.app { color: var(--ink); font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; font-size: 16px; line-height: 1.4; -webkit-tap-highlight-color: transparent; }
+.app.mm-desk { display: flex; height: 100vh; overflow: clip; }
+.app .scr:focus { outline: none; }
+.app a { text-decoration: none; }
+.app button { touch-action: manipulation; }
+.app button.grip, .app button.seek, .app button.fseek { touch-action: none; }
+.app button:disabled { opacity: .4; cursor: default; }
+.app > .pill.pop, .mm-menu { font-size: 16px; line-height: 1.4; color: var(--ink); }
+html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, html[data-motion='reduced'] .app *::after { animation: none !important; transition: none !important; }
+
+/* one line, two lines */
+.mm-1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-2 > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm-hit { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.card .ctt { display: -webkit-box !important; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .cts > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qx .el, .dsong .el, .sr .el { display: block; }
+.qx .q2 { display: flex; }
+
+/* no cover yet */
+.mm-noimg { display: grid; place-items: center; background: var(--sel); color: var(--q); overflow: hidden; }
+.qm > .mm-noimg { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+.cur .qm > .mm-noimg { width: 56px; height: 56px; border-radius: 28px; background: rgba(255, 255, 255, .14); color: inherit; }
+.sr > .mm-noimg { width: 42px; height: 42px; flex: none; }
+.stp > .mm-noimg { width: 92px; height: 92px; flex: none; }
+.dsong > .mm-noimg { width: 44px; height: 44px; border-radius: 11px; flex: none; }
+.mm-fill { width: 100%; height: 100%; border-radius: 32px; }
+
+/* drawn covers */
+.mm-liked, .mm-drawn { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; }
+.mm-liked > svg { width: 38%; height: 38%; }
+.mm-drawn > svg { display: block; width: 100%; height: 100%; }
+
+/* a card while its shelf is being made */
+.mm-ghost { display: block; }
+.mm-ghost i { display: block; aspect-ratio: 1; border-radius: 24px; background: var(--sel); animation: mm-ghost 1.4s ease-in-out infinite alternate; }
+@keyframes mm-ghost { to { opacity: .45; } }
+
+/* playlists in the sidebar: a song over it, and where a dragged one would go */
+.side .nv.mm-drop { background: var(--circle) !important; color: var(--on); }
+.side .nv.mm-mark-before, .side .nv.mm-mark-after { overflow: visible; }
+.side .nv.mm-mark-before::before, .side .nv.mm-mark-after::before { content: ''; position: absolute; left: 16px; right: 16px; height: 3px; border-radius: 2px; background: var(--blue); }
+.side .nv.mm-mark-before::before { top: -4px; }
+.side .nv.mm-mark-after::before { bottom: -4px; }
+
+/* ── menus ── */
+.mm-menu { position: relative; width: 300px; padding: 8px; border-radius: 32px; display: flex; flex-direction: column; gap: 4px; max-height: calc(100vh - 16px); overflow-y: auto; scrollbar-width: none; font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
+.mm-menu:has(> .mm-menu-sub) { overflow: visible; }
+.mm-menu .nv.is-hover { background: var(--sel) !important; }
+.mm-menu-sub { position: absolute; left: calc(100% + 6px); max-height: 420px; }
+.is-flip > .mm-menu-sub { left: auto; right: calc(100% + 6px); }
+.sn-icon svg { display: block; }
+.sn-icon { font-variation-settings: normal; }
+.mm-menu-list { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.phone .pwho .sn-art { border-radius: 12px; }
+.phone .pwho .sn-art--round { border-radius: 50%; }
+
+/* ── messages ── */
+.mm-toasts { position: fixed; z-index: 1200; left: 0; right: 0; bottom: 132px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; line-height: 1.4; font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
+.mm-toasts.toasts-shell { left: 288px; }
+.mm-toasts .snx { padding-right: 12px; }
+.mm-toasts .is-leaving { opacity: 0; transition: opacity .3s; }
+
+/* ── older screens inside the new shell ── */
+.mm-old { padding: 12px 0 0 !important; max-width: none; background: none; }
+.mm-old .sn-lib-sticky, .mm-old .sn-stitle, .mm-old .sn-rl-tools, .mm-old .sn-rl-sec-head { --stick-top: 0px; --stick-base: 0px; }
+
+@media (max-width: 767px) {
+  .app.phone { height: 100dvh; min-height: 0; padding: 0; }
+  .phone > .ptop { top: var(--sat); }
+  .phone > .pscr { top: var(--sat); padding-bottom: calc(190px + var(--sab)); }
+  .phone > .pscr.mm-noplayer { padding-bottom: calc(110px + var(--sab)); -webkit-mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - 110px), transparent calc(100% - 76px)); mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - 110px), transparent calc(100% - 76px)); }
+  .phone > .pnav { height: calc(80px + var(--sab)); padding-bottom: var(--sab); }
+  .phone > .pmini { bottom: calc(84px + var(--sab)); }
+  .phone > .fp { padding-top: var(--sat); padding-bottom: calc(26px + var(--sab)); }
+  .phone > .sheet { padding-bottom: var(--sab); }
+  .phone > .psea { padding-top: var(--sat); padding-bottom: var(--sab); }
+  .pnav button { -webkit-user-select: none; user-select: none; }
+  .mm-toasts, .mm-toasts.toasts-shell { left: 0; bottom: calc(166px + var(--sab)); padding: 0 14px; }
+  .mm-toasts .snack { max-width: 100%; font-size: 15px !important; }
+  html:has(.fp.on) .mm-toasts { top: calc(70px + var(--sat)); bottom: auto; }
+  .mm-menu-list .nv { white-space: normal !important; }
+  .mm-old.sn-phone-page { padding: 4px 16px 0 !important; }
+  .phone .card .ctt { -webkit-line-clamp: 1; }
+  .stp > .mm-noimg { width: 72px; height: 72px; }
+  .sr > .mm-noimg { width: 48px; height: 48px; }
+}
+
+/* ── list pages ── */
+.mm-cell { z-index: 1; display: grid; place-items: center; min-width: 0; }
+.srow .mm-noimg { width: 48px; height: 48px; border-radius: 12px; }
+.srow > .rq { min-width: 0; }
+.srow a { pointer-events: none; }
+.mm-disc { margin: 28px 0 8px; font-size: 20px; font-weight: 450; }
+.mm-disc:first-of-type { margin-top: 8px; }
+.mm-who { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.pal .ph > * { width: 32px; height: 32px; }
+.acov > * { width: 100%; height: 100%; }
+.mm-swipe { position: relative; }
+.mm-under { position: absolute; inset: 0 -10px; padding: 0 18px; display: flex; align-items: center; border-radius: 22px; color: var(--blue); }
+.mm-under.rm { justify-content: flex-end; color: var(--err); }
+.pcv .mm-noimg { width: 50px; height: 50px; border-radius: 13px; }
+.dkt { max-width: min(420px, calc(50vw - 560px)); }
+.phone .srow.psr, .phone .srow.psr button:not(.grip) { touch-action: pan-y; }
+
+/* ── releases ── */
+.mm-1 { display: block; }
+.mm-find { flex: none; height: 48px; padding: 0 16px; border-radius: 24px; background: var(--sel); display: flex; align-items: center; gap: 12px; }
+.mm-find input { flex: 1; min-width: 0; height: 44px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px; }
+.mm-dh { display: flex; align-items: center; gap: 28px; }
+.mm-dc { width: 208px; height: 208px; flex: none; }
+.mm-dt { padding-right: 36px; }
+.mm-dt h2 { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 400; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.phone .mm-dh { gap: 16px; align-items: flex-start; }
+.phone .mm-dc { width: 116px; height: 116px; border-radius: 20px !important; }
+.phone .mm-dt h2 { font-size: 25px; }
+.trow[disabled] { cursor: default; opacity: 1; }
+.trow[disabled]:hover { background: none; }
+.phone .prl.mm-sw, .phone .prl.mm-sw .rmain { touch-action: pan-y; }
+.mm-sw { transition: transform .25s; border-radius: 22px; }
+
+/* ── concerts ── */
+.gart > * { display: grid; }
+.gpc .mm-noimg { width: 60px; height: 60px; border-radius: 30px; }
+.gsg .mm-noimg { width: 40px; height: 40px; border-radius: 20px; flex: none; }
+.gsg button.on { background: var(--ddv); }
+.gch .mm-noimg { width: 32px; height: 32px; border-radius: 16px; }
+.app .gch > button.pic:first-child { padding-left: 6px; }
+/* three on a bill: closer together, in the same width */
+.gpc:has(button:nth-child(3)) button + button { margin-left: -40px; }
+
+/* ── upload ── */
+.urw.dim .mm-uc { opacity: .5; }
+.phone .ubar { width: calc(100% - 134px); }

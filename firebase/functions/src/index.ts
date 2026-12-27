@@ -1,5 +1,5 @@
 /**
- * Pelagic's only server code: one Cloud Function, `api`, behind Firebase Hosting (`/api/**`).
+ * Material Music's only server code: one Cloud Function, `api`, behind Firebase Hosting (`/api/**`).
  * It serves `/api/auth/*` (sign-in helper), `/api/deezer/*` (Deezer proxy), `/api/voice/*` (DJ voice)
  * `/api/concerts/*` (Ticketmaster tour dates) and `/api/sync/*` (Firebase sign-in for the player sync, step 37).
  * The handlers in ./api/ are plain Web Request → Response functions (they started life as
@@ -8,7 +8,7 @@
  *
  * Two Firebase specifics:
  * - Firebase Hosting forwards only ONE cookie to functions, and it must be named `__session`.
- *   The handlers use `__Host-pelagic_rt`, so the name is swapped on the way in and out
+ *   The handlers use `__Host-material_music_rt`, so the name is swapped on the way in and out
  *   (still HttpOnly, Secure, SameSite=Strict).
  * - The function runs on its own host behind Hosting; the site's address comes from
  *   `x-forwarded-host`, so the handlers' same-origin (CSRF) check compares against the site.
@@ -38,7 +38,7 @@ const GOOGLE_TTS_API_KEY = defineSecret('GOOGLE_TTS_API_KEY')
 /** Concerts: Ticketmaster Discovery API consumer key */
 const TICKETMASTER_API_KEY = defineSecret('TICKETMASTER_API_KEY')
 
-const APP_COOKIE = '__Host-pelagic_rt'
+const APP_COOKIE = '__Host-material_music_rt'
 const FB_COOKIE = '__session'
 
 const handlers = { auth, deezer, voice, concerts, sync } as const
@@ -81,7 +81,7 @@ export const api = onRequest(
     for (const [k, v] of Object.entries(req.headers)) {
       if (v === undefined) continue
       if (k === 'cookie') {
-        // __session=<token>  →  __Host-pelagic_rt=<token>
+        // __session=<token>  →  __Host-material_music_rt=<token>
         const val = (Array.isArray(v) ? v.join('; ') : v)
           .split(/;\s*/)
           .map((p) => (p.startsWith(`${FB_COOKIE}=`) ? APP_COOKIE + p.slice(FB_COOKIE.length) : p))

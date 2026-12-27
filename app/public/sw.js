@@ -1,18 +1,18 @@
 /**
- * Pelagic service worker.
+ * Material Music service worker.
  *
  * 1. Drive streaming proxy (step 3d). <audio src> can't send an Authorization header, so the player
  *    points it at
- *      /__pelagic/drive/<fileId>?size=<bytes>&type=<mime>
+ *      /__material-music/drive/<fileId>?size=<bytes>&type=<mime>
  *    and this worker forwards each (range) request to the Drive API with the page's OAuth token.
  *    The token is asked from the page on every request (MessageChannel), so it's never stale and
  *    nothing is stored here.
  *
- * 2. Offline app shell (step 7, PWA). The build (vite.config.ts → pelagic-sw) fills BUILD, PRECACHE
+ * 2. Offline app shell (step 7, PWA). The build (vite.config.ts → material-music-sw) fills BUILD, PRECACHE
  *    and ASSETS below. index.html, JS, CSS, icons and Latin fonts are cached on install, so the
  *    installed app opens without a network; other hashed assets are cached on first use.
  *    A new deploy installs alongside and WAITS: the page shows "New version · Reload", which sends
- *    `pelagic:skip-waiting`. (The very first install activates immediately.)
+ *    `material-music:skip-waiting`. (The very first install activates immediately.)
  *    In dev BUILD is null and none of this runs.
  *
  * Drive API, Google sign-in and other cross-origin requests always go to the network,
@@ -22,11 +22,11 @@ const BUILD = /*BUILD*/null
 const PRECACHE = /*PRECACHE*/[]
 const ASSETS = /*ASSETS*/[]
 
-const MARK = '/__pelagic/drive/'
+const MARK = '/__material-music/drive/'
 const API = 'https://www.googleapis.com/drive/v3/files/'
-const SHELL = `pelagic-shell-${BUILD}`
-const RUNTIME = 'pelagic-runtime'
-const FONTSHARE = 'pelagic-fontshare'
+const SHELL = `material-music-shell-${BUILD}`
+const RUNTIME = 'material-music-runtime'
+const FONTSHARE = 'material-music-fontshare'
 const SCOPE = new URL(self.registration.scope)
 const at = (path) => new URL(path, SCOPE).href
 
@@ -49,7 +49,8 @@ self.addEventListener('activate', (e) => {
     (async () => {
       if (BUILD) {
         for (const key of await caches.keys()) {
-          if (key.startsWith('pelagic-shell-') && key !== SHELL) await caches.delete(key)
+          // older shells, and what the app kept before its rename
+          if (key !== SHELL && key !== RUNTIME && key !== FONTSHARE) await caches.delete(key)
         }
         // drop runtime copies of assets the current build no longer ships
         const known = new Set(ASSETS.map(at))
@@ -62,12 +63,13 @@ self.addEventListener('activate', (e) => {
 })
 
 self.addEventListener('message', (e) => {
-  const type = e.data && e.data.type
+  // only the part after the colon: a page from before the rename has another prefix
+  const type = String((e.data && e.data.type) || '').split(':')[1]
   // a hard reload leaves the page uncontrolled; the page asks us to take it over
-  if (type === 'pelagic:claim') e.waitUntil(self.clients.claim())
+  if (type === 'claim') e.waitUntil(self.clients.claim())
   // the user pressed "Reload" on the update toast
-  else if (type === 'pelagic:skip-waiting') e.waitUntil(self.skipWaiting())
-  else if (type === 'pelagic:build' && e.ports[0]) e.ports[0].postMessage({ build: BUILD })
+  else if (type === 'skip-waiting') e.waitUntil(self.skipWaiting())
+  else if (type === 'build' && e.ports[0]) e.ports[0].postMessage({ build: BUILD })
 })
 
 self.addEventListener('fetch', (e) => {
@@ -140,7 +142,7 @@ async function askToken(clientId) {
         clearTimeout(timer)
         resolve((m.data && m.data.token) || null)
       }
-      c.postMessage({ type: 'pelagic:token' }, [ch.port2])
+      c.postMessage({ type: 'material-music:token' }, [ch.port2])
     })
     if (token) return token
   }
@@ -169,7 +171,7 @@ async function stream(e, fileId, params) {
   const type = params.get('type') || 'audio/flac'
   const token = await askToken(e.clientId || e.resultingClientId)
   if (!token) {
-    await broadcast({ type: 'pelagic:drive-401' })
+    await broadcast({ type: 'material-music:drive-401' })
     return new Response(null, { status: 401 })
   }
 
@@ -189,7 +191,7 @@ async function stream(e, fileId, params) {
     return new Response(null, { status: 502, statusText: 'Drive unreachable' })
   }
   if (res.status === 401) {
-    await broadcast({ type: 'pelagic:drive-401' })
+    await broadcast({ type: 'material-music:drive-401' })
     return new Response(null, { status: 401 })
   }
   if (!res.ok) return new Response(null, { status: res.status, statusText: res.statusText })

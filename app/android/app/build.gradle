@@ -1,19 +1,21 @@
 apply plugin: 'com.android.application'
 
 // Signing (step 7): every build — debug and release — is signed with the one release key, so the
-// SHA-1 registered on the "Pelagic Android" OAuth client always matches and updates install in place.
-// Locally: D:\pelagic\secrets\android-signing.properties (gitignored). CI: env vars from GitHub secrets.
+// SHA-1 registered on the "Android" OAuth client always matches and updates install in place.
+// Locally: D:\material-music\secrets\android-signing.properties (gitignored). CI: env vars from GitHub secrets.
 def signingProps = new Properties()
 def signingFile = rootProject.file('../../secrets/android-signing.properties')
 if (signingFile.exists()) signingFile.withInputStream { signingProps.load(it) }
-def signingValue = { String key, String env -> System.getenv(env) ?: signingProps.getProperty(key) }
+// the variables are MATERIAL_MUSIC_*; a workflow from before the rename still sets PELAGIC_*
+def ciValue = { String name -> System.getenv('MATERIAL_MUSIC_' + name) ?: System.getenv('PELAGIC_' + name) }
+def signingValue = { String key, String name -> ciValue(name) ?: signingProps.getProperty(key) }
 // storeFile in the properties file is relative to that file's folder; the CI variable is an absolute path
-def keystoreFile = System.getenv('PELAGIC_KEYSTORE_FILE') ? new File(System.getenv('PELAGIC_KEYSTORE_FILE'))
+def keystoreFile = ciValue('KEYSTORE_FILE') ? new File(ciValue('KEYSTORE_FILE'))
     : signingProps.getProperty('storeFile') ? new File(signingFile.parentFile, signingProps.getProperty('storeFile')) : null
 
 android {
     // Keep the installed app id stable so existing Android installs update in place.
-    namespace = "com.ivan.pelagic"
+    namespace = "com.ivan.materialmusic"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "com.ivan.materialmusic"
@@ -30,12 +32,12 @@ android {
         }
     }
     signingConfigs {
-        pelagic {
+        materialMusic {
             if (keystoreFile != null && keystoreFile.exists()) {
                 storeFile keystoreFile
-                storePassword signingValue('storePassword', 'PELAGIC_KEYSTORE_PASSWORD')
-                keyAlias signingValue('keyAlias', 'PELAGIC_KEY_ALIAS')
-                keyPassword signingValue('keyPassword', 'PELAGIC_KEY_PASSWORD')
+                storePassword signingValue('storePassword', 'KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'KEY_PASSWORD')
             }
         }
     }
@@ -46,10 +48,10 @@ android {
     }
     buildTypes {
         debug {
-            if (keystoreFile != null && keystoreFile.exists()) signingConfig signingConfigs.pelagic
+            if (keystoreFile != null && keystoreFile.exists()) signingConfig signingConfigs.materialMusic
         }
         release {
-            if (keystoreFile != null && keystoreFile.exists()) signingConfig signingConfigs.pelagic
+            if (keystoreFile != null && keystoreFile.exists()) signingConfig signingConfigs.materialMusic
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -68,9 +70,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
-    // Google sign-in for Drive (AuthorizationClient) — see PelagicNativePlugin
+    // Google sign-in for Drive (AuthorizationClient) — see MaterialMusicNativePlugin
     implementation "com.google.android.gms:play-services-auth:21.4.0"
-    // Native player (phase C): ExoPlayer + MediaSessionService — see PelagicPlaybackService
+    // Native player (phase C): ExoPlayer + MediaSessionService — see MaterialMusicPlaybackService
     implementation "androidx.media3:media3-exoplayer:1.5.1"
     implementation "androidx.media3:media3-session:1.5.1"
     // Offline downloads (phase D): background job with its own notification — see DownloadWorker

@@ -20,11 +20,11 @@
  *
  * "In library" is never stored: it's derived from the catalogue (state/releaseViews.ts).
  *
- * Feed filters (type chips, Show seen) are per device, in localStorage `pelagic.releases.v1`.
+ * Feed filters (type chips, Show seen) are per device, in localStorage `material-music.releases.v1`.
  */
 import { useSyncExternalStore } from 'react'
-import { DRIVE_ROOT, RELEASES_NAME } from '../config'
-import { AuthError, download, driveFetch, findChild } from '../lib/drive'
+import { RELEASES_NAME } from '../config'
+import { AuthError, download, driveFetch, findChild, rootFolder } from '../lib/drive'
 import { idbGet, idbSet } from '../lib/idb'
 import {
   MbError,
@@ -103,6 +103,8 @@ export interface ReleasesDoc {
   remind: Record<string, Stamped<boolean>>
   /** keyed by catalogue artist id */
   muted: Record<string, Stamped<boolean>>
+  /** library artists you stopped following (not checked at all), keyed by catalogue artist id */
+  unfollow?: Record<string, Stamped<boolean>>
   hideReissues: Stamped<boolean>
   /** Discover → Follow: "dz:<deezer id>" → the artist (null = unfollowed). Swept like a library artist. */
   follow: Record<string, Stamped<FollowedExt | null>>
@@ -144,7 +146,7 @@ export interface DiscoverEntry {
 }
 
 interface ReleasesFile extends ReleasesDoc {
-  format: 'pelagic-releases'
+  format: 'material-music-releases'
   v: 1
   updatedAt: string
 }
@@ -201,7 +203,7 @@ export type ReleasesEvent =
 /* ── Constants ──────────────────────────────────────── */
 
 const CACHE_KEY = 'releases'
-const PREFS_KEY = 'pelagic.releases.v1'
+const PREFS_KEY = 'material-music.releases.v1'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
 const DAY = 86_400_000
 /** feed window: releases from the last ~6 months, plus everything upcoming */
@@ -284,6 +286,7 @@ export function mergeDocs(a: ReleasesDoc, b: ReleasesDoc): ReleasesDoc {
     own: mergeStamped(a.own, b.own),
     remind: mergeStamped(a.remind, b.remind),
     muted: mergeStamped(a.muted, b.muted),
+    unfollow: mergeStamped(a.unfollow ?? {}, b.unfollow ?? {}),
     hideReissues: b.hideReissues[1] > a.hideReissues[1] ? b.hideReissues : a.hideReissues,
     follow: mergeStamped(a.follow, b.follow),
     discover: mergeAt(a.discover, b.discover),
@@ -304,6 +307,7 @@ function normalise(raw: Partial<ReleasesFile> | null | undefined): ReleasesDoc {
     own: raw.own ?? {},
     remind: raw.remind ?? {},
     muted: raw.muted ?? {},
+    unfollow: raw.unfollow ?? {},
     hideReissues: Array.isArray(raw.hideReissues) ? raw.hideReissues : d.hideReissues,
     follow: raw.follow ?? {},
     discover: raw.discover ?? {},
@@ -338,6 +342,10 @@ function prune(doc: ReleasesDoc, now = Date.now()): ReleasesDoc {
     ),
   }
 }
+
+export const isUnfollowed = (doc: ReleasesDoc, artistId: string) => !!doc.unfollow?.[artistId]?.[0]
+/** Followed and not muted: their releases and shows appear. */
+export const isFollowing = (doc: ReleasesDoc, artistId: string) => !isUnfollowed(doc, artistId) && !doc.muted[artistId]?.[0]
 
 /** Artists followed from Discover (not in the library). */
 export function followedExternal(doc: ReleasesDoc): (FollowedExt & { id: string })[] {
@@ -441,11 +449,11 @@ function scheduleSync(ms: number) {
 }
 
 async function rootId(): Promise<string | null> {
-  return (await findChild(DRIVE_ROOT, 'root', true))?.id ?? null
+  return (await rootFolder())?.id ?? null
 }
 
 async function writeFile(doc: ReleasesDoc, parent: string, existingId: string | null): Promise<{ id: string; version: string | null }> {
-  const body = JSON.stringify({ format: 'pelagic-releases', v: 1, updatedAt: new Date().toISOString(), ...doc } satisfies ReleasesFile)
+  const body = JSON.stringify({ format: 'material-music-releases', v: 1, updatedAt: new Date().toISOString(), ...doc } satisfies ReleasesFile)
   let res: Response
   if (existingId) {
     res = await driveFetch(`${UPLOAD}/${existingId}?uploadType=media&fields=id,version`, {
@@ -454,7 +462,7 @@ async function writeFile(doc: ReleasesDoc, parent: string, existingId: string | 
       body,
     })
   } else {
-    const boundary = `pelagic${Math.random().toString(36).slice(2)}`
+    const boundary = `materialmusic${Math.random().toString(36).slice(2)}`
     res = await driveFetch(`${UPLOAD}?uploadType=multipart&fields=id,version`, {
       method: 'POST',
       headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
@@ -480,13 +488,13 @@ export interface SweepTarget {
 
 const VARIOUS = /^(various artists?|va|soundtrack|unknown artist)$/i
 
-/** Library artists to follow (one per MusicBrainz id). */
-export function sweepTargets(c: Catalogue, doc: ReleasesDoc): SweepTarget[] {
+/** Library artists to follow (one per MusicBrainz id); `all`: also those you stopped following. */
+export function sweepTargets(c: Catalogue, doc: ReleasesDoc, all = false): SweepTarget[] {
   const seen = new Set<string>()
   const out: SweepTarget[] = []
   for (const info of artistsByName(c)) {
     const a = info.artist
-    if (VARIOUS.test(a.name.trim())) continue
+    if (VARIOUS.test(a.name.trim()) || (!all && isUnfollowed(doc, a.id))) continue
     const mbid = a.mbid ?? doc.resolved[a.id]?.mbid ?? null
     if (mbid && (SPECIAL_ARTISTS.has(mbid) || seen.has(mbid))) continue
     if (mbid) seen.add(mbid)
@@ -1058,6 +1066,12 @@ export const releasesStore = {
   },
   setMuted(artistId: string, muted: boolean) {
     change({ ...state.doc, muted: { ...state.doc.muted, [artistId]: [muted, Date.now()] } })
+  },
+  /** Follow or stop following a library artist. Following again also unmutes, and checks them if today's check missed them. */
+  setFollowing(artistId: string, on: boolean) {
+    const at = Date.now()
+    change({ ...state.doc, unfollow: { ...state.doc.unfollow, [artistId]: [!on, at] }, ...(on ? { muted: { ...state.doc.muted, [artistId]: [false, at] } } : null) })
+    if (on) void releasesStore.sweep({ manual: false, extra: true })
   },
   setHideReissues(on: boolean) {
     change({ ...state.doc, hideReissues: [on, Date.now()] })

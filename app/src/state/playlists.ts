@@ -99,7 +99,7 @@ export const isSmart = (p: Playlist | undefined | null): boolean => !!p?.smart
 
 /** playlists/<id>.json on Drive (before step 39) */
 interface PlaylistFile extends Playlist {
-  format: 'pelagic-playlist'
+  format: 'material-music-playlist'
   v: 1
 }
 

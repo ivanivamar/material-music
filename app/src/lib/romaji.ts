@@ -18,7 +18,7 @@ import { isNative } from '../native/bridge'
 import { HANGUL, romanizeKorean } from './hangul'
 import { apiHeaders } from '../sync/apiAuth'
 
-const API_BASE: string = isNative ? ((import.meta.env.VITE_PELAGIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
+const API_BASE: string = isNative ? ((import.meta.env.VITE_MATERIAL_MUSIC_API as string | undefined) ?? 'https://material-music-app.web.app/') : import.meta.env.BASE_URL
 
 const KANA = /[぀-ゟ゠-ヿ]/
 const JA = /[぀-ヿ㐀-䶿一-鿿々]/

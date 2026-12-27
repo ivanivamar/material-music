@@ -1,5 +1,5 @@
 /**
- * Pelagic token helper — `/api/auth/*` on the app's own origin (Firebase Hosting → the `api` function,
+ * Material Music token helper — `/api/auth/*` on the app's own origin (Firebase Hosting → the `api` function,
  * see ../index.ts).
  *
  * Why: in the browser, Google's token model only hands out 1-hour access tokens and can't renew them
@@ -19,17 +19,19 @@
  * live site, so the app now leaves for Google (/start) and comes back through /callback; then it asks
  * /refresh for an access token like on any later visit.
  *
- * The refresh token lives only in an HttpOnly, Secure cookie on this origin (`__Host-pelagic_rt`), so
+ * The refresh token lives only in an HttpOnly, Secure cookie on this origin (`__Host-material_music_rt`), so
  * page scripts can never read it. Firebase Hosting forwards one cookie only, so it also carries the
  * sign-in's anti-forgery state while Google's page is open: its value is JSON {"rt": …, "st": …}
  * (an older plain value is read as the refresh token). It is SameSite=Lax, not Strict, because the
  * browser must send it on the return from Google (a top-level GET from another site); POSTs need the
- * `X-Pelagic: 1` header and a same-origin `Origin` (CSRF guard). Nothing else is stored anywhere.
+ * `X-Material-Music: 1` header and a same-origin `Origin` (CSRF guard). Nothing else is stored anywhere.
  *
- * Firebase secrets GOOGLE_CLIENT_ID (the "Pelagic Web" client id) and GOOGLE_CLIENT_SECRET (its
+ * Firebase secrets GOOGLE_CLIENT_ID (the "Web" client id) and GOOGLE_CLIENT_SECRET (its
  * secret): `firebase functions:secrets:set …`, then deploy the function.
  * Without them every call answers 501 and the app keeps the old hourly sign-in.
  */
+import { fromApp } from './fromApp.ts'
+
 
 interface Env {
   GOOGLE_CLIENT_ID?: string
@@ -42,7 +44,7 @@ interface Ctx {
   params: { action?: string | string[] }
 }
 
-const COOKIE = '__Host-pelagic_rt'
+const COOKIE = '__Host-material_music_rt'
 const MAX_AGE = 180 * 24 * 3600 // Google keeps an unused refresh token for 6 months
 const STATE_MAX_AGE = 15 * 60 // the sign-in state: long enough to finish Google's pages
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
@@ -184,7 +186,7 @@ export async function onRequest({ request, env, params }: Ctx): Promise<Response
 
   // CSRF: same-origin fetches only (the cookie is SameSite=Strict as well)
   const origin = request.headers.get('origin')
-  if (request.headers.get('x-pelagic') !== '1' || (origin && origin !== new URL(request.url).origin)) return json({ error: 'forbidden' }, 403)
+  if (!fromApp((h) => request.headers.get(h)) || (origin && origin !== new URL(request.url).origin)) return json({ error: 'forbidden' }, 403)
   if (!configured) return json({ error: 'not_configured' }, 501)
 
   if (action === 'exchange') {

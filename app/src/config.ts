@@ -12,6 +12,7 @@ export const GOOGLE_CLIENT_ID: string =
 export const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive'
 
 /** Folder in My Drive written by tools/import, and the catalogue inside it. */
+/** The app is called Material Music; Ivan keeps this folder's name (Dec 2026). */
 export const DRIVE_ROOT = 'Pelagic'
 export const CATALOGUE_NAME = 'library.json'
 /** Play history in the same folder (step 8, state/history.ts). */

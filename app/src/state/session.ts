@@ -11,19 +11,19 @@
  * `npm run dev`, or the Firebase secret not set) it falls back to the token model: a ~1 hour
  * token and no refresh, so the session becomes `expired` and one click on "Sign in again" renews it.
  *
- * Persisted in localStorage `pelagic.session.v1`. With the token helper only the account is saved:
+ * Persisted in localStorage `material-music.session.v1`. With the token helper only the account is saved:
  * the access token stays in memory and a reload gets a new one from `/api/auth/refresh` (the refresh
  * token is in the HttpOnly cookie), so a script that reads localStorage finds no Drive token. Without
  * the helper (token model) the token is saved too, so a reload inside the hour stays signed in.
  *
  * Android app (step 7): Google blocks this web flow inside a WebView, so the APK signs in natively
- * (Play services AuthorizationClient via PelagicNative). Play services can hand out a fresh token
+ * (Play services AuthorizationClient via MaterialMusicNative). Play services can hand out a fresh token
  * silently at any time, so on Android the session never shows "expired" in normal use: tokens are
  * renewed 5 min before they run out, when the app comes back to the foreground, and on a 401.
  */
 import { useSyncExternalStore } from 'react'
 import { DRIVE_SCOPE, GOOGLE_CLIENT_ID } from '../config'
-import { isNative, PelagicNative } from '../native/bridge'
+import { isNative, MaterialMusicNative } from '../native/bridge'
 import { authErrorText, readAuthReturn, startUrl } from './authRedirect'
 
 export interface Account {
@@ -51,7 +51,7 @@ interface Stored {
   renew?: 'server'
 }
 
-const KEY = 'pelagic.session.v1'
+const KEY = 'material-music.session.v1'
 /** treat the token as expired a minute early so in-flight requests don't race the deadline */
 const SKEW_MS = 60_000
 
@@ -146,7 +146,7 @@ async function helper<T>(action: 'refresh' | 'logout', body?: unknown): Promise<
   const res = await fetch(AUTH_API + action, {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'X-Pelagic': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    headers: { 'X-Material-Music': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   })
   const j = (await res.json().catch(() => ({}))) as T & { error?: string; message?: string }
@@ -312,8 +312,8 @@ export const sessionStore = {
     refreshing ??= (async () => {
       try {
         // drop the cached (old or rejected) token so Play services mints a full-length one
-        if (stored?.token) await PelagicNative.clearToken({ token: stored.token }).catch(() => {})
-        const { accessToken } = await PelagicNative.authorize({ interactive: false })
+        if (stored?.token) await MaterialMusicNative.clearToken({ token: stored.token }).catch(() => {})
+        const { accessToken } = await MaterialMusicNative.authorize({ interactive: false })
         await adopt(accessToken, Date.now() + (await tokenLifetimeMs(accessToken)), false)
         return true
       } catch {
@@ -336,9 +336,9 @@ export const sessionStore = {
         if (opts.switchAccount && stored?.token) {
           // revoking makes Google ask again, which shows the account chooser
           revokeRemote(stored.token)
-          await PelagicNative.clearToken({ token: stored.token }).catch(() => {})
+          await MaterialMusicNative.clearToken({ token: stored.token }).catch(() => {})
         }
-        const { accessToken } = await PelagicNative.authorize({ interactive: true })
+        const { accessToken } = await MaterialMusicNative.authorize({ interactive: true })
         await adopt(accessToken, Date.now() + (await tokenLifetimeMs(accessToken)), true)
       } catch (e) {
         set({ pending: false, error: nativeError(e) })
@@ -362,7 +362,7 @@ export const sessionStore = {
         tokenClient().requestAccessToken(opts.switchAccount ? { prompt: 'select_account' } : {})
       })
       if (!google.accounts.oauth2.hasGrantedAllScopes(resp, DRIVE_SCOPE)) {
-        throw new Error('Sonnar needs access to Google Drive to read your library. Tick the Drive box when Google asks.')
+        throw new Error('Material Music needs access to Google Drive to read your library. Tick the Drive box when Google asks.')
       }
       await adopt(resp.access_token, Date.now() + Number(resp.expires_in) * 1000, true)
     } catch (e) {
@@ -395,7 +395,7 @@ export const sessionStore = {
     const token = stored?.token
     if (token && isNative) {
       revokeRemote(token)
-      void PelagicNative.clearToken({ token }).catch(() => {})
+      void MaterialMusicNative.clearToken({ token }).catch(() => {})
     } else if (token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(token)
     // the helper revokes the refresh token and clears its cookie
     if (stored?.renew === 'server') void helper('logout').catch(() => {})

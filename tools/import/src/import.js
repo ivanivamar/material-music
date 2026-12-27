@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pelagic library import.
+ * Material Music library import.
  *
  *   npm run import                       # sync C:\Users\ivani\Music -> Google Drive /Pelagic
  *   npm run import -- --music "E:\More"  # another source folder
@@ -87,7 +87,7 @@ function emptyCatalogue() {
 
 async function main() {
   const musicDir = path.resolve(args.music);
-  console.log(`Pelagic import\n  source: ${musicDir}`);
+  console.log(`Material Music import\n  source: ${musicDir}`);
 
   let files = await scan(musicDir);
   if (args.limit) files = files.slice(0, Number(args.limit));
