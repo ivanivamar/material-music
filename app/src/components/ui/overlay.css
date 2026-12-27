@@ -4,19 +4,10 @@
  */
 
 /* ── Scrim ─────────────────────────────────────────── */
-.sh-scrim {
-  position: fixed; inset: 0; background: var(--scrim);
-  opacity: 0; transition: opacity var(--dur-slow) var(--ease-std);
-  -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
-}
-.sh-scrim.is-light { background: var(--art-scrim); backdrop-filter: none; -webkit-backdrop-filter: none; }
-.sh-scrim.is-on { opacity: 1; }
 
 /* ── Bottom sheet ──────────────────────────────────────
    The box is laid out from under the status bar to the bottom edge and only moves with translateY.
    The card sits at its bottom: content-sized, or --sh-rest below the top for expandable sheets. */
-.sh-layer { position: fixed; inset: 0; z-index: var(--z-sheet, 70); pointer-events: none; }
-.sh-layer > * { pointer-events: auto; }
 .sh {
   --sh-rest-now: 0px;
   position: fixed; left: 0; right: 0;
@@ -30,50 +21,11 @@
 .sh.is-expandable.is-expanded { --sh-rest-now: 0px; }
 .sh.is-grabbing { transition: none; }
 
-.sh-card {
-  position: absolute; left: 0; right: 0; bottom: 0; max-height: 100%;
-  display: flex; flex-direction: column; overflow: hidden; pointer-events: auto;
-  border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; background: var(--surface-1);
-  box-shadow: var(--shadow-sheet), inset 0 0 0 1px var(--hairline); color: var(--ink);
-  padding-bottom: var(--sab);
-}
-.sh.is-expandable .sh-card { top: 0; bottom: var(--sh-rest-now); max-height: none; }
-.sh-layer.is-glass .sh-card { background: var(--topbar-scrolled); backdrop-filter: blur(28px); -webkit-backdrop-filter: blur(28px); }
-
-.sh-head {
-  flex: none; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-4) var(--space-3) var(--space-6);
-  touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
-}
-.sh.is-grabbing .sh-head { cursor: grabbing; }
-.sh-grab { align-self: center; display: flex; align-items: center; justify-content: center; width: 72px; height: 16px; margin-left: calc(var(--space-2) * -1); cursor: grab; }
-.sh-grab > span { width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--fill-2); transition: width var(--dur-med) var(--ease-std), background-color var(--dur-med); }
-.sh.is-grabbing .sh-grab > span { width: 44px; background: var(--ink-tertiary); }
-.sh-title-row { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-.sh-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sh-title { margin: 0; font: 700 22px/28px var(--font-sans); letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sh-meta { font: 400 14px/20px var(--font-sans); color: var(--ink-secondary); }
-.sh-actions { display: flex; align-items: center; gap: var(--space-2); flex: none; }
-.sh-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--space-6) var(--space-6); scrollbar-width: none; }
-.sh-body::-webkit-scrollbar { display: none; }
-.sh-foot { flex: none; display: flex; gap: var(--space-2); justify-content: flex-end; padding: var(--space-3) var(--space-4) var(--space-6); box-shadow: inset 0 1px var(--hairline); }
-.sh-foot > .sn-btn { flex: 1; height: 48px; }
-
 /* ── Popover menu ──────────────────────────────────── */
-.mn {
-  position: fixed; z-index: var(--z-menu, 90); width: max-content; min-width: 220px; max-width: min(360px, calc(100vw - 16px));
-  display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain; outline: none;
-  padding: var(--space-2) 0; border-radius: var(--radius-md); background: var(--surface-2); box-shadow: var(--shadow-menu);
-  opacity: 0; transform: translateY(-4px) scale(.98); transform-origin: var(--mn-origin, top left);
-  transition: opacity var(--dur-med) var(--ease-std), transform var(--dur-med) var(--ease-out);
-  scrollbar-width: thin;
-}
-.mn.is-on { opacity: 1; transform: none; }
 
 /* the same items inside a phone sheet: bigger tap targets */
-.sh-body.mn-sheet { padding: 0 0 var(--space-3); }
 
 /* Artist picker (components/ArtistPicker.tsx): songs with several artists */
-.ap-item .mn-item-l { display: flex; flex-direction: column; gap: 2px; }
 .ap-off-av { width: 36px; height: 36px; flex: none; border-radius: var(--radius-full); box-shadow: inset 0 0 0 1px var(--border); display: grid; place-items: center; font: 500 12px/16px var(--font-sans); color: var(--ink-secondary); }
 .ap-item.is-off { color: var(--ink-secondary); }
 /* a song row's artists; not-in-library ones are plain text */
@@ -83,14 +35,3 @@
 .al-off { color: inherit; }
 
 /* Menu items are the DS .sn-menu-item; these are the extras the kit Menu adds (a second line, the picker check) */
-.sn-menu-item:disabled { color: var(--ink-disabled); cursor: default; }
-.mn-item-l { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-item-d { display: block; font: 400 12px/16px var(--font-sans); color: var(--ink-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mn-item-ck { flex: none; opacity: 0; }
-.sn-menu-item.is-checked { font-weight: 600; }
-.sn-menu-item.is-checked .mn-item-ck { opacity: 1; }
-.sn-menu-item.ap-item { height: auto; min-height: 52px; }
-.mn-label { padding: var(--space-2) var(--space-4) var(--space-1); flex: none; }
-.sh-body.mn-sheet .sn-menu-item { height: auto; min-height: 52px; padding: 0 var(--space-6); gap: var(--space-6); }
-.mn .sn-menu-item, .mn-sheet .sn-menu-item { width: 100%; flex: none; text-align: left; cursor: pointer; }
-.sh-card [data-sheet-scroll] { overscroll-behavior: contain; }

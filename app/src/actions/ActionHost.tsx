@@ -13,7 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom'
 import { artistPicker } from '../components/ArtistPicker'
 import { songArtists } from '../lib/songArtists'
-import { Art, Button, Dialog, Facts, Skeleton, qualityLabel, useToast, type ArtProps } from '../components/ui'
+import { Art, Button, Facts, Skeleton, qualityLabel, useToast, type ArtProps } from '../components/ui'
 import { Icon, type IconName } from '../design/icons'
 import { registerBack } from '../native/backButton'
 import { albumTrackIds, artistTrackIds, playList } from '../pages/library/playback'
@@ -26,13 +26,15 @@ import { useLikedIndex } from '../state/likes'
 import { useIsPhone } from '../state/viewport'
 import { albumInfos, artistInfos, fmtAdded, fmtBytes, fmtTotal } from '../state/views'
 import { actions, useActions, type ActionTarget, type DetailsTarget } from './actions'
-import { EditPlaylistDialog, NewPlaylistDialog, RemoveDialog } from './Dialogs'
-import { EditAlbumDialog, EditSongDialog } from './EditInfo'
-import { SmartDialog } from './SmartDialog'
+import { EditPlaylist, NewPlaylist } from '../mm/PlaylistForm'
+import { InfoPopup } from '../mm/Form'
+import { EditAlbum, EditSong } from '../mm/InfoForm'
+import { RemovePopup } from '../mm/RemoveForm'
+import { RulesPopup } from '../mm/RulesForm'
 import { addToPlaylist, createPlaylist, deletePlaylist, downloadTrack, playPlaylist, queueTracks, removeFromPlaylist, removeTrackDownload, setLike } from './ops'
 import { radioStore } from '../state/radio'
 import type { RadioSeed } from '../lib/mixing'
-import { findMix, playMix } from '../state/mixes'
+import { mixSet, playMix } from '../state/mixes'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { isFollowing, releasesStore, useReleases } from '../state/releases'
 import { useHistory } from '../state/history'
@@ -41,6 +43,12 @@ import { artistBio } from '../state/artistBio'
 import { useLoad } from '../state/artistExtras'
 import { openExternal } from '../pages/releases/parts'
 import { PSheet } from '../mm/PSheet'
+import { mixText } from '../mm/mixCards'
+import { notForMe, toggleFollow } from '../mm/previewFeedback'
+import { withMadeForYou } from '../state/madeForYou'
+import { hideFromDayMix } from '../state/daymix'
+import { isFollowed } from '../state/discovery'
+import { previewId, previewsStore } from '../state/previews'
 import { coverOfPlaylist } from '../pages/playlists/PlaylistCover'
 import { useOutside } from '../mm/outside'
 
@@ -126,6 +134,15 @@ function describe(
     }
     items.push('-', { icon: 'album', label: 'Go to album', run: () => go(albumHref(tr.albumId)) }, { icon: 'person', label: 'Go to artist', run: goArtist }, '-', details, edit, '-')
     const pl = t.playlistId ? lists.get(t.playlistId) : undefined
+    if (t.dayMix)
+      items.push({
+        icon: 'visibility_off',
+        label: 'Hide for a month',
+        run: () => {
+          hideFromDayMix(tr.id)
+          toast.show({ text: `${tr.title} won’t be in your Day mix for a month`, action: { label: 'Undo', onClick: () => hideFromDayMix(tr.id, false) } })
+        },
+      })
     if (pl && t.entryId && pl.id !== LIKED_ID && !pl.smart) items.push({ icon: 'remove_circle_outline', label: 'Remove from this playlist', run: () => removeFromPlaylist(toast, pl.id, [t.entryId!]) })
     else items.push({ icon: 'delete', label: 'Remove from library', danger: true, run: () => actions.confirmRemove({ kind: 'track', trackIds: [tr.id] }) })
     return {
@@ -228,18 +245,36 @@ function describe(
     }
   }
   if (t.kind === 'mix') {
-    const m = findMix(t.mixId)
+    const m = withMadeForYou(mixSet())?.items.find((x) => x.id === t.mixId)
     if (!m) return null
     const ids = () => m.trackIds.filter((id) => c.tracks[id])
+    const [title, sub] = mixText(m)
     return {
-      head: { title: m.title, sub: `Mix · ${m.sub}`, art: { mix: { hue: m.hue, label: m.title } } },
+      head: { title, sub, art: { mix: { hue: m.hue, label: title } } },
       trackIds: ids,
       quick: [
         { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
         { icon: 'queue_music', label: 'Add to queue', run: () => queueTracks(toast, ids(), false) },
-        { icon: 'shuffle', label: 'Shuffle', run: () => playMix(m, { shuffle: true }) },
+        ...(t.page ? [] : [{ icon: 'shuffle' as const, label: 'Shuffle', run: () => playMix(m, { shuffle: true }) }]),
       ],
-      items: [{ icon: 'playlist_add', label: 'Save as playlist', run: () => createPlaylist(toast, m.title, ids(), false) }, { icon: 'playlist_add', label: 'Add to playlist', picker: true }],
+      items: [
+        ...(t.page ? [] : [{ icon: 'playlist_add' as const, label: 'Save as playlist', run: () => createPlaylist(toast, title, ids(), false) }, { icon: 'playlist_add' as const, label: 'Add to playlist', picker: true }]),
+        { icon: 'file_export', label: 'Export as M3U', run: () => (downloadM3u(c, title, ids().map((id) => c.tracks[id])), toast.show({ text: `${title}.m3u8 exported` })) },
+      ],
+    }
+  }
+  if (t.kind === 'preview') {
+    const x = previewsStore.get(previewId(t.dz))
+    if (!x) return null
+    const following = isFollowed(x.artistDz)
+    return {
+      head: { title: x.title, sub: x.artist, art: { src: x.cover } },
+      trackIds: () => [],
+      quick: [],
+      items: [
+        { icon: 'person_add', label: `${following ? 'Unfollow' : 'Follow'} ${x.artist}`, run: () => toggleFollow(toast, x) },
+        { icon: 'thumb_down', label: 'Not for me', run: () => notForMe(toast, x) },
+      ],
     }
   }
   if (t.kind === 'tracks') {
@@ -265,7 +300,7 @@ function describe(
   ]
   const off = dl.available ? playlistOffline(dl, c, p) : null
   const download: Item | null = off ? (off.wanted ? { icon: 'download_done', label: 'Remove download', end: off.bytesDone ? fmtBytes(off.bytesDone) : undefined, run: () => downloadsStore.removePlaylist(p.id) } : { icon: 'download', label: 'Download', run: () => downloadsStore.pin('playlist', p.id) }) : null
-  const exportM3u: Item = { icon: 'ios_share', label: 'Export as M3U', run: () => downloadM3u(c, p) }
+  const exportM3u: Item = { icon: 'file_export', label: 'Export as M3U', run: () => downloadM3u(c, p.name, info.rows.map((r) => r.track)) }
   const kind = p.id === LIKED_ID ? 'Auto playlist' : p.smart ? 'Smart playlist' : 'Playlist'
   const head = { title: p.name, sub: `${kind} · ${info.ids.length.toLocaleString('en-GB')} songs`, art: coverOfPlaylist(c, p) }
   let items: (Row | null)[]
@@ -273,7 +308,7 @@ function describe(
   else if (p.smart)
     items = [
       { icon: 'tune', label: 'Edit rules', run: () => actions.smartPlaylist(p.id) },
-      { icon: 'edit', label: 'Rename', run: () => actions.editPlaylist(p.id) },
+      { icon: 'edit', label: 'Edit details', run: () => actions.editPlaylist(p.id) },
       download,
       { icon: 'playlist_add_check', label: 'Save as a normal playlist', run: () => createPlaylist(toast, p.name, ids(), false) },
       '-',
@@ -311,12 +346,11 @@ export function ActionHost() {
   const { menu, dialog } = useActions()
   const phone = useIsPhone()
 
-  // Esc closes the top-most thing (before the player / panel handlers see it); Android Back too
+  // Esc closes the menu before anything under it sees the key; Android Back too (popups do their own)
   useEffect(() => {
-    if (!menu && !dialog) return
+    if (!menu) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if ((e.target as Element | null)?.closest?.('.gc.is-open')) return
       e.preventDefault()
       e.stopPropagation()
       actions.closeTop()
@@ -327,7 +361,7 @@ export function ActionHost() {
       window.removeEventListener('keydown', onKey, true)
       off()
     }
-  }, [menu, dialog])
+  }, [menu])
 
   // a route change or a width change takes the menu away
   useEffect(() => {
@@ -349,13 +383,13 @@ export function ActionHost() {
   return (
     <>
       {phone ? <MenuSheetHost menu={menu} /> : menu && <MenuPop key={menu.key} target={menu.target} at={menu.at} picker={menu.picker} by={menu.by} />}
-      {dialog?.kind === 'new' && <NewPlaylistDialog trackIds={dialog.trackIds} hint={dialog.hint} open={!!dialog.open} name={dialog.name} />}
-      {dialog?.kind === 'edit' && <EditPlaylistDialog playlistId={dialog.playlistId} />}
-      {dialog?.kind === 'remove' && <RemoveDialog target={dialog.target} />}
-      {dialog?.kind === 'smart' && <SmartDialog key={dialog.playlistId ?? 'new'} playlistId={dialog.playlistId} />}
+      {dialog?.kind === 'new' && <NewPlaylist trackIds={dialog.trackIds} hint={dialog.hint} open={!!dialog.open} name={dialog.name} />}
+      {dialog?.kind === 'edit' && <EditPlaylist playlistId={dialog.playlistId} />}
+      {dialog?.kind === 'remove' && <RemovePopup target={dialog.target} />}
+      {dialog?.kind === 'smart' && <RulesPopup key={dialog.playlistId ?? 'new'} playlistId={dialog.playlistId} />}
       {dialog?.kind === 'details' && <DetailsDialog target={dialog.target} />}
-      {dialog?.kind === 'editInfo' && dialog.target.kind === 'track' && <EditSongDialog key={dialog.target.trackId} trackId={dialog.target.trackId} />}
-      {dialog?.kind === 'editInfo' && dialog.target.kind === 'album' && <EditAlbumDialog key={dialog.target.albumId} albumId={dialog.target.albumId} />}
+      {dialog?.kind === 'editInfo' && dialog.target.kind === 'track' && <EditSong key={dialog.target.trackId} trackId={dialog.target.trackId} />}
+      {dialog?.kind === 'editInfo' && dialog.target.kind === 'album' && <EditAlbum key={dialog.target.albumId} albumId={dialog.target.albumId} />}
     </>
   )
 }
@@ -605,9 +639,9 @@ function DetailsDialog({ target }: { target: DetailsTarget }) {
       ['Your plays', n.toLocaleString('en-GB')],
     ]
     return (
-      <Dialog open onClose={close} title={t.title} subtitle={`${t.artist} · ${album?.title ?? ''}`}>
+      <InfoPopup onClose={close} title={t.title} sub={[t.artist, album?.title].filter(Boolean).join(', ')}>
         <Facts layout="rows" items={items} />
-      </Dialog>
+      </InfoPopup>
     )
   }
   if (target.kind === 'artist') {
@@ -624,7 +658,7 @@ function DetailsDialog({ target }: { target: DetailsTarget }) {
     const top = [...counts].sort((x, y) => y[1] - x[1])[0]
     const bytes = info.albums.reduce((sum, al) => sum + (albumInfos(data).get(al.id)?.bytes ?? 0), 0)
     return (
-      <Dialog open onClose={close} title={info.artist.name} subtitle="About the artist">
+      <InfoPopup onClose={close} title={info.artist.name} sub="About the artist">
         <ArtistBio key={info.artist.id} artist={info.artist} />
         <Facts
           layout="rows"
@@ -639,18 +673,16 @@ function DetailsDialog({ target }: { target: DetailsTarget }) {
             ['Most played', top ? (data.tracks[top[0]]?.title ?? '—') : '—'],
           ]}
         />
-      </Dialog>
+      </InfoPopup>
     )
   }
   const a = data.albums[target.albumId]
   if (!a) return null
   const info = albumInfos(data).get(a.id)
   return (
-    <Dialog
-      open
-      onClose={close}
+    <InfoPopup onClose={close}
       title={a.title}
-      subtitle={[a.artist, a.year].filter(Boolean).join(' · ')}
+      sub={[a.artist, a.year].filter(Boolean).join(', ')}
     >
       <Facts
         layout="rows"
@@ -664,6 +696,6 @@ function DetailsDialog({ target }: { target: DetailsTarget }) {
           ['Added', fmtAdded(a.addedAt) || '—'],
         ]}
       />
-    </Dialog>
+    </InfoPopup>
   )
 }

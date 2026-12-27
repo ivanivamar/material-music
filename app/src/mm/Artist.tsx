@@ -23,7 +23,7 @@ import { isFollowing, releasesStore, useReleases } from '../state/releases'
 import { useIsPhone } from '../state/viewport'
 import { albumInfos, artistInfos, type ReleaseKind } from '../state/views'
 import { AlbumCards } from './Album'
-import { Chip, Ib, Picture, Sym, sx } from './kit'
+import { Chip, Ib, Picture, Sym, sx, TextButton } from './kit'
 import { usePageHead } from './pageHead'
 import { BigCover, Blank, MoreButton, PlayRound, useCoverGlow } from './pageParts'
 import { artPic } from './pics'
@@ -88,15 +88,15 @@ export function ArtistPage({ id }: { id: string }) {
   ]
 
   const radio = (
-    <button type="button" className="chip" onClick={() => radioStore.start({ type: 'artist', id })} style={phone ? sx('white-space: nowrap; flex: none') : sx('white-space: nowrap; flex: none; min-height: 56px; border-radius: 28px')}>
+    <Chip onClick={() => radioStore.start({ type: 'artist', id })} style={phone ? sx('white-space: nowrap; flex: none') : sx('white-space: nowrap; flex: none; min-height: 56px; border-radius: 28px')}>
       <Sym name="graphic_eq" size={22} />
       Radio
-    </button>
+    </Chip>
   )
   const fol = (
-    <button type="button" className="chip" onClick={follow} aria-pressed={following} aria-label={`${following ? 'Unfollow' : 'Follow'} ${a.name}`} style={phone ? undefined : sx('min-height: 56px; border-radius: 28px')}>
+    <Chip onClick={follow} aria-pressed={following} aria-label={`${following ? 'Unfollow' : 'Follow'} ${a.name}`} style={phone ? undefined : sx('min-height: 56px; border-radius: 28px')}>
       {following ? 'Following' : 'Follow'}
-    </button>
+    </Chip>
   )
   const more = <MoreButton what="artist" target={{ kind: 'artist', artistId: id }} />
   const heading = played ? 'Most played here' : 'Songs'
@@ -187,10 +187,10 @@ export function ArtistPage({ id }: { id: string }) {
           {genre && <p style={sx('margin: 14px 0 0; font-size: 20px')}>{genre}</p>}
           <p style={sx('margin: 4px 0 0; color: var(--q); font-size: 17px')}>{facts}</p>
           <div style={sx('display: flex; align-items: center; gap: 12px; margin-top: 26px')}>
-            <button type="button" className="chip lead" data-fx="shuf" onClick={shuffle} style={sx('min-height: 56px; padding: 0 28px 0 24px; border-radius: 28px; font-size: 17px')}>
+            <Chip lead data-fx="shuf" onClick={shuffle} style={sx('min-height: 56px; padding: 0 28px 0 24px; border-radius: 28px; font-size: 17px')}>
               <Sym name="shuffle" />
               Shuffle
-            </button>
+            </Chip>
             {radio}
             {fol}
             {more}
@@ -204,9 +204,9 @@ export function ArtistPage({ id }: { id: string }) {
               <div style={sx('display: flex; align-items: baseline; margin-bottom: 12px')}>
                 <h2 style={{ ...H2, flex: 1 }}>{heading}</h2>
                 {tracks.length > TOP && (
-                  <button type="button" className="ib" onClick={() => setAll(!all)} style={sx('height: 40px; margin: -8px -14px -8px 0; padding: 0 14px; border-radius: 20px; background: none; color: var(--blue); font-size: 16px')}>
+                  <TextButton onClick={() => setAll(!all)} style={{ margin: '-8px -14px -8px 0' }}>
                     {allLabel}
-                  </button>
+                  </TextButton>
                 )}
               </div>
               {rows}
@@ -294,10 +294,10 @@ function Latest({ c, id }: { c: Catalogue; id: string }) {
           row(
             next,
             `${typeWord(next)}, ${new Date(next.day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`,
-            <button type="button" className="chip" data-fx="pop" onClick={() => act.remind(next)} aria-pressed={next.reminded} aria-label={`${next.reminded ? 'Reminder on' : 'Remind me'}, ${next.rel.t}`} style={sx('min-height: 44px; padding: 0 16px 0 12px; gap: 8px; border-radius: 22px; white-space: nowrap; flex: none')}>
+            <Chip data-fx="pop" onClick={() => act.remind(next)} aria-pressed={next.reminded} aria-label={`${next.reminded ? 'Reminder on' : 'Remind me'}, ${next.rel.t}`} style={sx('min-height: 44px; padding: 0 16px 0 12px; gap: 8px; border-radius: 22px; white-space: nowrap; flex: none')}>
               <Sym name={next.reminded ? 'notifications_active' : 'notifications'} size={22} />
               {next.reminded ? 'Reminder on' : 'Remind me'}
-            </button>,
+            </Chip>,
           )}
       </div>
     </Side>
@@ -329,9 +329,9 @@ function Tour({ id }: { id: string }) {
               <span style={sx('color: var(--q); font-size: 15px')}>{no}</span>
             ) : (
               x.url && (
-                <button type="button" className="chip" onClick={() => openExternal(x.url!)} style={sx('min-height: 44px; border-radius: 22px')}>
+                <Chip onClick={() => openExternal(x.url!)} style={sx('min-height: 44px; border-radius: 22px')}>
                   Tickets
-                </button>
+                </Chip>
               )
             )}
           </div>
@@ -454,9 +454,9 @@ function Fan({ cand, like }: { cand: RelatedCand; like: string }) {
             Like {like}
           </Ell>
         </span>
-        <button type="button" className="chip" onClick={() => fol.follow(cand, r?.titles ?? [], !cand.followed)} aria-label={`${cand.followed ? 'Unfollow' : 'Follow'} ${cand.name}`} aria-pressed={cand.followed} style={sx('min-height: 44px; padding: 0 18px; border-radius: 22px')}>
+        <Chip onClick={() => fol.follow(cand, r?.titles ?? [], !cand.followed)} aria-label={`${cand.followed ? 'Unfollow' : 'Follow'} ${cand.name}`} aria-pressed={cand.followed} style={sx('min-height: 44px; padding: 0 18px; border-radius: 22px')}>
           {cand.followed ? 'Following' : 'Follow'}
-        </button>
+        </Chip>
         <Ib label={`Not interested in ${cand.name}`} icon="close" size={22} onClick={() => fol.mute(cand)} style={{ marginLeft: -8 }} />
       </div>
       <div style={sx('display: grid; gap: 2px; margin-top: 10px')}>

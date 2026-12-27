@@ -32,8 +32,8 @@ export function Popup({ label, scrim, className, style, onClose, children }: { l
       e.preventDefault()
       close.current()
     }
-    // a press outside closes it (with a veil, the veil does); its own button toggles it
-    const off = addLayer({ inside: (el) => !!box.current?.contains(el) || !!el.closest(`[data-popup="${CSS.escape(label)}"]`), close: scrim ? null : () => close.current() })
+    // a press outside closes it (the veil takes its own click, so nothing under it reacts); its own button toggles it
+    const off = addLayer({ inside: (el) => !!box.current?.contains(el) || !!el.closest(`${scrim ? '.dscrim, ' : ''}[data-popup="${CSS.escape(label)}"]`), close: () => close.current(), over: scrim })
     window.addEventListener('keydown', key)
     const back = registerBack(() => (close.current(), true), 'top')
     return () => {

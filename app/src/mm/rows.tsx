@@ -9,7 +9,7 @@ import { useIsLiked } from '../state/likes'
 import { fmtClock } from '../state/releaseViews'
 import { usePreview, togglePreview } from '../state/preview'
 import { useIsPhone } from '../state/viewport'
-import { Eq3, Pb, Sym, Thumb, cx, sx, type Pic } from './kit'
+import { Eq3, Pb, Sym, Thumb, cx, sx, type Pic, Ib, Chip } from './kit'
 import { useOutside } from './outside'
 
 export const songsN = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'song' : 'songs'}`
@@ -68,6 +68,8 @@ export interface SongRowProps {
   target?: ActionTarget
   /** no longer in the library */
   gone?: boolean
+  /** can't play here: greyed, but its menu stays */
+  dim?: boolean
   onRemove?: () => void
   grip?: Grip
   lift?: boolean
@@ -87,13 +89,13 @@ function Heart({ id, title }: { id: string; title: string }) {
   const toast = useToast()
   const l = `${liked ? 'Unlike' : 'Like'} ${title}`
   return (
-    <button type="button" className={cx('ib lk', liked && 'on')} data-fx="heart" aria-label={l} title={l} aria-pressed={liked} onClick={() => setLike(toast, id, !liked, { quiet: true })} style={sx('width: 44px; height: 44px; padding: 0; border-radius: 22px; place-items: center')}>
+    <Ib bare className={cx('lk', liked && 'on')} fx="heart" label={l} on={liked} onClick={() => setLike(toast, id, !liked, { quiet: true })} style={sx('width: 44px; height: 44px; padding: 0; border-radius: 22px; place-items: center')}>
       <Sym name={liked ? 'favorite-fill' : 'favorite'} size={22} />
-    </button>
+    </Ib>
   )
 }
 
-const rowClass = (p: SongRowProps) => cx('srow', p.kind, p.current && 'cur', p.gone && 'gone', p.lift && 'lift', p.part && 'part')
+const rowClass = (p: SongRowProps) => cx('srow', p.kind, p.current && 'cur', (p.gone || p.dim) && 'gone', p.lift && 'lift', p.part && 'part')
 
 function DeskRow(p: SongRowProps) {
   const { track: t, title, kind = '' } = p
@@ -146,14 +148,14 @@ function DeskRow(p: SongRowProps) {
       </span>
       <span className="mm-cell">
         {p.gone ? (
-          <button type="button" className="ib" style={IB44} aria-label={`Remove ${title}`} title={`Remove ${title}`} onClick={p.onRemove}>
+          <Ib bare  fx={null} style={IB44} label={`Remove ${title}`} onClick={p.onRemove}>
             <Sym name="close" size={22} />
-          </button>
+          </Ib>
         ) : (
           p.target && (
-            <button type="button" className="ib" data-fx="pop" style={IB44} aria-label={`More for ${title}`} title={`More for ${title}`} onClick={(e) => actions.menu(p.target!, e.currentTarget)}>
+            <Ib bare style={IB44} label={`More for ${title}`} onClick={(e) => actions.menu(p.target!, e.currentTarget)}>
               <Sym name="more_horiz" />
-            </button>
+            </Ib>
           )
         )}
       </span>
@@ -261,10 +263,10 @@ export function SortChip<T extends string>({ label, value, options, onChange, ex
   )
   return (
     <div style={{ position: 'relative', zIndex: 3 }} ref={ref}>
-      <button type="button" className="chip" aria-expanded={open} aria-label={`${label}, ${at}`} onClick={toggle} style={compact ? { whiteSpace: 'nowrap', width: 48, padding: 0, justifyContent: 'center' } : { whiteSpace: 'nowrap', padding: '0 20px 0 16px', ...style }}>
+      <Chip aria-expanded={open} aria-label={`${label}, ${at}`} onClick={toggle} style={compact ? { whiteSpace: 'nowrap', width: 48, padding: 0, justifyContent: 'center' } : { whiteSpace: 'nowrap', padding: '0 20px 0 16px', ...style }}>
         <Sym name="swap_vert" size={22} />
         {!compact && at}
-      </button>
+      </Chip>
       {open && (
         <div className="pill pop" role="menu" aria-label={label} style={sx(`position: absolute; right: 0; ${up ? 'bottom' : 'top'}: calc(100% + 10px); width: 240px; padding: 8px; border-radius: 32px; transform-origin: 80% ${up ? '100%' : '0'}; display: grid; gap: 4px`)}>
           {options.map((o) => row(o.label, o.value === value, () => onChange(o.value), 'menuitemradio'))}
@@ -300,10 +302,10 @@ export function usePreviewOf(id: string, load: () => Promise<{ key: string; url:
 export function PreviewChip({ id, load, title, width, play }: { id: string; load: () => Promise<{ key: string; url: string } | null>; title: string; width: number; play?: () => void }) {
   const p = usePreviewOf(id, load)
   return (
-    <button type="button" className="chip pvb" onClick={play ?? p.press} aria-label={`${play ? 'Play' : p.on ? 'Stop' : 'Preview'} ${title}`} aria-busy={p.busy || undefined} style={{ width, minHeight: 44, padding: '0 16px 0 12px', gap: 8, borderRadius: 22, flex: 'none' }}>
+    <Chip className="pvb" onClick={play ?? p.press} aria-label={`${play ? 'Play' : p.on ? 'Stop' : 'Preview'} ${title}`} aria-busy={p.busy || undefined} style={{ width, minHeight: 44, padding: '0 16px 0 12px', gap: 8, borderRadius: 22, flex: 'none' }}>
       <b aria-hidden="true" style={{ width: `${p.pct}%` }} />
       <Sym name={p.on ? 'stop-fill' : 'play_arrow-fill'} size={22} />
       {play ? 'Play' : p.on ? 'Stop' : 'Preview'}
-    </button>
+    </Chip>
   )
 }

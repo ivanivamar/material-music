@@ -29,9 +29,6 @@ export function QualityBadge({ kind, children }: { kind: QualityKind; children?:
 }
 
 export type ReleaseType = 'ALBUM' | 'EP' | 'SINGLE' | 'LIVE' | 'REISSUE'
-export function ReleaseBadge({ type }: { type: ReleaseType }) {
-  return <span className="sn-badge sn-badge--neutral">{type}</span>
-}
 
 /* ── Equaliser (playing indicator) ──────────────────── */
 
@@ -83,25 +80,6 @@ export function DownloadIcon({ state }: { state: DownloadState }) {
   return null
 }
 
-/** Labelled status: On this phone / Downloading 62% / Not downloaded. */
-export function DownloadStatus({ state }: { state: DownloadState }) {
-  if (state.kind === 'done')
-    return (
-      <span className="sn-dl-status">
-        <Icon name="download_done" />
-        On this phone
-      </span>
-    )
-  if (state.kind === 'downloading')
-    return (
-      <span className="sn-dl-status">
-        <ProgressRing progress={state.progress} />
-        Downloading {Math.round(state.progress * 100)}%
-      </span>
-    )
-  return <span className="sn-dl-status is-off">Not downloaded</span>
-}
-
 /** Shimmering placeholder block. No `width` = fills the row. */
 export function Skeleton({ width, height, radius = 6, style, className }: { width?: number | string; height: number | string; radius?: number | string; style?: CSSProperties; className?: string }) {
   return <span className={`sn-skel ${className ?? ''}`} style={{ width, height, borderRadius: radius, ...style }} aria-hidden />
@@ -124,46 +102,12 @@ export function LinearProgress({ value, className, label }: { value?: number; cl
   )
 }
 
-/** Device storage: Material Music · other apps · free (Downloads, Settings). Bytes in. */
-export function StorageBar({ used, free, total, className }: { used: number; free: number; total: number; className?: string }) {
-  const pct = (b: number) => (total > 0 ? `${Math.max(0, Math.min(100, (b / total) * 100))}%` : '0%')
-  const other = Math.max(0, total - free - used)
-  return (
-    <div className={`sn-storebar ${className ?? ''}`} aria-hidden>
-      <span className="me" style={{ width: pct(used), minWidth: used ? 6 : 0 }} />
-      <span className="other" style={{ width: pct(other) }} />
-    </div>
-  )
-}
-
 /** A group title with a count: "Side A · 6 songs". */
 export function Rule({ left, right }: { left?: ReactNode; right?: ReactNode }) {
   return (
     <div className="sn-list-sec">
       {left != null && <span className="sn-list-sec-l">{left}</span>}
       {right != null && <span className="sn-list-sec-r">{right}</span>}
-    </div>
-  )
-}
-
-/** Busy indicator (refresh / loading). */
-export function Sonar({ size = 48, children }: { size?: number; children?: ReactNode }) {
-  return (
-    <div className="sn-busy" style={{ width: size, height: size }} role="status">
-      {children ?? <Icon name="progress_activity" className="sn-spin" />}
-    </div>
-  )
-}
-
-export function OfflineBanner({ meta }: { meta?: ReactNode }) {
-  return (
-    <div className="sn-banner" role="status">
-      <Icon name="cloud_off" />
-      <span className="sn-banner-text">
-        <b>You’re offline</b>
-        <span>Downloaded music still plays. Everything else comes back when you’re connected.</span>
-      </span>
-      {meta != null && <span className="sn-banner-meta">{meta}</span>}
     </div>
   )
 }

@@ -1,158 +1,75 @@
 /**
- * Material Music buttons (material-music.css: .sn-btn pills, .sn-icon-btn discs). Shapes have jobs: pills are actions,
- * round discs are icon actions, white is the one main action of a view.
+ * The buttons of the screens that aren't redesigned yet, by their old names. They are drawn by the design's own
+ * Chip and Ib (mm/kit.tsx): there is one button in the app. New code uses mm/kit directly.
  */
 import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
 import { Icon, type IconName } from '../../design/icons'
+import { Chip, Ib, TextButton, cx } from '../../mm/kit'
 
-/** Older variant names map onto the four Material Music pills: primary (white), tonal (fill), outlined, text. */
-export type ButtonVariant =
-  | 'filled'
-  | 'primary'
-  | 'brand'
-  | 'tonal'
-  | 'secondary'
-  | 'outlined'
-  | 'outlined-ink'
-  | 'ghost'
-  | 'plain'
-  | 'text'
-  | 'danger'
-  | 'danger-outlined'
-  | 'error'
-  | 'album'
-  | 'dj'
-  | 'dj-outlined'
-  | 'warn'
-  | 'warn-outlined'
-
-const PILL: Record<ButtonVariant, string> = {
-  filled: 'sn-btn--primary',
-  primary: 'sn-btn--primary',
-  brand: 'sn-btn--primary',
-  album: 'sn-btn--primary',
-  dj: 'sn-btn--primary',
-  warn: 'sn-btn--primary',
-  tonal: '',
-  secondary: '',
-  outlined: 'sn-btn--outlined',
-  'outlined-ink': 'sn-btn--outlined',
-  'dj-outlined': 'sn-btn--outlined',
-  'warn-outlined': 'sn-btn--outlined',
-  'danger-outlined': 'sn-btn--outlined sn-btn--danger',
-  ghost: 'sn-btn--text',
-  plain: 'sn-btn--text',
-  text: 'sn-btn--text',
-  danger: 'sn-btn--danger',
-  error: 'sn-btn--danger',
-}
+export type ButtonVariant = 'primary' | 'secondary' | 'outlined' | 'text'
+type Size = 'sm' | 'md'
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
-  /** sm 28 · md 36 · lg / xl 44 */
-  size?: 'sm' | 'md' | 'lg' | 'xl'
+  size?: Size
   icon?: IconName
-  /** trailing icon (a dropdown chevron) */
-  endIcon?: IconName
   children?: ReactNode
   ref?: Ref<HTMLButtonElement>
 }
 
-export function Button({ variant = 'primary', size = 'md', icon, endIcon, children, className, type = 'button', ...rest }: ButtonProps) {
-  const cls = ['sn-btn', PILL[variant], size === 'sm' && 'sn-btn--sm', (size === 'lg' || size === 'xl') && 'sn-btn--lg', className].filter(Boolean).join(' ')
-  return (
-    <button type={type} className={cls} {...rest}>
-      {icon && <Icon name={icon} filled={icon === 'playF' || icon === 'play_arrow' || icon === 'pause'} />}
+export function Button({ variant = 'primary', size = 'md', icon, children, className, style, ...rest }: ButtonProps) {
+  const h = size === 'sm' ? 40 : 48
+  const body = (
+    <>
+      {icon && <Icon name={icon} filled={icon === 'playF' || icon === 'play_arrow'} style={{ fontSize: 22 }} />}
       {children}
-      {endIcon && <Icon name={endIcon} className="sn-btn-end" />}
-    </button>
+    </>
+  )
+  if (variant === 'text')
+    return (
+      <TextButton className={cx('ib mm-tb', className)} style={{ height: h, borderRadius: h / 2, ...style }} {...rest}>
+        {body}
+      </TextButton>
+    )
+  return (
+    <Chip lead={variant === 'primary'} className={className} style={{ minHeight: h, borderRadius: h / 2, padding: icon ? '0 20px 0 14px' : '0 20px', gap: 10, whiteSpace: 'nowrap', flex: 'none', ...(size === 'sm' ? { fontSize: 15 } : null), ...style }} {...rest}>
+      {body}
+    </Chip>
   )
 }
 
 interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'title'> {
   icon: IconName
-  /** accessible name (required: icon-only) */
   label: string
-  /** sm 32 · md 40 (lg / xl kept for older call sites: 40) */
-  size?: 'sm' | 'md' | 'lg' | 'xl'
-  /**
-   * standard: bare · strong: bare, white · soft / tonal / filled: round fill · outlined: ring ·
-   * transport: the bar's big play glyph · play / play-lg: the white disc · overlay: the glass disc on art
-   */
-  variant?: 'standard' | 'strong' | 'soft' | 'tonal' | 'filled' | 'outlined' | 'transport' | 'play' | 'play-lg' | 'overlay'
-  shape?: 'round' | 'square'
-  /** grey at rest (bars, rows) */
+  size?: Size
+  /** filled / outlined: on a round of its own · play-lg: the page's play button · overlay: over a picture */
+  variant?: 'standard' | 'filled' | 'outlined' | 'play' | 'play-lg' | 'overlay'
   bare?: boolean
-  /** toggle state: the glyph turns lavender and fills */
   pressed?: boolean
-  /** filled glyph */
   filled?: boolean
-  /** tooltip; defaults to `label`, pass null for none */
   title?: string | null
-  /** this button opens a menu */
   more?: boolean
-  /** busy (a song buffering): a turning ring around the button */
   loading?: boolean
   ref?: Ref<HTMLButtonElement>
 }
 
-const IB: Record<NonNullable<IconButtonProps['variant']>, string> = {
-  standard: '',
-  strong: '',
-  soft: 'sn-icon-btn--filled',
-  tonal: 'sn-icon-btn--filled',
-  filled: 'sn-icon-btn--filled',
-  outlined: 'sn-icon-btn--outlined',
-  transport: 'sn-icon-btn--transport',
-  play: 'sn-icon-btn--play',
-  'play-lg': 'sn-icon-btn--play sn-icon-btn--play-lg',
-  overlay: 'sn-icon-btn--overlay',
-}
-
-/** Round icon-only button. The one definition for close, back, more and toolbar icons. */
-export function IconButton({ icon, label, size = 'md', variant = 'standard', bare, pressed, filled, title, more, loading, className, type = 'button', ...rest }: IconButtonProps) {
-  const solid = variant === 'transport' || variant === 'play' || variant === 'play-lg' || variant === 'overlay'
-  const cls = ['sn-icon-btn', IB[variant], size === 'sm' && 'sn-icon-btn--sm', pressed && 'sn-icon-btn--on', bare && !pressed && 'sn-icon-btn--muted', loading && 'is-buffering', className].filter(Boolean).join(' ')
+export function IconButton({ icon, label, size = 'md', variant = 'standard', bare, pressed, filled, title, more, loading, style, ...rest }: IconButtonProps) {
+  const play = variant === 'play' || variant === 'play-lg'
+  const d = play ? (variant === 'play-lg' ? 64 : 48) : size === 'sm' ? 40 : 48
+  const look = play ? { background: 'var(--circle)', color: 'var(--on)' } : variant === 'overlay' ? { background: 'rgba(0,0,0,.5)', color: '#fff' } : variant === 'standard' ? { background: 'none', color: pressed ? 'var(--blue)' : bare ? 'var(--q)' : undefined } : { background: 'var(--pill)', color: pressed ? 'var(--blue)' : undefined }
   return (
-    <button
-      type={type}
-      className={cls}
-      aria-label={label}
+    <Ib
+      bare
+      label={label}
+      on={pressed}
       title={title === null ? undefined : (title ?? label)}
-      aria-pressed={pressed}
       aria-haspopup={more ? 'menu' : undefined}
       data-more={more ? 'true' : undefined}
       aria-busy={loading || undefined}
+      style={{ width: d, height: d, padding: 0, borderRadius: d / 2, display: 'grid', placeItems: 'center', flex: 'none', ...look, ...style }}
       {...rest}
     >
-      <Icon name={icon} filled={filled ?? (solid || pressed || undefined)} />
-      {loading && <span className="sn-busy-ring" aria-hidden />}
-    </button>
-  )
-}
-
-export type PlayState = 'playing' | 'paused' | 'buffering'
-
-interface PlayButtonProps {
-  state: PlayState
-  onClick?: () => void
-  /** 72 = the large disc (full player), 56 = header disc, under 48 = the bar's transport glyph */
-  size?: number
-  className?: string
-}
-
-/** Play / pause: the white disc (headers, full player) or the bare transport glyph (bars). */
-export function PlayButton({ state, onClick, size = 56, className }: PlayButtonProps) {
-  const label = state === 'paused' ? 'Play' : 'Pause'
-  const variant = size >= 64 ? 'play-lg' : size >= 48 ? 'play' : 'transport'
-  return (
-    <IconButton
-      icon={state === 'paused' ? 'play_arrow' : 'pause'}
-      label={label}
-      variant={variant}
-      loading={state === 'buffering'}
-      className={className}
-      onClick={onClick}
-    />
+      <Icon name={icon} filled={filled ?? (play || pressed || undefined)} style={{ fontSize: play ? d / 2 : size === 'sm' ? 22 : 24 }} />
+    </Ib>
   )
 }

@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react'
 import { preloadGoogle, sessionStore, SIGNED_OUT_KEY, useSession } from '../state/session'
-import { Sym, cx } from './kit'
+import { Sym, cx, Chip } from './kit'
 import { Logo, StartPage } from './Start'
 
 const signedOutJustNow = () => {
@@ -53,23 +53,23 @@ export function SignIn({ expired = false }: { expired?: boolean }) {
         <div className="sact">
           {s.pending ? (
             <>
-              <button type="button" className="chip go1 nx" disabled aria-live="polite">
+              <Chip className="go1 nx" disabled aria-live="polite">
                 Waiting for your Google account
-              </button>
-              <button type="button" className="chip go2" onClick={() => sessionStore.cancelSignIn()}>
+              </Chip>
+              <Chip className="go2" onClick={() => sessionStore.cancelSignIn()}>
                 Cancel
-              </button>
+              </Chip>
             </>
           ) : (
             <>
-              <button type="button" className="chip lead go1" onClick={() => signIn()}>
+              <Chip lead className="go1" onClick={() => signIn()}>
                 <Sym name="account_circle" size={28} />
                 {failed ? 'Try again' : expired ? 'Sign in again' : 'Continue with Google'}
-              </button>
+              </Chip>
               {expired && (
-                <button type="button" className="chip go2" onClick={() => signIn(true)}>
+                <Chip className="go2" onClick={() => signIn(true)}>
                   Use another account
-                </button>
+                </Chip>
               )}
             </>
           )}

@@ -13,7 +13,7 @@ import { useUpload } from '../state/upload'
 import { useIsPhone } from '../state/viewport'
 import { albumInfos } from '../state/views'
 import { still } from './fx'
-import { Sym, cx, useGlow } from './kit'
+import { Sw, Sym, cx, useGlow, Chip } from './kit'
 import { useOutside } from './outside'
 import { Avatar } from './Sidebar'
 import { Logo, StartPage } from './Start'
@@ -172,9 +172,9 @@ function Reading({ data, onNext }: { data: Catalogue; onNext: () => void }) {
           ))}
         </dl>
         <div className={cx('sact', done ? 'in1' : 'gone')}>
-          <button type="button" className="chip lead go1 nx" onClick={onNext}>
+          <Chip lead className="go1 nx" onClick={onNext}>
             Continue
-          </button>
+          </Chip>
         </div>
       </main>
     </Frame>
@@ -240,9 +240,7 @@ const SwitchLine = ({ title, text, on, onClick }: { title: string; text: string;
         <span>{title}</span>
         <small>{text}</small>
       </span>
-      <span className="sw" aria-hidden="true">
-        <i />
-      </span>
+      <Sw />
     </button>
   </div>
 )
@@ -271,12 +269,12 @@ function Setup({ data, onDone }: { data: Catalogue; onDone: () => void }) {
           <SwitchLine title="Missing lyrics" text="Look them up online for songs that come without them." on={s.fetchLyrics} onClick={() => settingsStore.set('fetchLyrics', !s.fetchLyrics)} />
         </div>
         <div className="sact">
-          <button type="button" className="chip go2" onClick={onDone}>
+          <Chip className="go2" onClick={onDone}>
             Skip
-          </button>
-          <button type="button" className="chip lead go1 nx" onClick={onDone}>
+          </Chip>
+          <Chip lead className="go1 nx" onClick={onDone}>
             Start listening
-          </button>
+          </Chip>
         </div>
       </main>
     </Frame>
@@ -310,9 +308,9 @@ export function LoadingLibrary({ onDone }: { onDone: () => void }) {
 const OtherAccount = () => {
   const { pending } = useSession()
   return (
-    <button type="button" className="chip go2" disabled={pending} onClick={() => void sessionStore.signIn({ switchAccount: true })}>
+    <Chip className="go2" disabled={pending} onClick={() => void sessionStore.signIn({ switchAccount: true })}>
       Use another account
-    </button>
+    </Chip>
   )
 }
 
@@ -339,13 +337,13 @@ export function NoLibrary() {
         {!busy && (
           <div className="sact">
             {!phone && (
-              <button type="button" className="chip lead go1 nx" onClick={() => pick.current?.()}>
+              <Chip lead className="go1 nx" onClick={() => pick.current?.()}>
                 Choose folders
-              </button>
+              </Chip>
             )}
-            <button type="button" className={cx('chip', phone ? 'lead go1 nx' : 'go2')} onClick={() => void libraryStore.sync()}>
+            <Chip lead={phone} className={phone ? 'go1 nx' : 'go2'} onClick={() => void libraryStore.sync()}>
               Check again
-            </button>
+            </Chip>
             <OtherAccount />
           </div>
         )}
@@ -367,9 +365,9 @@ export function LibraryError() {
         <p className="sub w">Check your connection and try again. Your music is safe in your Drive.</p>
         {error && <p className="ferr">{error}</p>}
         <div className="sact">
-          <button type="button" className="chip lead go1 nx" onClick={() => void libraryStore.sync({ force: true })}>
+          <Chip lead className="go1 nx" onClick={() => void libraryStore.sync({ force: true })}>
             Try again
-          </button>
+          </Chip>
           <OtherAccount />
         </div>
       </main>

@@ -525,6 +525,12 @@ export const playlistsStore = {
     edit(id, (p, t) => ({ ...p, cover: up.id, stamps: { ...p.stamps, cover: t } }))
   },
 
+  /** Use a picture that is already on Drive (an album's cover), or null for the first four albums. */
+  setCoverFile(id: string, fileId: string | null) {
+    if (id === LIKED_ID) return
+    edit(id, (p, t) => (p.cover === fileId ? null : { ...p, cover: fileId, stamps: { ...p.stamps, cover: t } }))
+  },
+
   /** Change a smart playlist's rules (Undo: call again with the old ones). */
   setSmart(id: string, smart: SmartRules) {
     if (id === LIKED_ID) return

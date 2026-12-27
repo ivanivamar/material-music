@@ -139,14 +139,14 @@ function Page({ c }: { c: Catalogue }) {
     </>
   )
   const chip = (k: Kind, l: string) => (
-    <button type="button" className="chip" onClick={() => setKind(k)} aria-pressed={kind === k} style={sx('white-space: nowrap; flex: none')}>
+    <Chip onClick={() => setKind(k)} aria-pressed={kind === k} style={sx('white-space: nowrap; flex: none')}>
       {l}
-    </button>
+    </Chip>
   )
   const seen = (
-    <button type="button" className="chip" onClick={setOld} aria-pressed={old} style={sx('white-space: nowrap; flex: none')}>
+    <Chip onClick={setOld} aria-pressed={old} style={sx('white-space: nowrap; flex: none')}>
       Show seen <span style={{ color: 'var(--q)' }}>{view.seen || ''}</span>
-    </button>
+    </Chip>
   )
   const empty = (h: string, text: string, btn?: ReactNode) => (
     <div style={sx('padding: 88px 0 40px; text-align: center')}>
@@ -232,15 +232,15 @@ function Page({ c }: { c: Catalogue }) {
             {line}
           </p>
         </div>
-        <button type="button" className="chip pvb" onClick={check} disabled={!online} aria-busy={!!sw} style={{ flex: 'none' }}>
+        <Chip className="pvb" onClick={check} disabled={!online} aria-busy={!!sw} style={{ flex: 'none' }}>
           <b aria-hidden="true" style={{ width: sw?.total ? `${(sw.done / sw.total) * 100}%` : 0 }} />
           <Sym name="sync" />
           Check now
-        </button>
-        <button type="button" className="chip" data-popup="Followed artists" onClick={() => setOpen(open === 'artists' ? null : 'artists')} aria-pressed={open === 'artists'} style={sx('white-space: nowrap; flex: none')}>
+        </Chip>
+        <Chip data-popup="Followed artists" onClick={() => setOpen(open === 'artists' ? null : 'artists')} aria-pressed={open === 'artists'} style={sx('white-space: nowrap; flex: none')}>
           <Sym name="group" />
           Followed artists
-        </button>
+        </Chip>
       </div>
       {alerts}
       {filters && (
@@ -270,10 +270,10 @@ function Page({ c }: { c: Catalogue }) {
                     </span>
                   </span>
                 </button>
-                <button type="button" className="chip" data-fx="pop" onClick={() => act.remind(it)} aria-label={remindLabel(it)} aria-pressed={it.reminded} style={sx('min-height: 44px; padding: 0 18px 0 14px; gap: 8px; border-radius: 22px; white-space: nowrap; flex: none')}>
+                <Chip data-fx="pop" onClick={() => act.remind(it)} aria-label={remindLabel(it)} aria-pressed={it.reminded} style={sx('min-height: 44px; padding: 0 18px 0 14px; gap: 8px; border-radius: 22px; white-space: nowrap; flex: none')}>
                   <Sym name={it.reminded ? 'notifications_active-fill' : 'notifications'} size={22} />
                   {it.reminded ? 'Reminder on' : 'Remind me'}
-                </button>
+                </Chip>
               </div>
             ))}
           </div>
@@ -360,11 +360,11 @@ function DeskRow({ it, c, act, online, open, onMenu, onOpen }: { it: FeedItem; c
       <span className="rq">{relFactsText(it)}</span>
       <span className="rq">{whenText(it)}</span>
       <Say it={it} />
-      <button type="button" className="chip pvb" onClick={p.go} aria-label={p.aria} disabled={p.off} aria-busy={p.busy || undefined} style={sx('width: 128px; min-height: 44px; padding: 0 16px 0 12px; gap: 8px; border-radius: 22px; flex: none')}>
+      <Chip className="pvb" onClick={p.go} aria-label={p.aria} disabled={p.off} aria-busy={p.busy || undefined} style={sx('width: 128px; min-height: 44px; padding: 0 16px 0 12px; gap: 8px; border-radius: 22px; flex: none')}>
         <b aria-hidden="true" style={{ width: `${p.pct}%` }} />
         <Sym name={p.icon} size={22} />
         {p.label}
-      </button>
+      </Chip>
       <Ib label={`More for ${it.rel.t}`} icon="more_horiz" aria-expanded={open} onClick={() => onMenu(!open)} />
       {open && (
         <div className="pill pop" role="menu" aria-label={`More for ${it.rel.t}`} style={sx('position: absolute; z-index: 6; right: 12px; top: calc(100% - 14px); width: 240px; padding: 8px; border-radius: 32px; transform-origin: 90% 0; display: grid; gap: 4px')}>

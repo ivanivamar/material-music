@@ -14,7 +14,7 @@ import { playlistInfo } from '../state/playlistViews'
 import { LIKED_ID, playlistsStore, sidebarOrder, usePlaylists, type Playlist } from '../state/playlists'
 import { settingsStore, useSettings } from '../state/settings'
 import { useSession } from '../state/session'
-import { Ib, Mark, MenuRow, Sym, cx, sx } from './kit'
+import { Ib, Mark, MenuRow, Sym, cx, sx, Chip } from './kit'
 import { flipTheme, useTheme } from './theme'
 import { useOutside } from './outside'
 
@@ -221,9 +221,9 @@ function Who() {
   const { account } = useNowPlayingUi()
   return (
     <div style={sx('margin-top: 8px; padding: 0 4px 0 12px; height: 56px; display: flex; align-items: center; gap: 14px')}>
-      <button
-        type="button"
-        className="chip"
+      <Chip
+        
+        
         data-account
         onClick={() => nowPlayingStore.setAccount(!account)}
         aria-expanded={account}
@@ -231,7 +231,7 @@ function Who() {
         style={sx('min-height: 0; padding: 0; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--circle); color: var(--on); font-size: 17px')}
       >
         {initial}
-      </button>
+      </Chip>
       <span className="x" style={sx('flex: 1; line-height: 1.25; white-space: nowrap')}>
         {name}
         <br />

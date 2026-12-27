@@ -215,6 +215,9 @@ const LEAKS: { base: string; bands: [string, string, string, string] }[] = [
 
 const leakFor = (week: string) => LEAKS[hash(week) % LEAKS.length]
 
+/** the colour a week's cover gives off */
+export const leakTint = (week: string) => leakFor(week).bands[1]
+
 export function LeakCover({ week, size, radius }: { week: string; size: number; radius: number }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
   const id = (n: string) => `lk${uid}${n}`

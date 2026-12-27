@@ -1,10 +1,1 @@
-/* The heart (components/LikeButton.tsx): an .sn-icon-btn; liked = lavender, filled. A small pop when it turns on. */
-.sn-icon-btn.is-liked { color: var(--accent); }
-.sn-like-ic { display: inline-flex; }
-.sn-like-ic.is-pop { animation: sn-like-pop var(--dur-slow) var(--ease-out); }
-.sn-like-ic.is-unpop { animation: sn-like-dip var(--dur-med) var(--ease-std); }
-.sn-like-ping { position: absolute; inset: 4px; border-radius: var(--radius-full); box-shadow: 0 0 0 2px var(--accent); opacity: 0; animation: sn-like-ring 500ms var(--ease-out); pointer-events: none; }
-@keyframes sn-like-pop { 40% { transform: scale(1.25); } }
-@keyframes sn-like-dip { 50% { transform: scale(.85); } }
-@keyframes sn-like-ring { from { opacity: .7; transform: scale(.6); } to { opacity: 0; transform: scale(1.4); } }
-@media (prefers-reduced-motion: reduce) { html:not([data-motion='full']) .sn-like-ic, html:not([data-motion='full']) .sn-like-ping { animation: none; } }
+/* Replaced by the hearts of src/mm. This file can be deleted. */

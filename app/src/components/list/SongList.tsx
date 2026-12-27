@@ -1,32 +1,5 @@
-/**
- * Song lists (Nov 2026 list redesign, "Releases on Home + artist page" canvas rows 4–5): one look
- * for every list of songs — album tracklists, the artist's songs, playlists, Liked songs, mixes and
- * Library → Songs.
- *
- * Desktop row:  [grip] # [cover] Title / sub · column A · mono column B · ♥ · ↓ · 3:42 · ⋯
- * Phone row:    [cover | #] Title / (♥) sub · meta · [grip | ⋯]. Hold for actions,
- * swipe right to like / unlike; playlist entries can also be swiped left to remove.
- *
- * The columns a list shows are set by its container class (`.sl-album`, `.sl-pl`, …) through
- * `--slc`; a cell is only drawn when its prop is given, so a list passes the same props to every row.
- * Plus the column head, the section head ("A ——— 214 songs"), a windowed list for thousands of rows
- * and "Up next ——— 27 min left".
- */
+/** A windowed, grouped list: thousands of rows, only those near the screen are drawn. */
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { fmtLeft, useTimeLeft, type ListSong } from './listUtils'
-
-export { RowCover, SongRow, ListHead, ListSection, type SongRowProps } from './SongRow'
-import { ListSection } from './SongRow'
-
-/** "Up next ——— 1 h 44 min left" over a list (or "Songs ——— 38" when nothing here plays). */
-export function UpNext({ songs, current, phone }: { songs: ListSong[]; current: number; phone?: boolean }) {
-  if (current < 0) return <ListSection label="Songs" phone={phone} right={`${songs.length} ${songs.length === 1 ? 'song' : 'songs'}`} />
-  return <UpNextLive songs={songs} current={current} phone={phone} />
-}
-function UpNextLive({ songs, current, phone }: { songs: ListSong[]; current: number; phone?: boolean }) {
-  const left = useTimeLeft(songs, current)
-  return <ListSection label="Up next" phone={phone} right={fmtLeft(left)} />
-}
 
 /* ── Windowed, grouped list (thousands of songs) ──────── */
 

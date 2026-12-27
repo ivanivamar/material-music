@@ -6,7 +6,7 @@ import { releasesStore, dayOf, useReleases, type FollowedExt } from '../state/re
 import { followedArtists, type FollowedRow } from '../state/releaseViews'
 import { useIsPhone } from '../state/viewport'
 import { byName } from '../state/views'
-import { Ib, Picture, Sym, sx } from './kit'
+import { Ib, Picture, Sym, sx, Chip } from './kit'
 import { artPic } from './pics'
 import { Popup } from './Popup'
 import { agoText } from './rows'
@@ -108,9 +108,9 @@ export function Followed({ c, onClose }: { c: Catalogue; onClose: () => void }) 
                 </span>
               </span>
               {!u && <Ib label={`${m ? 'Unmute' : 'Mute'} ${name}`} icon={m ? 'notifications_off-fill' : 'notifications_off'} size={22} on={m} onClick={() => mute(r)} />}
-              <button type="button" className="chip" onClick={() => follow(r)} aria-label={`${u ? 'Follow' : 'Unfollow'} ${name}`} aria-pressed={!u} style={sx('width: 100px; min-height: 44px; padding: 0; border-radius: 22px; justify-content: center; font-size: 15px; flex: none')}>
+              <Chip onClick={() => follow(r)} aria-label={`${u ? 'Follow' : 'Unfollow'} ${name}`} aria-pressed={!u} style={sx('width: 100px; min-height: 44px; padding: 0; border-radius: 22px; justify-content: center; font-size: 15px; flex: none')}>
                 {u ? 'Follow' : 'Following'}
-              </button>
+              </Chip>
             </div>
           )
         })}

@@ -17,7 +17,7 @@ import { isTouch } from '../state/viewport'
 
 export type ActionTarget =
   /** one track; inside a playlist (`entryId`) the menu also offers "Remove from <playlist>" */
-  | { kind: 'track'; trackId: string; playlistId?: string; entryId?: string }
+  | { kind: 'track'; trackId: string; playlistId?: string; entryId?: string; /** in the Day mix: it can be hidden from it */ dayMix?: boolean }
   | { kind: 'album'; albumId: string }
   | { kind: 'artist'; artistId: string }
   /** a list of tracks (the queue, a search result list) */
@@ -26,7 +26,9 @@ export type ActionTarget =
   /** the song playing (player bar, full players) */
   | { kind: 'player'; trackId: string }
   /** a made-for-you mix */
-  | { kind: 'mix'; mixId: string }
+  | { kind: 'mix'; mixId: string; /** its own page already has Shuffle and Save */ page?: boolean }
+  /** a Discovery preview, not in the library */
+  | { kind: 'preview'; dz: number }
   /** an album stored on the phone (Downloads) */
   | { kind: 'download'; albumId: string }
 

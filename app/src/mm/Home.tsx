@@ -6,7 +6,6 @@ import { useEffect, type ReactNode } from 'react'
 import { actions, trackDrag } from '../actions/actions'
 import { playPlaylist } from '../actions/ops'
 import { useRelatedVersion } from '../lib/deezer'
-import { PARTS, partOfHour } from '../lib/daymix'
 import { mixDay, parseRadioId } from '../lib/mixing'
 import { jumpTiles } from '../pages/home/JumpBackIn'
 import { useHomeReleases } from '../pages/home/ReleasesShelf'
@@ -15,14 +14,14 @@ import { canPreview, coverSrc, loadPreviews, playRelease } from '../pages/releas
 import { togglePreview, usePreview } from '../state/preview'
 import { useToast } from '../components/ui'
 import { ownedAlbumHref } from '../pages/releases/relText'
-import { albumHref, artistHref, go, href, libraryHref, mixHref, playlistHref } from '../shell/routes'
+import { albumHref, artistHref, go, href, libraryHref, playlistHref } from '../shell/routes'
 import { useDj } from '../state/dj'
 import { useGenres } from '../state/genres'
 import { historyStore, useHistory } from '../state/history'
 import { homeShelves, yourArtists } from '../state/homeViews'
 import { useLibrary, type Catalogue } from '../state/library'
 import { useMadeForYou } from '../state/madeForYou'
-import { playMix, prefetchRelated, radioSet, useMixSet, type MixPlan, type RadioCard } from '../state/mixes'
+import { prefetchRelated, radioSet, useMixSet, type RadioCard } from '../state/mixes'
 import { playerStore, usePlayer } from '../state/player'
 import { playlistInfo } from '../state/playlistViews'
 import { usePlaylists } from '../state/playlists'
@@ -30,7 +29,8 @@ import { radioStore } from '../state/radio'
 import { recentStore, useRecent } from '../state/recent'
 import { isOwned, type FeedItem } from '../state/releaseViews'
 import { useIsPhone } from '../state/viewport'
-import { Card, Mark, Picture, Sym, cx, sx, type CardProps, type Pic } from './kit'
+import { Card, Mark, Picture, Sym, cx, sx, type CardProps, type Pic, TextButton, Chip } from './kit'
+import { MixCard, mixText } from './mixCards'
 import { artPic, coverPic, mixPic, playlistPic } from './pics'
 import { useWho } from './Sidebar'
 
@@ -86,9 +86,9 @@ const Head = ({ title, sub, link, to }: { title: string; sub?: string; link?: [s
     <h2 style={sx('margin: 0; font-size: 28px; line-height: 1.2; font-weight: 450')}>{title}</h2>
     <span style={sx('flex: 1; color: var(--q); font-size: 16px')}>{sub}</span>
     {link && (
-      <button type="button" className="ib" onClick={() => go(to!)} style={sx('height: 40px; margin: -8px -14px -8px 0; padding: 0 14px; border-radius: 20px; background: none; color: var(--blue); font-size: 16px')}>
+      <TextButton onClick={() => go(to!)} style={{ margin: '-8px -14px -8px 0' }}>
         {link[0]}
-      </button>
+      </TextButton>
     )}
   </div>
 )
@@ -120,18 +120,6 @@ const Ghost = () => (
   </span>
 )
 
-/** How a mix is named here: the Day mix by its phrase, the Daily Mixes by number with their genre under it. */
-function mixText(m: MixPlan): [string, string] {
-  if (m.kind === 'day') return [m.sub, `Day mix, until ${until()}`]
-  if (m.kind === 'disc') return ['Discovery', `${m.trackIds.length} previews, new on Monday`]
-  if (m.kind === 'daily') return [`Daily Mix ${m.n ?? 1}`, m.title]
-  if (m.kind === 'deep') return ['Deep cuts', `${m.trackIds.length} songs you never played`]
-  return [m.title, m.sub]
-}
-function until(): string {
-  const part = PARTS.find((p) => p.id === partOfHour(new Date().getHours()))!
-  return `${String(part.to % 24).padStart(2, '0')}:00`
-}
 const radioName = (t: string) => t.replace(/ Radio$/, ' radio')
 
 export function Home() {
@@ -252,23 +240,10 @@ export function Home() {
       </Section>
       <Section title="Made for you" sub={mixes ? 'Updated today' : 'Mixing'}>
         {mixes
-          ? mixes.items.slice(0, max).flatMap((m, i) => {
-              const st = on('mix', m.id)
-              const [title, sub] = mixText(m)
-              const card = (
-                <Card
-                  key={m.id}
-                  title={title}
-                  sub={sub}
-                  pic={mixPic(data, m)}
-                  {...st}
-                  onOpen={() => go(mixHref(m.id))}
-                  onPlay={() => (st.current ? playerStore.toggle() : playMix(m))}
-                  onMenu={m.kind === 'disc' ? undefined : (e) => actions.menu({ kind: 'mix', mixId: m.id }, e)}
-                />
-              )
-              return i === 0 && made.discoveryBuilding ? [card, <Ghost key="disc" />] : [card]
-            }).slice(0, max)
+          ? mixes.items
+              .slice(0, max)
+              .flatMap((m, i) => (i === 0 && made.discoveryBuilding ? [<MixCard key={m.id} c={data} m={m} />, <Ghost key="disc" />] : [<MixCard key={m.id} c={data} m={m} />]))
+              .slice(0, max)
           : Array.from({ length: 7 }, (_, i) => <Ghost key={i} />)}
       </Section>
       <Section title="Radio for you" sub="Never ends, only your music" cols={4} w={296}>
@@ -311,16 +286,16 @@ export function Home() {
         <div className={phone ? 'psm' : undefined}>
           <div style={sx('display: flex; flex-wrap: wrap; gap: 12px')}>
             {smart.map((p) => (
-              <button key={p.id} type="button" className="chip big" onClick={() => go(playlistHref(p.id))} onDoubleClick={() => playPlaylist(p.id)} onContextMenu={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e)}>
+              <Chip key={p.id} className="big" onClick={() => go(playlistHref(p.id))} onDoubleClick={() => playPlaylist(p.id)} onContextMenu={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e)}>
                 <Sym name="wand_stars" />
                 {p.name}
                 <span style={{ color: 'var(--q)' }}>{playlistInfo(data, p).ids.length.toLocaleString('en-US')}</span>
-              </button>
+              </Chip>
             ))}
-            <button type="button" className="chip big" onClick={() => actions.smartPlaylist()}>
+            <Chip className="big" onClick={() => actions.smartPlaylist()}>
               <Sym name="add" />
               New smart playlist
-            </button>
+            </Chip>
           </div>
         </div>
       </section>

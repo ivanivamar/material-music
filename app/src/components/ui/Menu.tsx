@@ -1,25 +1,15 @@
 /**
- * Menu — the one popup menu for the whole app (context menus, overflow ⋮ menus, sort menus,
- * pickers). Replaces the page copies (.am-panel, shell .menu, .dl-menu, .lb-sort-menu, .nr-artpop…).
- *
- *   const [at, setAt] = useState<MenuAnchor | null>(null)
- *   <IconButton icon="more" label="More" onClick={(e) => setAt(e.currentTarget)} />
- *   <Menu open={!!at} anchor={at} onClose={() => setAt(null)} label="Album">
- *     <MenuItem icon="queue" onSelect={…}>Add to queue</MenuItem>
- *     <MenuSeparator />
- *     <MenuItem icon="delete" danger onSelect={…}>Remove</MenuItem>
- *   </Menu>
- *
- * Desktop: a popover placed against the anchor (an element, or a point for right-click menus),
- * flipped / clamped to stay on screen; arrow keys, Home / End, type-ahead, Escape, Tab closes.
- * Phone: with `phone="sheet"` (default) it opens as a bottom Sheet with bigger rows.
- * Selecting an item closes the menu unless the item passes keepOpen.
+ * A popup menu against a button or a point (the artists of a song), for menus that aren't a row's own ⋯ menu.
+ * Desktop: the design's menu, flipped and kept on screen; arrows, Home / End, a letter, Esc. Phone: the bottom sheet.
  */
+import { createPortal } from 'react-dom'
 import { createContext, useContext, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../../design/icons'
 import { useIsPhone } from '../../state/viewport'
+import { cx, sx } from '../../mm/kit'
+import { useOutside } from '../../mm/outside'
+import { PSheet } from '../../mm/PSheet'
 import { Portal, useOverlayKeys, usePresence } from './overlay'
-import { Sheet } from './Sheet'
 
 export type MenuAnchor = Element | { x: number; y: number }
 export type MenuPlacement = 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end'
@@ -92,21 +82,11 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
     }
   }, [mounted, asSheet, anchor, placement, width])
 
-  // a press outside closes (the anchor too: pressing it again is a toggle handled by the owner)
-  useLayoutEffect(() => {
-    if (!open || asSheet) return
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (ref.current?.contains(t)) return
-      if (anchor instanceof Element && anchor.contains(t)) return
-      onClose()
-    }
-    document.addEventListener('pointerdown', onDown, true)
-    return () => document.removeEventListener('pointerdown', onDown, true)
-  }, [open, asSheet, anchor, onClose])
+  // a press outside closes; the anchor is a toggle handled by the owner
+  useOutside(open && !asSheet, (el) => !!ref.current?.contains(el) || (anchor instanceof Element && anchor.contains(el)), onClose, true)
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('.mn-item:not(:disabled)') ?? [])]
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('.nv:not(:disabled)') ?? [])]
     if (!items.length) return
     const i = items.indexOf(document.activeElement as HTMLElement)
     const go = (n: number) => {
@@ -128,14 +108,23 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
 
   const ctx = { close: onClose, role }
   if (asSheet) {
-    return (
+    const root = document.querySelector('.app.phone')
+    if (!open || !root) return null
+    return createPortal(
       <MenuCtx.Provider value={ctx}>
-        <Sheet open={open} onClose={onClose} label={label} title={title ?? label} meta={meta} closeButton={false} bodyClassName="mn-sheet">
-          <div role={role} aria-label={label} onKeyDown={onKey} ref={ref}>
+        <PSheet label={label} role="menu" onClose={onClose}>
+          <div className="pwho">
+            <span style={{ minWidth: 0 }}>
+              <span className="el">{title ?? label}</span>
+              {meta && <span className="el ss">{meta}</span>}
+            </span>
+          </div>
+          <div className="mm-menu-list" onKeyDown={onKey} ref={ref}>
             {children}
           </div>
-        </Sheet>
-      </MenuCtx.Provider>
+        </PSheet>
+      </MenuCtx.Provider>,
+      root,
     )
   }
   if (!mounted) return null
@@ -144,8 +133,8 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
       <Portal>
         <div
           ref={ref}
-          className={['mn sn-menu', shown && pos && 'is-on', className].filter(Boolean).join(' ')}
-          style={pos ?? { left: -9999, top: 0 }}
+          className={cx('pill pop mm-menu', className)}
+          style={{ position: 'fixed', zIndex: 1000, width: 'max-content', maxWidth: 360, visibility: shown && pos ? undefined : 'hidden', ...(pos ?? { left: 0, top: 0 }) }}
           role={role}
           aria-label={label}
           tabIndex={-1}
@@ -183,26 +172,30 @@ export function MenuItem({ children, onSelect, icon, leading, description, trail
   return (
     <button
       type="button"
-      className={['sn-menu-item', selected && 'is-checked', danger && 'sn-menu-item--danger', className].filter(Boolean).join(' ')}
+      className={cx('nv', className)}
       role={ctx?.role === 'listbox' ? 'option' : inPicker ? 'menuitemradio' : 'menuitem'}
       aria-checked={inPicker && ctx?.role !== 'listbox' ? !!selected : undefined}
       aria-selected={ctx?.role === 'listbox' ? !!selected : undefined}
       disabled={disabled}
+      style={sx('width: 100%; min-height: 48px; padding: 0 16px 0 14px; border-radius: 24px; font-size: 16px; text-align: left; display: flex; align-items: center; gap: 14px; flex: none', danger ? { color: 'var(--err)' } : description ? { minHeight: 56 } : undefined)}
       onClick={() => {
         onSelect?.()
         if (!keepOpen) ctx?.close()
       }}
     >
-      {leading ?? (icon && <Icon name={icon} />)}
-      <span className="mn-item-l">
-        {children}
-        {description && <span className="mn-item-d">{description}</span>}
+      {leading ?? (icon && <Icon name={icon} style={{ fontSize: 24 }} />)}
+      <span style={{ flex: 1, minWidth: 0, lineHeight: 1.3 }}>
+        <span className="mm-1">{children}</span>
+        {description && (
+          <span className="mm-1" style={{ color: 'var(--q)', fontSize: 14 }}>
+            {description}
+          </span>
+        )}
       </span>
-      {trailing != null && <span className="end">{trailing}</span>}
-      {inPicker && <Icon name="done" className="mn-item-ck" />}
+      {trailing != null && <span style={{ color: 'var(--q)', fontSize: 20, display: 'grid' }}>{trailing}</span>}
+      {selected && <Icon name="check" style={{ fontSize: 22, color: 'var(--blue)' }} />}
     </button>
   )
 }
 
-export const MenuSeparator = () => <div className="sn-menu-sep" role="separator" />
-export const MenuLabel = ({ children }: { children: ReactNode }) => <div className="mn-label sn-t-label sn-t-faint">{children}</div>
+export const MenuLabel = ({ children }: { children: ReactNode }) => <div style={{ padding: '8px 14px 4px', color: 'var(--q)', fontSize: 15 }}>{children}</div>

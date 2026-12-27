@@ -111,14 +111,26 @@ export function createSmartPlaylist(toast: Toast, name: string, smart: SmartRule
   return id
 }
 
-/** Save new rules (Undo puts the old ones back). */
-export function saveSmartRules(toast: Toast, playlistId: string, smart: SmartRules) {
+/** Save new rules, and the name if it changed (Undo puts the old ones back). */
+export function saveSmartRules(toast: Toast, playlistId: string, smart: SmartRules, name?: string) {
   const p = playlistsStore.get().byId.get(playlistId)
   if (!p?.smart) return
-  const old = p.smart
-  if (JSON.stringify(old) === JSON.stringify(smart)) return
+  const old = { smart: p.smart, name: p.name }
+  const next = name || old.name
+  if (JSON.stringify(old.smart) === JSON.stringify(smart) && next === old.name) return
   playlistsStore.setSmart(playlistId, smart)
-  toast.show({ icon: 'check', text: `Updated the rules of ${p.name}.`, action: { label: 'Undo', onClick: () => playlistsStore.setSmart(playlistId, old) } })
+  playlistsStore.rename(playlistId, next)
+  toast.show({
+    icon: 'check',
+    text: `${next} saved`,
+    action: {
+      label: 'Undo',
+      onClick: () => {
+        playlistsStore.setSmart(playlistId, old.smart)
+        playlistsStore.rename(playlistId, old.name)
+      },
+    },
+  })
 }
 
 export function removeFromPlaylist(toast: Toast, playlistId: string, entryIds: string[]) {

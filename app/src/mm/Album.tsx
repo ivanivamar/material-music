@@ -13,7 +13,7 @@ import { playerStore, usePlayer } from '../state/player'
 import { playlistsStore } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
 import { RELEASE_LABEL, albumInfos, artistInfos, fmtBytes } from '../state/views'
-import { Card, Chip, Picture, cx, sx } from './kit'
+import { Card, Chip, Picture, cx, sx, TextButton } from './kit'
 import { usePageHead } from './pageHead'
 import { BigCover, Blank, HeadIb, MoreButton, PlayRound, ShuffleChip, useCoverGlow } from './pageParts'
 import { artPic, coverPic } from './pics'
@@ -249,9 +249,9 @@ export function AlbumPage({ id }: { id: string }) {
         <section style={{ marginTop: 72 }}>
           <div style={sx('display: flex; align-items: baseline; margin-bottom: 24px')}>
             <h2 style={sx('flex: 1; margin: 0; font-size: 28px; line-height: 1.2; font-weight: 450')}>More by {a.artist}</h2>
-            <button type="button" className="ib" onClick={() => go(artistHref(a.artistId))} style={sx('height: 40px; margin: -8px -14px -8px 0; padding: 0 14px; border-radius: 20px; background: none; color: var(--blue); font-size: 16px')}>
+            <TextButton onClick={() => go(artistHref(a.artistId))} style={{ margin: '-8px -14px -8px 0' }}>
               Go to artist
-            </button>
+            </TextButton>
           </div>
           <div style={sx('display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 24px; align-items: start')}>
             <AlbumCards c={data} albums={others.slice(0, 14)} />

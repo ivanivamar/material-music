@@ -38,7 +38,7 @@ export function mixPic(c: Catalogue, m: MixPlan): Pic {
 }
 
 /** The Monday this week started on. */
-function weekKey(now = new Date()): string {
+export function weekKey(now = new Date()): string {
   const d = new Date(now.getTime() - 6 * 3_600_000)
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

@@ -17,7 +17,6 @@
 @import './mm-desk.css';
 @import './mm-phone.css';
 @import '../components/ui/overlay.css';
-@import '../components/like.css';
 @import '../nowplaying/lyrics.css';
 @import '../actions/actions.css';
 /* Material Music design system (material-music/README in the design handoff): tokens, the DS components, the app's additions */

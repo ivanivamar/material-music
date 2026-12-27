@@ -1,149 +1,58 @@
+/** Old names of the shared switch, group and chip (drawn by mm/kit.tsx), and the slider. */
 import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
-import { Icon, type IconName } from '../../design/icons'
+import { Icon } from '../../design/icons'
+import { Chip as Base, Group, Sw } from '../../mm/kit'
 
-/* ── Toggle ─────────────────────────────────────────── */
-
-interface ToggleProps {
-  checked: boolean
-  onChange: (next: boolean) => void
-  label: string
-  disabled?: boolean
-}
-
-export function Toggle({ checked, onChange, label, disabled }: ToggleProps) {
+export function Toggle({ checked, onChange, label, disabled }: { checked: boolean; onChange: (next: boolean) => void; label: string; disabled?: boolean }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      className={`sn-switch ${checked ? '' : 'is-off'}`}
-      aria-checked={checked}
-      aria-label={label}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
-    />
+    <button type="button" role="switch" className="mm-sw" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)}>
+      <Sw />
+    </button>
   )
 }
-
-/* ── Segmented control ──────────────────────────────── */
 
 export interface SegOption<T extends string> {
   value: T
   label: ReactNode
-  /** mono suffix, e.g. "74 MB" */
+  /** smaller words after it, "74 MB" */
   meta?: ReactNode
   disabled?: boolean
-  /** tooltip / accessible name, for icon-only options */
   title?: string
 }
 
-interface SegmentedProps<T extends string> {
-  value: T
-  options: SegOption<T>[]
-  onChange: (v: T) => void
-  label: string
-  /** button height in px (default 40); the outer / picked corners follow it */
-  size?: number
-  /** stretch to the container width, options share it equally */
-  full?: boolean
-  /** show the check on the picked option (default true) */
-  checks?: boolean
-  /** keep clicks from reaching a clickable parent (e.g. a card) */
-  isolate?: boolean
-  /** page-specific look on top of the shared one */
-  className?: string
-}
-
-/** M3 connected button group (radio semantics: arrow keys move the pick). */
-export function Segmented<T extends string>({ value, options, onChange, label, size, full, checks = true, isolate, className }: SegmentedProps<T>) {
-  const onKey = (e: KeyboardEvent) => {
-    const on = options.filter((o) => !o.disabled)
-    const i = on.findIndex((o) => o.value === value)
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') onChange(on[Math.min(on.length - 1, i + 1)].value)
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') onChange(on[Math.max(0, i - 1)].value)
-    else return
-    e.preventDefault()
-  }
+export function Segmented<T extends string>({ value, options, onChange, label, size, full, className }: { value: T; options: SegOption<T>[]; onChange: (v: T) => void; label: string; size?: number; full?: boolean; checks?: boolean; className?: string }) {
   return (
-    <div
-      className={`sn-segment ${full ? 'is-full' : ''} ${checks ? '' : 'no-checks'} ${className ?? ''}`}
-      style={size ? ({ '--seg-h': `${size}px` } as CSSProperties) : undefined}
-      role="radiogroup"
-      aria-label={label}
-      onKeyDown={onKey}
-    >
-      {options.map((o) => {
-        const on = o.value === value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            tabIndex={on ? 0 : -1}
-            className="sn-seg-opt"
-            disabled={o.disabled}
-            title={o.title}
-            aria-label={o.title}
-            onPointerDown={(e) => {
-              if (e.button === 0 && e.pointerType === 'mouse') onChange(o.value)
-            }}
-            onClick={(e) => {
-              if (isolate) e.stopPropagation()
-              onChange(o.value)
-            }}
-          >
-            {o.label}
-            {o.meta != null && <span className="sn-seg-meta">{o.meta}</span>}
-          </button>
-        )
-      })}
-    </div>
+    <Group
+      label={label}
+      value={value}
+      height={size}
+      fill={full}
+      className={className}
+      onChange={onChange}
+      options={options.map((o) => ({
+        ...o,
+        label:
+          o.meta == null ? (
+            o.label
+          ) : (
+            <>
+              {o.label}
+              <small>{o.meta}</small>
+            </>
+          ),
+      }))}
+    />
   )
 }
 
-/* ── Chips ──────────────────────────────────────────── */
-
-interface ChipProps {
-  selected: boolean
-  onClick?: (e: MouseEvent<HTMLButtonElement>) => void
-  children: ReactNode
-  /** md 36 · sm 32 (phone) */
-  size?: 'md' | 'sm'
-  /** trailing count, e.g. "Albums 18" */
-  count?: ReactNode
-  /** show the check when selected (default true) */
-  check?: boolean
-  /** a11y role: toggle (aria-pressed, default) · tab (aria-selected) · radio (aria-checked) */
-  role?: 'toggle' | 'tab' | 'radio'
-  disabled?: boolean
-  title?: string
-  className?: string
-  /** trailing icon, e.g. arrowDrop for a chip that opens a menu */
-  trailingIcon?: IconName
-  /** the chip opens a popup (menu / listbox): sets aria-haspopup / aria-expanded */
-  popup?: 'menu' | 'listbox'
-  expanded?: boolean
-}
-
-/** M3 filter chip: outlined surface, coral tonal with a check when picked. */
-export function Chip({ selected, onClick, children, size = 'md', count, check = false, role = 'toggle', disabled, title, className, trailingIcon, popup, expanded }: ChipProps) {
-  const a11y = role === 'tab' ? { role: 'tab', 'aria-selected': selected } : role === 'radio' ? { role: 'radio', 'aria-checked': selected } : { 'aria-pressed': selected }
+/** A filter: any number can be on. */
+export function Chip({ selected, onClick, children, count, check, role = 'toggle', disabled, title, className }: { selected: boolean; onClick?: (e: MouseEvent<HTMLButtonElement>) => void; children: ReactNode; count?: ReactNode; check?: boolean; role?: 'toggle' | 'radio'; disabled?: boolean; title?: string; className?: string }) {
   return (
-    <button
-      type="button"
-      className={['sn-chip', size === 'sm' && 'sn-chip--sm', selected && 'is-selected', selected && check && 'has-check', className].filter(Boolean).join(' ')}
-      {...a11y}
-      aria-haspopup={popup}
-      aria-expanded={popup ? !!expanded : undefined}
-      disabled={disabled}
-      title={title}
-      onClick={onClick}
-    >
-      {selected && check && <Icon name="check" />}
+    <Base className={className} {...(role === 'radio' ? { role: 'radio', 'aria-checked': selected } : null)} aria-pressed={role === 'radio' ? undefined : selected} data-on={selected || undefined} disabled={disabled} title={title} onClick={onClick} style={{ minHeight: 40, padding: '0 16px', borderRadius: 20, fontSize: 15, gap: 8 }}>
+      {selected && check && <Icon name="check" style={{ fontSize: 20 }} />}
       {children}
-      {count != null && <span className="sn-chip-n">{count}</span>}
-      {trailingIcon && <Icon name={trailingIcon} className="sn-chip-trail" />}
-    </button>
+      {count != null && <span style={{ opacity: 0.7 }}>{count}</span>}
+    </Base>
   )
 }
 
@@ -252,45 +161,9 @@ export function Slider({
   )
 }
 
-/** "01:36 ───●──── 04:11" */
 export function formatTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) sec = 0
   const m = Math.floor(sec / 60)
   const s = Math.floor(sec % 60)
   return `${m}:${String(s).padStart(2, '0')}`
-}
-
-interface SeekBarProps {
-  position: number
-  duration: number
-  onSeek: (sec: number) => void
-  compact?: boolean
-}
-
-/** Waterline seek with times. compact = player bar (5px knob, 10px mono). */
-export function SeekBar({ position, duration, onSeek, compact }: SeekBarProps) {
-  const [preview, setPreview] = useState<number | null>(null)
-  const frac = duration > 0 ? position / duration : 0
-  return (
-    <div className={`sn-seek ${compact ? 'is-compact' : ''}`}>
-      <Slider
-        round={!compact}
-        label="Seek"
-        value={preview !== null && duration > 0 ? preview / duration : frac}
-        knob={compact ? 5 : 7}
-        height={compact ? 9 : 14}
-        onChange={(v) => setPreview(v * duration)}
-        onCommit={(v) => {
-          setPreview(null)
-          onSeek(v * duration)
-        }}
-        valueText={(v) => `${formatTime(v * duration)} of ${formatTime(duration)}`}
-        step={duration > 0 ? 5 / duration : 0.02}
-      />
-      <div className="sn-times">
-        <span>{formatTime(preview ?? position)}</span>
-        <span>{formatTime(duration)}</span>
-      </div>
-    </div>
-  )
 }

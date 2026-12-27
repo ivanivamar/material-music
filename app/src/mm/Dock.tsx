@@ -7,7 +7,7 @@ import { djStore } from '../state/dj'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
 import { playerStore, usePlayerPosition } from '../state/player'
 import { isPreviewId } from '../state/previews'
-import { Ib, Sym, cx, sx } from './kit'
+import { Ib, Sym, cx, sx, Chip } from './kit'
 import { PlayerPanels, deviceIcon, startDj } from './panels'
 import { DjBars, DjWords, Heart, NowLinks, PlayBig, REPEAT, Seek, useHold, type Now } from './playing'
 import { useSync } from '../sync/playerSync'
@@ -33,10 +33,10 @@ export function DjButton({ now, phone }: { now: Now; phone?: boolean }) {
   return (
     <span className={cx('dja', live && 'live', live && !now.on && 'still')}>
       {phone ? (
-        <button type="button" className="chip fpb djb" aria-label={`${label}, hold for options`} aria-pressed={live} onClick={press} {...hold}>
+        <Chip className="fpb djb" aria-label={`${label}, hold for options`} aria-pressed={live} onClick={press} {...hold}>
           <Sym name="graphic_eq" size={22} />
           <span>DJ</span>
-        </button>
+        </Chip>
       ) : (
         <Ib className="djb" label={label} icon="graphic_eq" data-fx={undefined} title={`${live ? 'Skip this session' : 'Start your DJ'}. Right-click for options`} on={live} aria-haspopup="dialog" onClick={press} {...hold} style={{ color: live || panel === 'dj' ? 'var(--blue)' : 'var(--ink)' }} />
       )}

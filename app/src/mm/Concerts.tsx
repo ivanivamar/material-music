@@ -8,7 +8,7 @@ import { FILTERS, buildShows, filterFn, kmLabel, lastUpdated, monthGroups, nearb
 import { useLibrary, type Catalogue } from '../state/library'
 import { useReleases } from '../state/releases'
 import { useIsPhone } from '../state/viewport'
-import { Chip, Pb, Picture, Sym, Thumb, sx } from './kit'
+import { Chip, Pb, Picture, Sym, Thumb, sx, Ib } from './kit'
 import { atText } from './rows'
 import { ShowForm, actPic, whoText } from './ShowForm'
 import { Where } from './Where'
@@ -99,17 +99,17 @@ function Page({ c }: { c: Catalogue }) {
   const add = () => setForm({})
   const loc = home ? `${home.name}, ${radius} km` : ''
   const locChip = (size: number) => (
-    <button type="button" className="chip" data-popup="Where" onClick={() => setWhere(!where)} aria-expanded={where}>
+    <Chip data-popup="Where" onClick={() => setWhere(!where)} aria-expanded={where}>
       <Sym name="location_on" size={size} />
       {loc}
-    </button>
+    </Chip>
   )
 
   const filters = FILTERS.map((f) => (
-    <button key={f.id} type="button" className="chip" onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}>
+    <Chip key={f.id} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}>
       {f.label}
       <span style={{ opacity: 0.7 }}>{near.filter(filterFn(f.id)).length}</span>
-    </button>
+    </Chip>
   ))
   const empty = (icon: string, h: string, text: string, btns?: ReactNode) => (
     <div className="gem_">
@@ -425,12 +425,12 @@ function DeskRow({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }
       <div className="gbt">
         {s.manual && (
           <>
-            <button type="button" className="ib" onClick={onEdit} aria-label={`Edit ${x.who}`} title="Edit">
+            <Ib bare  fx={null} onClick={onEdit} label={`Edit ${x.who}`} title="Edit">
               <Sym name="edit" size={20} />
-            </button>
-            <button type="button" className="ib" onClick={x.remove} aria-label={`Remove ${x.who}`} title="Remove">
+            </Ib>
+            <Ib bare  fx={null} onClick={x.remove} label={`Remove ${x.who}`} title="Remove">
               <Sym name="delete" size={20} />
-            </button>
+            </Ib>
           </>
         )}
         <Buttons s={s} />

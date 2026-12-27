@@ -2,7 +2,7 @@
  * Upload: a popup from the top bar, and files dropped anywhere in the app. Releases that need you come
  * first; one opens to its songs. The ring around the button follows the whole batch.
  */
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { useToast } from '../components/ui'
 import { albumHref, artistHref, go } from '../shell/routes'
 import { useGenres } from '../state/genres'
@@ -13,7 +13,8 @@ import { batchView, isActive, issueOf, missingOf, onServer, releasePct, releaseQ
 import { listLabels } from '../state/uploadIssues'
 import { fmtBytes } from '../state/views'
 import { Field } from './Field'
-import { Ib, Picture, Sym, cx, sx } from './kit'
+import { FieldError, FormShell } from './Form'
+import { Ib, Picture, Sym, cx, sx, Chip } from './kit'
 import { Popup } from './Popup'
 import { Select } from './Select'
 import { Wavy } from './Wavy'
@@ -54,9 +55,9 @@ export function UploadButton() {
   const label = b.s.albums.length || b.s.reading ? `Upload, ${b.sum}` : 'Upload music'
   return (
     <span className="upw" data-popup="Upload">
-      <button type="button" className="ib upb" data-fx="pop" onClick={uploadUi.toggle} aria-label={label} title={label} aria-pressed={open}>
+      <Ib bare className="upb" onClick={uploadUi.toggle} label={label} on={open}>
         <Sym name="upload" />
-      </button>
+      </Ib>
       {b.ring && <Wavy ring pct={b.v.pct} run={b.running} />}
       {b.v.needs > 0 && <b aria-hidden="true">{b.v.needs}</b>}
     </span>
@@ -214,14 +215,14 @@ function UploadPop({ onFolders, onFiles, onMissing }: { onFolders: () => void; o
             </p>
             <p style={sx('margin: 12px 0 28px; color: var(--q); font-size: 16px')}>Tags and covers are read from your FLAC files.</p>
             <div style={sx('display: flex; flex-wrap: wrap; justify-content: center; gap: 12px')}>
-              <button type="button" className="chip lead" onClick={onFolders}>
+              <Chip lead onClick={onFolders}>
                 <Sym name="folder_open" />
                 Choose folders
-              </button>
-              <button type="button" className="chip" onClick={onFiles}>
+              </Chip>
+              <Chip onClick={onFiles}>
                 <Sym name="audio_file" />
                 Choose files
-              </button>
+              </Chip>
             </div>
           </div>
         ) : (
@@ -235,16 +236,16 @@ function UploadPop({ onFolders, onFiles, onMissing }: { onFolders: () => void; o
             {(act || fin) && (
               <footer className="uft">
                 {fin && (
-                  <button type="button" className="chip" onClick={clearFinished}>
+                  <Chip onClick={clearFinished}>
                     Clear finished
-                  </button>
+                  </Chip>
                 )}
                 <span style={{ flex: 1 }} />
                 {act && (
-                  <button type="button" className="chip lead" onClick={act.go}>
+                  <Chip lead onClick={act.go}>
                     <Sym name={act.icon} size={22} />
                     {act.label}
-                  </button>
+                  </Chip>
                 )}
               </footer>
             )}
@@ -337,9 +338,9 @@ function Row({ a, s, cat, open, onToggle, onTags, onMissing }: { a: UploadAlbum;
           </span>
         </span>
         {a.phase === 'added' && (
-          <button type="button" className="ib ual" data-fx="pop" onClick={leave(albumHref(a.albumId))} aria-label={`Open ${a.title}`} title="Open album">
+          <Ib bare className="ual" onClick={leave(albumHref(a.albumId))} label={`Open ${a.title}`} title="Open album">
             <Sym name="album" />
-          </button>
+          </Ib>
         )}
         {icon ? (
           <span className={cx('ust', adding && 'spin')} role="img" aria-label={text} title={text} style={{ color }}>
@@ -349,9 +350,9 @@ function Row({ a, s, cat, open, onToggle, onTags, onMissing }: { a: UploadAlbum;
           <span className="ust">{text}</span>
         )}
         <span className="ubt">
-          <button type="button" className="ib uch" onClick={stop(onToggle)} aria-expanded={open} aria-label={`Details of ${a.title}`}>
+          <Ib bare className="uch" fx={null} onClick={stop(onToggle)} aria-expanded={open} label={`Details of ${a.title}`}>
             <Sym name="expand_more" />
-          </button>
+          </Ib>
         </span>
       </div>
       {(active || paused) && <Wavy pct={pct} run={active && !s.paused} />}
@@ -359,9 +360,9 @@ function Row({ a, s, cat, open, onToggle, onTags, onMissing }: { a: UploadAlbum;
         <div className="uis">
           <p>{issueText(issue)}</p>
           {acts.map(([l, fn], i) => (
-            <button key={l} type="button" className={cx('chip', !i && 'lead')} onClick={fn}>
+            <Chip key={l} lead={!i} onClick={fn}>
               {l}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
@@ -371,20 +372,20 @@ function Row({ a, s, cat, open, onToggle, onTags, onMissing }: { a: UploadAlbum;
           <Songs a={a} s={s} />
           <div className="uac">
             {a.phase === 'pending' && !a.skipped && editable(a, s) && (
-              <button type="button" className="chip" onClick={onTags}>
+              <Chip onClick={onTags}>
                 <Sym name="edit" size={20} />
                 Edit tags
-              </button>
+              </Chip>
             )}
             {canSkip && (
-              <button type="button" className="chip" onClick={skip}>
+              <Chip onClick={skip}>
                 Skip
-              </button>
+              </Chip>
             )}
             {a.skipped && (
-              <button type="button" className="chip" onClick={() => setSkipped([a.key], false)}>
+              <Chip onClick={() => setSkipped([a.key], false)}>
                 Don’t skip
-              </button>
+              </Chip>
             )}
           </div>
         </div>
@@ -417,36 +418,6 @@ function Songs({ a, s }: { a: UploadAlbum; s: UploadState }) {
 
 /* ── Edit tags ──────────────────────────────────────── */
 
-export function FormShell({ title, width, submit, onSubmit, onClose, children }: { title: string; width: number; submit: string; onSubmit: () => void; onClose: () => void; children: ReactNode }) {
-  return (
-    <Popup label={title} scrim className="dsheet" onClose={onClose} style={{ zIndex: 5, top: 88, left: 0, right: 0, bottom: 'auto', margin: '0 auto', width, maxWidth: 'calc(100% - 48px)', height: 'auto', maxHeight: 'min(840px, calc(100% - 216px))', transformOrigin: '50% 40%' }}>
-      <form
-        className="edform"
-        noValidate
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSubmit()
-        }}
-        style={sx('flex: 1; min-height: 0; display: flex; flex-direction: column')}
-      >
-        <header style={sx('flex: none; display: flex; align-items: center; padding: 18px 16px 6px 28px')}>
-          <h2 style={sx('flex: 1; margin: 0; font-size: 26px; font-weight: 400')}>{title}</h2>
-          <Ib label="Close" icon="close" onClick={onClose} />
-        </header>
-        {children}
-        <div style={sx('display: flex; justify-content: flex-end; gap: 12px; padding: 16px 28px 24px')}>
-          <button type="button" className="chip" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="chip lead">
-            {submit}
-          </button>
-        </div>
-      </form>
-    </Popup>
-  )
-}
-
 function TagForm({ a, cat, onClose }: { a: UploadAlbum; cat: Catalogue | null; onClose: () => void }) {
   const { doc } = useGenres()
   const [f, setF] = useState({ album: a.title, artist: a.artist, year: a.year ? String(a.year) : '', genre: a.genre ?? '' })
@@ -462,18 +433,14 @@ function TagForm({ a, cat, onClose }: { a: UploadAlbum; cat: Catalogue | null; o
   }
   return (
     <FormShell title="Edit tags" width={560} submit="Save" onSubmit={save} onClose={onClose}>
-      <div style={sx('padding: 18px 28px 8px; display: grid; gap: 20px')}>
+      <div style={{ display: 'grid', gap: 20 }}>
         <Field label="Album" data-first bad={!!err && !f.album.trim()} value={f.album} onChange={(e) => patch({ album: e.target.value })} />
         <Field label="Album artist" bad={!!err && !f.artist.trim()} value={f.artist} onChange={(e) => patch({ artist: e.target.value })} />
         <div style={{ display: 'flex', gap: 12 }}>
           <Field label="Year" flex={1} inputMode="numeric" bad={err.includes('year')} value={f.year} onChange={(e) => patch({ year: e.target.value.replace(/\D/g, '').slice(0, 4) })} />
           <Select label="Genre" value={f.genre} options={genres.map((g) => ({ value: g, label: g || 'None' }))} onChange={(genre) => patch({ genre })} style={{ flex: 1.6 }} />
         </div>
-        {err && (
-          <p role="alert" style={sx('margin: 0 0 0 20px; color: var(--err); font-size: 15px')}>
-            {err}
-          </p>
-        )}
+        <FieldError>{err}</FieldError>
       </div>
     </FormShell>
   )

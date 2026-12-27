@@ -155,9 +155,9 @@ export const albumTracks = (c: Catalogue, albumId: string) => (tracksByAlbum(c).
  * `source.path`: Artist/Album/NN - Title.flac). Save it in the music folder — or in the
  * Drive-for-desktop Pelagic/library folder, whose layout is the same — and any player opens it.
  */
-export function toM3u(c: Catalogue, p: Playlist): string {
-  const lines = ['#EXTM3U', `#PLAYLIST:${p.name}`]
-  for (const { track } of playlistInfo(c, p).rows) {
+export function toM3u(c: Catalogue, name: string, tracks: (Track | null)[]): string {
+  const lines = ['#EXTM3U', `#PLAYLIST:${name}`]
+  for (const track of tracks) {
     if (!track) continue
     const album = c.albums[track.albumId]
     const path = track.source?.path?.replace(/\\/g, '/') ?? `${track.artist}/${album?.title ?? 'Unknown album'}/${track.title}.flac`
@@ -168,12 +168,12 @@ export function toM3u(c: Catalogue, p: Playlist): string {
   return lines.join('\r\n') + '\r\n'
 }
 
-export function downloadM3u(c: Catalogue, p: Playlist) {
-  const blob = new Blob([toM3u(c, p)], { type: 'audio/x-mpegurl;charset=utf-8' })
+export function downloadM3u(c: Catalogue, name: string, tracks: (Track | null)[]) {
+  const blob = new Blob([toM3u(c, name, tracks)], { type: 'audio/x-mpegurl;charset=utf-8' })
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
-  a.download = `${p.name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'playlist'}.m3u8`
+  a.download = `${name.replace(/[\\/:*?"<>|]+/g, '_').trim() || 'playlist'}.m3u8`
   document.body.appendChild(a)
   a.click()
   a.remove()

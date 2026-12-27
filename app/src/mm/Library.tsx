@@ -14,7 +14,7 @@ import { playlistInfo } from '../state/playlistViews'
 import { LIKED_ID, usePlaylists } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
 import { RELEASE_LABEL, albumInfos, allAlbums, allTracks, artistsByName, byName, sortAlbums, sortTracks, type AlbumSort, type SongSort } from '../state/views'
-import { Card, Sym, sx } from './kit'
+import { Card, Sym, sx, Chip } from './kit'
 import { artPic, coverPic, playlistPic } from './pics'
 import { RowHead, SongRow, SortChip, albumsN, qualityWord, shortAgo, songsN } from './rows'
 
@@ -133,10 +133,10 @@ export function Library({ tab: routeTab }: { tab: LibraryTab | null }) {
           <h1 style={sx('margin: 0; font-size: 48px; line-height: 1.15; font-weight: 400; letter-spacing: -.02em')}>Library</h1>
           <p style={sx('margin: 10px 0 0; color: var(--q); font-size: 18px')}>{summary}</p>
         </div>
-        <button type="button" className="chip lead" onClick={shuffleAll} style={sx('white-space: nowrap; flex: none')}>
+        <Chip lead onClick={shuffleAll} style={sx('white-space: nowrap; flex: none')}>
           <Sym name="shuffle" />
           Shuffle library
-        </button>
+        </Chip>
       </div>
       <div style={sx('position: relative; z-index: 3; display: flex; align-items: center; margin-top: 40px')}>
         {tabs}
@@ -145,14 +145,14 @@ export function Library({ tab: routeTab }: { tab: LibraryTab | null }) {
           <>
             <span style={sx('color: var(--q); font-size: 16px; margin-right: 18px')}>{songsN(songs.length)}</span>
             <span style={sx('display: flex; gap: 12px; margin-right: 12px')}>
-              <button type="button" className="chip" onClick={() => playList(ids(), CTX)} style={sx('white-space: nowrap; flex: none')}>
+              <Chip onClick={() => playList(ids(), CTX)} style={sx('white-space: nowrap; flex: none')}>
                 <Sym name="play_arrow-fill" size={22} />
                 Play
-              </button>
-              <button type="button" className="chip" onClick={() => playList(ids(), CTX, { shuffle: true })} style={sx('white-space: nowrap; flex: none')}>
+              </Chip>
+              <Chip onClick={() => playList(ids(), CTX, { shuffle: true })} style={sx('white-space: nowrap; flex: none')}>
                 <Sym name="shuffle" size={22} />
                 Shuffle
-              </button>
+              </Chip>
             </span>
           </>
         )}

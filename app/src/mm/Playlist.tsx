@@ -13,7 +13,7 @@ import { playerStore, usePlayer } from '../state/player'
 import { playlistInfo, type PlaylistRow } from '../state/playlistViews'
 import { LIKED_ID, playlistsStore, usePlaylists, type Playlist } from '../state/playlists'
 import { fold, focusLibrarySearch } from '../state/search'
-import { describeRule, describeSort, type SmartRules } from '../state/smart'
+import { rulesText } from '../state/smart'
 import { useIsPhone } from '../state/viewport'
 import { byName } from '../state/views'
 import { Chip, Sym, cx, sx } from './kit'
@@ -54,13 +54,6 @@ const LIKED_ORDERS: { value: Order; label: string }[] = [
 ]
 /** the order each list was last seen in, while the app is open */
 const seen = new Map<string, Order>()
-
-/** "Never played, Artist is “Ado”. The first 50, most played first." */
-function rulesText(s: SmartRules): string {
-  const rules = s.rules.map((r, i) => (i ? describeRule(r).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase()) : describeRule(r))).join(s.match === 'any' ? ' or ' : ', ')
-  const sort = describeSort(s.sort)
-  return `${rules || 'Your whole library'}. ${s.limit ? `${s.limit} songs at most, sorted` : 'Sorted'} by ${sort.toLowerCase()}.`
-}
 
 function View({ c, p }: { c: Catalogue; p: Playlist }) {
   const phone = useIsPhone()
@@ -191,10 +184,10 @@ function View({ c, p }: { c: Catalogue; p: Playlist }) {
               </>
             )}
             {!liked && (
-              <button type="button" className="chip" onClick={edit}>
+              <Chip onClick={edit}>
                 <Sym name="edit" size={22} />
                 {editLabel}
-              </button>
+              </Chip>
             )}
             {more}
           </div>

@@ -558,6 +558,12 @@ export function describeSort(s: SmartSort): string {
   return SORTS.find((x) => x.value === s.by)?.label.replace(/ \(.*\)$/, '') ?? s.by
 }
 
+/** "Never played, Artist is “Ado”. 50 songs at most, sorted by most played." */
+export function rulesText(s: SmartRules): string {
+  const rules = s.rules.map((r, i) => (i ? describeRule(r).replace(/^[A-Z](?=[a-z])/, (x) => x.toLowerCase()) : describeRule(r))).join(s.match === 'any' ? ' or ' : ', ')
+  return `${rules || 'Your whole library'}. ${s.limit ? `${s.limit} songs at most, sorted` : 'Sorted'} by ${describeSort(s.sort).toLowerCase()}.`
+}
+
 /** One line for the playlist page: the rules, joined by "and" / "or". */
 export function describeSmart(s: SmartRules): string {
   const rules = s.rules.map(describeRule)

@@ -14,7 +14,7 @@ import { playlistInfo } from '../state/playlistViews'
 import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
 import { highlight, queryTokens, search, searchStore, suggest, useSearch } from '../state/search'
 import { artistInfos } from '../state/views'
-import { Chip, Pb, Sym, Thumb, cx, sx, type Pic } from './kit'
+import { Chip, Pb, Sym, Thumb, cx, sx, type Pic, Ib } from './kit'
 import { startDj } from './panels'
 import { artPic, playlistPic } from './pics'
 import { useOutside } from './outside'
@@ -120,9 +120,9 @@ export function useSearchBox(focus: () => void, blur: () => void) {
             {label}
           </span>
           {forget && (
-            <button type="button" className="ib sx" aria-label={`Remove ${label}`} title={`Remove ${label}`} onClick={(e) => (e.stopPropagation(), forget())}>
+            <Ib bare className="sx" fx={null} label={`Remove ${label}`} onClick={(e) => (e.stopPropagation(), forget())}>
               <Sym name="close" size={18} />
-            </button>
+            </Ib>
           )}
         </div>
       )
@@ -200,9 +200,9 @@ export function useSearchBox(focus: () => void, blur: () => void) {
             <section key={k} role="group" aria-label={NAMES[k]}>
               <div className="shd">
                 {only && (
-                  <button type="button" className="ib sx" aria-label="All results" title="All results" onClick={() => (setOnly(null), setAt(0), focus())}>
+                  <Ib bare className="sx" fx={null} label="All results" onClick={() => (setOnly(null), setAt(0), focus())}>
                     <Sym name="chevron_left" size={22} />
-                  </button>
+                  </Ib>
                 )}
                 <span>{NAMES[k]}</span>
                 {!only && rest[k].length > cap[k] && (
@@ -301,9 +301,9 @@ export function SearchField() {
           spellCheck={false}
         />
         {s.q ? (
-          <button type="button" className="ib sx" onClick={() => (s.type(''), focus())} aria-label="Clear" title="Clear">
+          <Ib bare className="sx" fx={null} onClick={() => (s.type(''), focus())} label="Clear" >
             <Sym name="close" size={20} />
-          </button>
+          </Ib>
         ) : (
           <kbd>Ctrl K</kbd>
         )}

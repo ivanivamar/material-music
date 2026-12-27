@@ -12,7 +12,7 @@ import { playerStore, usePlayer } from '../state/player'
 import { togglePreview, usePreview } from '../state/preview'
 import { releasesStore, useReleases } from '../state/releases'
 import { countdown, isOwned, linkCandidates, trackMatches, type FeedItem } from '../state/releaseViews'
-import { Eq3, Ib, Picture, Sym, cx, sx } from './kit'
+import { Eq3, Ib, Picture, Sym, cx, sx, Chip } from './kit'
 import { Popup } from './Popup'
 import { Say, useRelease } from './Releases'
 import { fullDate, relPic, songsText } from './release'
@@ -85,10 +85,10 @@ export function Details({ item, c, act, onClose }: { item: FeedItem; c: Catalogu
   ]
   const line = [typeWord(item), fullDate(item), songsText(item), item.detail?.label].filter(Boolean).join(', ')
   const chip = (label: string, icon: string | null, onClick: () => void) => (
-    <button type="button" className="chip" onClick={onClick} style={FLAT}>
+    <Chip onClick={onClick} style={FLAT}>
       {icon && <Sym name={icon} size={22} />}
       {label}
-    </button>
+    </Chip>
   )
 
   return (
@@ -121,17 +121,17 @@ export function Details({ item, c, act, onClose }: { item: FeedItem; c: Catalogu
         </div>
         <div style={sx('display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px')}>
           {(!item.upcoming || own) && (
-            <button type="button" className="chip lead pvb" onClick={p.go} aria-label={p.aria} disabled={p.off} aria-busy={p.busy || undefined} style={sx('width: 128px; min-height: 48px; padding: 0 16px 0 12px; gap: 8px; border-radius: 22px; flex: none')}>
+            <Chip lead className="pvb" onClick={p.go} aria-label={p.aria} disabled={p.off} aria-busy={p.busy || undefined} style={sx('width: 128px; min-height: 48px; padding: 0 16px 0 12px; gap: 8px; border-radius: 22px; flex: none')}>
               <b aria-hidden="true" style={{ width: `${p.pct}%` }} />
               <Sym name={p.icon} size={22} />
               {p.label}
-            </button>
+            </Chip>
           )}
           {item.upcoming && (
-            <button type="button" className={cx('chip', !own && 'lead')} data-fx="pop" onClick={() => act.remind(item)} aria-pressed={item.reminded}>
+            <Chip lead={!own} data-fx="pop" onClick={() => act.remind(item)} aria-pressed={item.reminded}>
               <Sym name={item.reminded ? 'notifications_active-fill' : 'notifications'} size={22} />
               {item.reminded ? 'Reminder on' : 'Remind me'}
-            </button>
+            </Chip>
           )}
           {own && album && chip('Open album', null, () => go(albumHref(album.id)))}
           {!item.upcoming && (item.status === 'new' || item.status === 'seen' || item.status === 'part') && chip('I’ve got it', 'library_add_check', () => act.got(item))}
@@ -170,10 +170,10 @@ export function Details({ item, c, act, onClose }: { item: FeedItem; c: Catalogu
           <h2 style={H2}>Links</h2>
           <div style={sx('display: flex; flex-wrap: wrap; gap: 12px')}>
             {list.map(([l, u]) => (
-              <button key={l} type="button" className="chip" disabled={!online} onClick={() => openExternal(u)} style={FLAT}>
+              <Chip key={l} disabled={!online} onClick={() => openExternal(u)} style={FLAT}>
                 <Sym name="open_in_new" size={20} />
                 {l}
-              </button>
+              </Chip>
             ))}
           </div>
         </section>

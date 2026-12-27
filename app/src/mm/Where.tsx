@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { RADII, concertsStore, kmBetween, searchCities, type City } from '../state/concerts'
 import type { Show } from '../state/concertViews'
 import { fold } from '../state/search'
-import { Ib, Sym, cx, sx } from './kit'
+import { Group, Ib, Sym, cx, sx } from './kit'
 import { Popup } from './Popup'
 
 const showsN = (n: number) => (n ? `${n} ${n === 1 ? 'show' : 'shows'}` : 'No shows')
@@ -58,13 +58,7 @@ export function Where({ home, radius, shows, onClose }: { home: City | null; rad
         <h2 style={sx('flex: 1; margin: 0; font-size: 22px; font-weight: 400')}>Where</h2>
         <Ib label="Close" icon="close" onClick={onClose} />
       </header>
-      <div role="group" aria-label="Distance" className="grs">
-        {RADII.map((r) => (
-          <button key={r} type="button" className="chip" aria-pressed={r === radius} onClick={() => concertsStore.setRadius(r)}>
-            {r} km
-          </button>
-        ))}
-      </div>
+      <Group label="Distance" fill value={radius} options={RADII.map((r) => ({ value: r, label: `${r} km` }))} onChange={(r) => concertsStore.setRadius(r as (typeof RADII)[number])} className="grs" />
       <label className="mm-find" style={{ margin: '14px 16px 0' }}>
         <Sym name="search" size={22} />
         <span className="vh">Find a city</span>

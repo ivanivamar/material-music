@@ -20,7 +20,7 @@ import { artistHref } from '../shell/routes'
 import { useLibrary, type Catalogue, type Track } from '../state/library'
 import { useIsPhone } from '../state/viewport'
 import { artistInfos, monogram, plural } from '../state/views'
-import { Menu, MenuItem, MenuLabel, MenuSeparator, type MenuAnchor, type MenuPlacement } from './ui/Menu'
+import { Menu, MenuItem, MenuLabel, type MenuAnchor, type MenuPlacement } from './ui/Menu'
 import { Art, artistArt } from './ui/MediaParts'
 
 /* ── store ── */
@@ -168,7 +168,7 @@ export function ArtistPickerHost() {
       placement={open.placement}
       label={label}
       title="Artists"
-      meta={`${track.title} · ${plural(list.length, 'artist', 'artists')}`.toUpperCase()}
+      meta={track.title}
       width={300}
       className="ap-menu"
     >
@@ -176,7 +176,6 @@ export function ArtistPickerHost() {
       {inLib.map((a) => (
         <LibraryRow key={a.id} c={c} id={a.id!} />
       ))}
-      {out.length > 0 && inLib.length > 0 && <MenuSeparator />}
       {out.map((a) => (
         <MenuItem
           key={a.name}
@@ -186,7 +185,7 @@ export function ArtistPickerHost() {
               {monogram(a.name)}
             </span>
           }
-          description="Not in library · Deezer"
+          description="Not in your library, search on Deezer"
           trailing={<Icon name="ext" />}
           onSelect={() => openExternal(deezerArtistSearch(a.name))}
         >
@@ -200,7 +199,7 @@ export function ArtistPickerHost() {
 function LibraryRow({ c, id }: { c: Catalogue; id: string }) {
   const info = artistInfos(c).get(id)
   const artist = c.artists[id]
-  const facts = info ? [info.albums.length ? plural(info.albums.length, 'album', 'albums') : null, plural(info.tracks, 'song', 'songs')].filter(Boolean).join(' · ') : ''
+  const facts = info ? [info.albums.length ? plural(info.albums.length, 'album', 'albums') : null, plural(info.tracks, 'song', 'songs')].filter(Boolean).join(', ') : ''
   return (
     <MenuItem className="ap-item" leading={<Art {...artistArt(artist)} size={36} />} description={facts} trailing={<Icon name="chevR" />} onSelect={() => goTo(artistHref(id))}>
       {artist.name}

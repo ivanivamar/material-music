@@ -21,7 +21,7 @@ export function addLayer(l: Layer): () => void {
 }
 
 /** messages, and the open list of a dropdown field, never count as outside */
-const NEVER = '.mm-toasts, .ddl, .ddb'
+const NEVER = '.mm-toasts, .ddl, .ddb, .gsg'
 
 if (typeof window !== 'undefined')
   window.addEventListener(

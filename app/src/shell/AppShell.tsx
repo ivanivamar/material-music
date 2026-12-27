@@ -449,7 +449,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const nav = navKeyOf(route)
   const badges = { new: newReleases, concerts: newConcerts }
   // pages in the new design bring their own spacing; the rest stand in .mm-old
-  const page = key === 'home' || key === 'search' || key === 'upload' || key === 'library' || key === 'album' || key === 'artist' || key === 'playlist' || key === 'new' || key === 'concerts'
+  const page = key === 'home' || key === 'search' || key === 'upload' || key === 'library' || key === 'album' || key === 'artist' || key === 'playlist' || key === 'mix' || key === 'new' || key === 'concerts'
   const head = useHead()
   const aura = head && <div className="aura" style={{ color: head.col, opacity: scrolled ? 0 : theme === 'dark' ? 0.55 : 0.26 }} />
 

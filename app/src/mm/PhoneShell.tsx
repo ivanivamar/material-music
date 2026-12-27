@@ -13,7 +13,7 @@ import { useProgress } from '../nowplaying/player'
 import { useSync } from '../sync/playerSync'
 import { PhoneSearch } from './Search'
 import { DjButton } from './Dock'
-import { MenuRow, Mark, Pb, Sym, cx, usePicUrl, useGlow } from './kit'
+import { MenuRow, Mark, Pb, Sym, cx, usePicUrl, useGlow, Chip } from './kit'
 import { PSheet } from './PSheet'
 import { PlayerPanels, deviceIcon } from './panels'
 import { DjBars, DjWords, Heart, NowLinks, PlayBig, REPEAT, Seek, type Now } from './playing'
@@ -244,15 +244,15 @@ export function PhoneFull({ now }: { now: Now }) {
         </span>
       </div>
       <div className="fpv fpr">
-        <button type="button" className="chip fpb" onClick={() => nowPlayingStore.setPanel('lyrics')}>
+        <Chip className="fpb" onClick={() => nowPlayingStore.setPanel('lyrics')}>
           <Sym name="lyrics" size={22} />
           <span>Lyrics</span>
-        </button>
+        </Chip>
         <DjButton now={now} phone />
-        <button type="button" className="chip fpb" onClick={() => nowPlayingStore.setPanel(live ? 'dj' : 'queue')}>
+        <Chip className="fpb" onClick={() => nowPlayingStore.setPanel(live ? 'dj' : 'queue')}>
           <Sym name="queue_music" size={22} />
           <span>{live ? 'Session' : 'Up next'}</span>
-        </button>
+        </Chip>
       </div>
     </section>
   )

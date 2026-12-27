@@ -2,7 +2,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { useIsPhone } from '../state/viewport'
 import { actions, type ActionTarget } from '../actions/actions'
-import { Picture, Pb, Sym, cx, sx, useGlow, usePicUrl, type Pic } from './kit'
+import { Picture, Pb, Sym, cx, sx, useGlow, usePicUrl, type Pic, Chip, Ib } from './kit'
 
 /** The cover's picture address and the colour it gives off. */
 export function useCoverGlow(pic: Pic, fixed?: string): [(el: HTMLElement | null) => void, string] {
@@ -38,10 +38,10 @@ export const PlayRound = ({ on, title, onClick, icon, fx = 'pop' }: { on: boolea
 }
 
 export const ShuffleChip = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="chip" onClick={onClick} style={sx('white-space: nowrap; flex: none')}>
+  <Chip onClick={onClick} style={sx('white-space: nowrap; flex: none')}>
     <Sym name="shuffle" size={22} />
     Shuffle
-  </button>
+  </Chip>
 )
 
 /** An icon button of the row under the title. */
@@ -49,9 +49,9 @@ export function HeadIb({ label, icon, onClick, on, fx = 'pop', color }: { label:
   const phone = useIsPhone()
   if (phone) return <Pb label={label} icon={icon} size={icon.startsWith('fav') ? 26 : 24} fx={fx} on={on} onClick={onClick} style={color ? { color } : undefined} />
   return (
-    <button type="button" className="ib" data-fx={fx} onClick={onClick} aria-label={label} title={label} aria-pressed={on} style={sx('width: 48px; height: 48px; padding: 0; border-radius: 24px; background: none; display: grid; place-items: center; flex: none', color ? { color } : undefined)}>
+    <Ib bare fx={fx} onClick={onClick} label={label} on={on} style={sx('width: 48px; height: 48px; padding: 0; border-radius: 24px; background: none; display: grid; place-items: center; flex: none', color ? { color } : undefined)}>
       <Sym name={icon} size={26} />
-    </button>
+    </Ib>
   )
 }
 export const MoreButton = ({ what, target }: { what: string; target: ActionTarget }) => {

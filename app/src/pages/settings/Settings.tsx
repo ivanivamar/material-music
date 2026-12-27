@@ -13,7 +13,8 @@
  * when I play an album") remain hidden.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Button, Chip, IconButton, LinearProgress, Segmented, Slider, StickyTitle, TextField, Toggle, useToast, type SegOption } from '../../components/ui'
+import { Button, Chip, IconButton, LinearProgress, Segmented, Slider, StickyTitle, Toggle, useToast, type SegOption } from '../../components/ui'
+import { Field } from '../../mm/Field'
 import { Icon, type IconName } from '../../design/icons'
 import type { MotionSetting, ParticleSetting } from '../../design/tokens'
 import { DJ_TYPES, TYPE_LABEL, type DjType } from '../../dj/engine'
@@ -555,12 +556,7 @@ function DevicesSection() {
         label="This device’s name"
         hint="Shown on your other devices (Play on …)"
         below={
-          <TextField
-            label="Name"
-            value={name}
-            onChange={setName}
-            inputProps={{ maxLength: 40, onBlur: () => syncStore.rename(name), onKeyDown: (e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur() }}
-          />
+          <Field label="Name" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => syncStore.rename(name)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} box={{ maxWidth: 420 }} />
         }
       />
     </SectionGroup>

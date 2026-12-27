@@ -179,3 +179,51 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 /* sheets come up whole, from below the screen: half transparent, their text ran through the page's */
 .phone .sheet { animation-name: mm-sheet !important; }
 @keyframes mm-sheet { from { transform: translateY(100%); } }
+
+/* ── the shared parts of popup forms ── */
+.app .gsg.mm-gsg { z-index: 41; overflow-y: auto; overscroll-behavior: contain; }
+.mm-fcov { width: 200px; flex: none; }
+.pcol > .mm-fcov { width: 148px; margin: 0 auto; }
+.ecov.add { display: grid; place-items: center; background: var(--sel); color: var(--q); }
+.ecov.add:hover { color: var(--ink); }
+.ecov.add:disabled { opacity: .5; }
+.edform .chip:disabled { opacity: .5; cursor: default; }
+.mm-per { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+.mm-ord > .mm-per { flex: none; width: 236px; }
+.mm-rule { flex-wrap: wrap; }
+.mm-in { flex: 0 0 100%; display: flex; align-items: center; justify-content: flex-end; gap: 16px; padding-right: 52px; font-size: 17px; color: var(--q); }
+.mm-in > .mm-per { flex: none; width: 216px; color: var(--ink); }
+/* options that belong together */
+.grp { display: flex; gap: 2px; flex: none; max-width: 100%; }
+.app .grp > .chip { min-height: var(--gh); padding: 0 16px; border-radius: 8px; white-space: nowrap; justify-content: center; transition: border-radius .3s cubic-bezier(.34, 1.45, .5, 1), background-color .2s, color .2s; }
+.app .grp > .chip:first-child { border-radius: calc(var(--gh) / 2) 8px 8px calc(var(--gh) / 2); }
+.app .grp > .chip:last-child { border-radius: 8px calc(var(--gh) / 2) calc(var(--gh) / 2) 8px; }
+.app .grp > .chip[aria-pressed=true] { border-radius: calc(var(--gh) / 2); background: var(--circle); color: var(--on); }
+.app .grp > .chip:active { border-radius: 14px; transform: none; }
+.app .grp > .chip:disabled { opacity: .45; cursor: default; }
+.app .grp.fill > .chip { flex: 1; min-width: 0; padding: 0 8px; }
+.app .mm-tb { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.mm-sw { flex: none; padding: 0; border-radius: 16px; background: none; }
+.mm-sw:disabled { opacity: .45; cursor: default; }
+.grp small { color: inherit; opacity: .7; font-size: 14px; }
+.chip[data-on] { background: var(--sel); color: var(--blue); }
+.chip:disabled { opacity: .5; cursor: default; }
+.app .chip.is-danger { background: var(--err); color: var(--bg); }
+.app .chip.is-danger-text { color: var(--err); }
+.ol:not(:has(legend)) { inset: 0; }
+.ecov { flex: none; }
+
+/* ── mixes and Discovery ── */
+.srow.lrw .rq { white-space: nowrap; }
+.mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 28px; align-items: start; }
+.srow.mdr { grid-template-columns: 28px 48px minmax(0, 1.3fr) minmax(0, 1fr) 138px 128px 44px 52px; min-height: 68px; }
+.srow.mdr.mwr { grid-template-columns: 28px 48px minmax(0, 1.3fr) minmax(0, 1fr) 44px; }
+.mz { position: relative; z-index: 1; display: grid; justify-items: start; }
+.mz .chip.mwt { min-height: 44px; padding: 0 18px; border-radius: 22px; white-space: nowrap; font-size: 16px; gap: 8px; }
+.mz .chip.mwt:has(svg) { padding: 0 16px 0 12px; }
+.mfl { display: flex; gap: 10px; margin: 40px 0 0; }
+.mfl .chip { gap: 8px; white-space: nowrap; }
+@media (max-width: 1500px) {
+  .srow.mdr:not(.mwr) { grid-template-columns: 28px 48px minmax(0, 1.2fr) minmax(0, .8fr) 138px 128px 44px; gap: 14px; }
+  .srow.mdr:not(.mwr) > .rq:last-child { display: none; }
+}

@@ -47,10 +47,10 @@ export type Fx = 'pop' | 'next' | 'prev' | 'up' | 'shuf' | 'turn' | 'one' | 'hea
 
 type Btn = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> }
 
-/** The round 44px icon button. */
-export function Ib({ label, icon, size = 24, fx = 'pop', on, className, style, children, ...rest }: Btn & { label: string; icon?: string; size?: number; fx?: Fx; on?: boolean }) {
+/** The icon button: round, 44px. `bare`: the stylesheet or `style` sizes it. */
+export function Ib({ label, icon, size = 24, fx = 'pop', on, bare, className, style, children, ...rest }: Btn & { label: string; icon?: string; size?: number; fx?: Fx | null; on?: boolean; bare?: boolean }) {
   return (
-    <button type="button" className={cx('ib', className)} data-fx={fx} aria-label={label} title={label} aria-pressed={on} style={sx('width: 44px; height: 44px; padding: 0; border-radius: 22px; background: none; display: grid; place-items: center; flex: none', style)} {...rest}>
+    <button type="button" className={cx('ib', className)} data-fx={fx ?? undefined} aria-label={label} title={label} aria-pressed={on} style={bare ? style : sx('width: 44px; height: 44px; padding: 0; border-radius: 22px; background: none; display: grid; place-items: center; flex: none', style)} {...rest}>
       {icon ? <Sym name={icon} size={size} /> : children}
     </button>
   )
@@ -94,17 +94,49 @@ export function MenuRow({ icon, children, onClick, danger }: { icon: string; chi
   )
 }
 
-/** A switch row (role=switch over the whole row). */
-export function SwitchRow({ children, on, onClick }: { children: ReactNode; on: boolean; onClick: () => void }) {
+/** The switch itself, drawn inside a row that is the button. */
+export const Sw = () => (
+  <span className="sw" aria-hidden="true">
+    <i />
+  </span>
+)
+
+/** A switch row (role=switch over the whole row). `small`: only as wide as its words. */
+export function SwitchRow({ children, on, onClick, small, disabled }: { children: ReactNode; on: boolean; onClick: () => void; small?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" className="nv" role="switch" aria-checked={on} onClick={onClick}>
+    <button type="button" className="nv" role="switch" aria-checked={on} disabled={disabled} onClick={onClick} style={small ? sx('height: 48px; padding: 0 8px 0 16px; border-radius: 24px; font-size: 17px; display: flex; align-items: center; gap: 14px') : undefined}>
       <span style={{ flex: 1 }}>{children}</span>
-      <span className="sw" aria-hidden="true">
-        <i />
-      </span>
+      <Sw />
     </button>
   )
 }
+
+export interface GroupOption<T extends string | number> {
+  value: T
+  label: ReactNode
+  disabled?: boolean
+  title?: string
+}
+
+/** Options that belong together, joined in one group; one is chosen. `fill`: they share the width. */
+export function Group<T extends string | number>({ label, value, options, onChange, height = 44, fill, className }: { label: string; value: T; options: GroupOption<T>[]; onChange: (v: T) => void; height?: number; fill?: boolean; className?: string }) {
+  return (
+    <div role="group" aria-label={label} className={cx('grp', fill && 'fill', className)} style={{ ['--gh' as string]: `${height}px` }}>
+      {options.map((o) => (
+        <Chip key={o.value} aria-pressed={o.value === value} disabled={o.disabled} title={o.title} onClick={() => onChange(o.value)}>
+          {o.label}
+        </Chip>
+      ))}
+    </div>
+  )
+}
+
+/** Words you press at the end of a heading: "See all". */
+export const TextButton = ({ style, children, ...rest }: Btn) => (
+  <button type="button" className="ib mm-tb" style={sx('height: 40px; padding: 0 14px; border-radius: 20px; background: none; color: var(--blue); font-size: 16px; white-space: nowrap', style)} {...rest}>
+    {children}
+  </button>
+)
 
 /* ── Covers ─────────────────────────────────────────── */
 
