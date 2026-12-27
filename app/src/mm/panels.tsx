@@ -23,7 +23,8 @@ import { syncStore, useSync } from '../sync/playerSync'
 import { actions } from '../actions/actions'
 import { still } from './fx'
 import { useOutside } from './outside'
-import { Chip, Eq3, Ib, SwitchRow, Sym, Thumb, cx, sx } from './kit'
+import { MIXED, toggleType } from './djPick'
+import { Chip, Eq3, Ib, SwitchRow, Sym, Thumb, cx, sx, Range } from './kit'
 import { usePlayPause } from '../nowplaying/parts'
 
 const close = () => nowPlayingStore.closePanel()
@@ -437,12 +438,6 @@ const PICKS: [DjPick, string, string][] = [
   ['forgotten', 'Forgotten', 'history'],
   ['new', 'New this month', 'library_add'],
 ]
-const MIXED: [Exclude<DjType, 'genre'>, string][] = [
-  ['never', 'Songs you’ve never played'],
-  ['forgotten', 'Forgotten songs'],
-  ['new', 'New arrivals'],
-]
-
 export async function startDj(pick: DjPick, toast: ReturnType<typeof useToast>) {
   const ok = await djStore.start(pick === 'any' ? {} : { type: pick })
   if (!ok) toast.show({ text: pick === 'any' ? 'The DJ needs some music in your library first' : 'Not enough songs for that yet' })
@@ -589,7 +584,7 @@ function DjSettings({ back }: { back: () => void }) {
         {voice && (
           <label className="djv">
             Voice volume
-            <input type="range" min={10} max={100} value={vol} onChange={(e) => djStore.setPref('voiceVolume', +e.target.value / 100)} style={{ ['--p' as string]: `${vol}%` }} />
+            <Range label="Voice volume" min={10} value={vol} onChange={(v) => djStore.setPref('voiceVolume', v / 100)} />
           </label>
         )}
         <hr />
@@ -597,7 +592,7 @@ function DjSettings({ back }: { back: () => void }) {
         {MIXED.map(([k, label]) => {
           const on = types.includes(k)
           return (
-            <SwitchRow key={k} on={on} onClick={() => djStore.setPref('types', (['genre', 'never', 'forgotten', 'new'] as DjType[]).filter((t) => t === 'genre' || (t === k ? !on : types.includes(t))))}>
+            <SwitchRow key={k} on={on} onClick={() => toggleType(k)}>
               {label}
             </SwitchRow>
           )

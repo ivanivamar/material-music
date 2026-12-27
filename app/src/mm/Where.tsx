@@ -9,7 +9,7 @@ import { Popup } from './Popup'
 const showsN = (n: number) => (n ? `${n} ${n === 1 ? 'show' : 'shows'}` : 'No shows')
 const same = (a: City | null, b: City) => !!a && a.name === b.name && Math.abs(a.lat - b.lat) < 0.3 && Math.abs(a.lon - b.lon) < 0.3
 
-export function Where({ home, radius, shows, onClose }: { home: City | null; radius: number; shows: Show[]; onClose: () => void }) {
+export function Where({ home, radius, shows, scrim, onClose }: { home: City | null; radius: number; shows: Show[]; /** opened over a page that isn't Concerts */ scrim?: boolean; onClose: () => void }) {
   const [q, setQ] = useState('')
   const [found, setFound] = useState<{ q: string; list: City[]; failed?: boolean } | null>(null)
   const w = q.trim()
@@ -53,12 +53,12 @@ export function Where({ home, radius, shows, onClose }: { home: City | null; rad
   }
 
   return (
-    <Popup label="Where" onClose={onClose} style={{ zIndex: 4, top: 206, right: 'max(56px, calc(50% - 750px))', bottom: 'auto', width: 440, height: 'auto', maxHeight: 'min(640px, calc(100% - 340px))', transformOrigin: '80% 0' }}>
+    <Popup label="Where" scrim={scrim} onClose={onClose} style={{ zIndex: 4, top: 206, right: 'max(56px, calc(50% - 750px))', bottom: 'auto', width: 440, height: 'auto', maxHeight: 'min(640px, calc(100% - 340px))', transformOrigin: '80% 0' }}>
       <header style={sx('display: flex; align-items: center; padding: 14px 14px 0 26px')}>
         <h2 style={sx('flex: 1; margin: 0; font-size: 22px; font-weight: 400')}>Where</h2>
         <Ib label="Close" icon="close" onClick={onClose} />
       </header>
-      <Group label="Distance" fill value={radius} options={RADII.map((r) => ({ value: r, label: `${r} km` }))} onChange={(r) => concertsStore.setRadius(r as (typeof RADII)[number])} className="grs" />
+      <Group label="Distance" look="grs" value={radius} options={RADII.map((r) => ({ value: r, label: `${r} km` }))} onChange={(r) => concertsStore.setRadius(r as (typeof RADII)[number])} />
       <label className="mm-find" style={{ margin: '14px 16px 0' }}>
         <Sym name="search" size={22} />
         <span className="vh">Find a city</span>

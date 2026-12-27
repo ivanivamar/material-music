@@ -63,43 +63,9 @@ export function ProgressRing({ progress, size = 17 }: { progress: number; size?:
 
 export type DownloadState = { kind: 'none' } | { kind: 'downloading'; progress: number } | { kind: 'done' }
 
-/** Icon-only download status for rows. */
-export function DownloadIcon({ state }: { state: DownloadState }) {
-  if (state.kind === 'done')
-    return (
-      <span className="sn-dl-ic is-done" title="On this phone">
-        <Icon name="download_done" />
-      </span>
-    )
-  if (state.kind === 'downloading')
-    return (
-      <span className="sn-dl-ic" title={`Downloading ${Math.round(state.progress * 100)}%`}>
-        <ProgressRing progress={state.progress} size={20} />
-      </span>
-    )
-  return null
-}
-
 /** Shimmering placeholder block. No `width` = fills the row. */
 export function Skeleton({ width, height, radius = 6, style, className }: { width?: number | string; height: number | string; radius?: number | string; style?: CSSProperties; className?: string }) {
   return <span className={`sn-skel ${className ?? ''}`} style={{ width, height, borderRadius: radius, ...style }} aria-hidden />
-}
-
-/** A thin progress line. `value` 0..1; leave it out for the indeterminate sweep. */
-export function LinearProgress({ value, className, label }: { value?: number; className?: string; label?: string }) {
-  const indet = value == null
-  const pct = indet ? 0 : Math.round(Math.max(0, Math.min(1, value)) * 1000) / 10
-  return (
-    <div
-      className={`sn-progress ${indet ? 'is-indet' : ''} ${className ?? ''}`}
-      role={label ? 'progressbar' : undefined}
-      aria-label={label}
-      aria-valuenow={label && !indet ? pct : undefined}
-      aria-hidden={label ? undefined : true}
-    >
-      <span style={indet ? undefined : { width: `${pct}%` }} />
-    </div>
-  )
 }
 
 /** A group title with a count: "Side A · 6 songs". */

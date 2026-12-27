@@ -227,3 +227,9 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
   .srow.mdr:not(.mwr) { grid-template-columns: 28px 48px minmax(0, 1.2fr) minmax(0, .8fr) 138px 128px 44px; gap: 14px; }
   .srow.mdr:not(.mwr) > .rq:last-child { display: none; }
 }
+
+/* ── Settings ── */
+.sav { overflow: hidden; }
+.sav img { width: 100%; height: 100%; object-fit: cover; }
+button.srb:disabled { cursor: default; }
+button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }

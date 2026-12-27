@@ -75,3 +75,6 @@ export function NumField({ value, onChange, min = 0, max = 9999, ...base }: Base
     />
   )
 }
+
+/** A field that stands in a page's row instead of a popup form (Settings). */
+export const PillField = ({ label, ...input }: { label: string } & InputHTMLAttributes<HTMLInputElement>) => <input className="sin" aria-label={label} autoComplete="off" spellCheck={false} {...input} />

@@ -1,7 +1,7 @@
 
 export { Button, IconButton } from './Button'
-export { Toggle, Segmented, Chip, Slider, formatTime, type SegOption } from './Controls'
-export { QualityBadge, qualityKind, qualityLabel, Eq, ProgressRing, DownloadIcon, Skeleton, Rule, EmptyState, LinearProgress, type DownloadState, type ReleaseType } from './Status'
+export { Toggle, Segmented, Chip, formatTime, type SegOption } from './Controls'
+export { QualityBadge, qualityKind, qualityLabel, Eq, ProgressRing, Skeleton, Rule, EmptyState, type DownloadState, type ReleaseType } from './Status'
 export { ToastProvider, useToast, type ToastInput } from './Toast'
 export { CookieButton, AlbumEq, LoadingShape } from './Material'
 

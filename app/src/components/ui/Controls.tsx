@@ -1,5 +1,5 @@
-/** Old names of the shared switch, group and chip (drawn by mm/kit.tsx), and the slider. */
-import { useCallback, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+/** Old names of the shared switch, group and chip (drawn by mm/kit.tsx), and the clock of a song. */
+import type { MouseEvent, ReactNode } from 'react'
 import { Icon } from '../../design/icons'
 import { Chip as Base, Group, Sw } from '../../mm/kit'
 
@@ -53,111 +53,6 @@ export function Chip({ selected, onClick, children, count, check, role = 'toggle
       {children}
       {count != null && <span style={{ opacity: 0.7 }}>{count}</span>}
     </Base>
-  )
-}
-
-/* ── Slider (seek / volume / settings) ───────────────── */
-
-interface SliderProps {
-  /** 0..1 */
-  value: number
-  /** fires continuously while dragging */
-  onChange?: (v: number) => void
-  /** fires once on release (use for seeking audio) */
-  onCommit?: (v: number) => void
-  label: string
-  /** knob diameter: 7 seek, 5 player bar, 12 settings; 0 = no knob (volume) */
-  knob?: number
-  /** clickable height */
-  height?: number
-  variant?: 'seek' | 'volume'
-  /** formats aria-valuetext */
-  valueText?: (v: number) => string
-  step?: number
-  className?: string
-  /** 0..1 buffered */
-  buffer?: number
-  /** rounded rail (full players) */
-  round?: boolean
-}
-
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
-
-export function Slider({
-  value,
-  onChange,
-  onCommit,
-  label,
-  knob = 7,
-  height = 14,
-  variant = 'seek',
-  valueText,
-  step = 0.02,
-  className,
-  buffer,
-  round,
-}: SliderProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<number | null>(null)
-  const shown = drag ?? value
-
-  const at = useCallback((e: PointerEvent) => {
-    const r = ref.current!.getBoundingClientRect()
-    return clamp01((e.clientX - r.left) / r.width)
-  }, [])
-
-  const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId)
-    const v = at(e)
-    setDrag(v)
-    onChange?.(v)
-  }
-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag === null) return
-    const v = at(e)
-    setDrag(v)
-    onChange?.(v)
-  }
-  const onUp = (e: PointerEvent<HTMLDivElement>) => {
-    if (drag === null) return
-    const v = at(e)
-    setDrag(null)
-    onCommit?.(v)
-  }
-  const onKey = (e: KeyboardEvent) => {
-    let v: number
-    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') v = clamp01(value + step)
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') v = clamp01(value - step)
-    else if (e.key === 'Home') v = 0
-    else if (e.key === 'End') v = 1
-    else return
-    e.preventDefault()
-    onChange?.(v)
-    onCommit?.(v)
-  }
-
-  const pct = `${shown * 100}%`
-  return (
-    <div
-      ref={ref}
-      className={['sn-slider', round && 'sn-slider--round', variant === 'volume' && 'sn-slider--white', drag !== null && 'is-hover', className].filter(Boolean).join(' ')}
-      style={{ height, '--value': pct, '--buffer': buffer != null ? `${buffer * 100}%` : '0%' } as CSSProperties}
-      role="slider"
-      tabIndex={0}
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(shown * 100)}
-      aria-valuetext={valueText?.(shown)}
-      onPointerDown={onDown}
-      onPointerMove={onMove}
-      onPointerUp={onUp}
-      onPointerCancel={() => setDrag(null)}
-      onKeyDown={onKey}
-    >
-      <div className="sn-slider-rail" />
-      {knob > 0 && <div className="sn-slider-thumb" />}
-    </div>
   )
 }
 

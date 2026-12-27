@@ -177,6 +177,12 @@ export const appUpdate = {
     w.postMessage({ type: 'material-music:skip-waiting' })
     window.setTimeout(reloadPending, FALLBACK_MS)
   },
+  /** Look for a newer version now. True when there is one (it announces itself once it is ready). */
+  async check(): Promise<boolean> {
+    if (!registration) return false
+    await registration.update()
+    return !!(registration.installing || registration.waiting)
+  },
   /** Show the browser's install dialog. Resolves true if the user installed. */
   async install(): Promise<boolean> {
     const e = installEvent

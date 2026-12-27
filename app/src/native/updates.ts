@@ -81,6 +81,7 @@ export function initNativeUpdates() {
 }
 
 export const nativeUpdates = {
+  check,
   async install() {
     // a newer build may have finished since the toast appeared: always open the newest one
     const newest = (await check()) ?? state.available

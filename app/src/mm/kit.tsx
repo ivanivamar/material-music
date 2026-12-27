@@ -118,17 +118,31 @@ export interface GroupOption<T extends string | number> {
   title?: string
 }
 
-/** Options that belong together, joined in one group; one is chosen. `fill`: they share the width. */
-export function Group<T extends string | number>({ label, value, options, onChange, height = 44, fill, className }: { label: string; value: T; options: GroupOption<T>[]; onChange: (v: T) => void; height?: number; fill?: boolean; className?: string }) {
+/**
+ * Options that belong together, joined in one group. `value`: the chosen one, or a list when several can be on.
+ * `fill`: they share the width. `look`: a group the design's stylesheet draws itself (Settings, Where).
+ */
+export function Group<T extends string | number>({ label, value, options, onChange, height = 44, fill, look, className }: { label: string; value: T | T[]; options: GroupOption<T>[]; onChange: (v: T) => void; height?: number; fill?: boolean; look?: 'sch' | 'grs'; className?: string }) {
+  const many = Array.isArray(value)
   return (
-    <div role="group" aria-label={label} className={cx('grp', fill && 'fill', className)} style={{ ['--gh' as string]: `${height}px` }}>
+    <div role="group" aria-label={label} className={cx(look ?? 'grp', fill && !look && 'fill', className)} style={look ? undefined : { ['--gh' as string]: `${height}px` }}>
       {options.map((o) => (
-        <Chip key={o.value} aria-pressed={o.value === value} disabled={o.disabled} title={o.title} onClick={() => onChange(o.value)}>
+        <Chip key={o.value} aria-pressed={many ? value.includes(o.value) : o.value === value} disabled={o.disabled} title={o.title} onClick={() => onChange(o.value)}>
+          {many && (
+            <span className="sck">
+              <Sym name="check" size={18} />
+            </span>
+          )}
           {o.label}
         </Chip>
       ))}
     </div>
   )
+}
+
+/** The slider, the only one besides the player's own progress line. */
+export function Range({ label, value, min = 0, max = 100, onChange }: { label: string; value: number; min?: number; max?: number; onChange: (v: number) => void }) {
+  return <input type="range" aria-label={label} min={min} max={max} value={value} onChange={(e) => onChange(+e.target.value)} style={{ ['--p' as string]: `${((value - min) / (max - min)) * 100}%` }} />
 }
 
 /** Words you press at the end of a heading: "See all". */
