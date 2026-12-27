@@ -21,7 +21,7 @@ html.dark, html.light {
   --radius-xs: 11px; --radius-sm: 16px; --radius-md: 20px; --radius-xl: 28px; --radius-2xl: 32px;
   --shadow-menu: 0 18px 50px rgba(0, 0, 0, .45); --shadow-toast: var(--shadow-menu); --shadow-card: none;
 }
-html.light { --shadow-menu: 0 14px 44px rgba(40, 80, 150, .24); --scrim: rgba(20, 30, 60, .32); --q-flac16: #1f6d9c; --q-flac24: #5b3fb0; --q-opus: #8a5a00; }
+html.light { --shadow-menu: 0 8px 30px rgba(40, 80, 150, .14); --scrim: rgba(20, 30, 60, .32); --q-flac16: #1f6d9c; --q-flac24: #5b3fb0; --q-opus: #8a5a00; }
 
 /* ── the size of everything on the desktop: 1 is the size the design was drawn at. design/scale.ts reads it ── */
 :root { --z: 1; }

@@ -1,6 +1,6 @@
 /**
  * What a press looks like: the soft light that spreads from the finger or pointer inside a button, the small
- * move of its icon (data-fx), and the light that follows the pointer over chips, the sidebar and the player.
+ * move of its icon (data-fx), and the light that follows the pointer over chips, cards, the sidebar and the player.
  * Installed once on the document (main.tsx); it only touches the design's own classes.
  */
 import { box, px } from '../design/scale'
@@ -28,8 +28,20 @@ const MOVES: Record<string, Keyframe[]> = {
   pop: [{ transform: 'scale(.7)' }, { transform: 'none' }],
 }
 
+/** Where the pointer is on each thing that is lit under it: chips, the sidebar's rows, the player and the cards. */
+function lamp(e: PointerEvent) {
+  for (const s of ['.app .dock, .app .chip, .app .side .nv', '.app .card', '.app .ringw']) {
+    const b = (e.target as Element).closest?.<HTMLElement>(s)
+    if (!b) continue
+    const r = box(b)
+    b.style.setProperty('--hx', `${px(e.clientX) - r.left}px`)
+    b.style.setProperty('--hy', `${px(e.clientY) - r.top}px`)
+  }
+}
+
 export function installFx() {
   document.addEventListener('pointerdown', (e) => {
+    lamp(e)
     const b = (e.target as Element).closest?.<HTMLElement>('.app .ib, .app .chip, .app .nv, .app .play, .app .send')
     if (!b || still()) return
     const r = box(b)
@@ -48,11 +60,7 @@ export function installFx() {
     )
   })
   document.addEventListener('pointermove', (e) => {
-    const b = (e.target as Element).closest?.<HTMLElement>('.app .dock, .app .chip, .app .side .nv')
-    if (!b) return
-    const r = box(b)
-    b.style.setProperty('--hx', `${px(e.clientX) - r.left}px`)
-    b.style.setProperty('--hy', `${px(e.clientY) - r.top}px`)
+    lamp(e)
   })
   // before React's own click handler changes the icon, like in the design
   document.addEventListener(

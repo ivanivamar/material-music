@@ -1,10 +1,9 @@
 /**
- * Home: what you were playing, new music from your artists, mixes, radios, what you added, your artists and
- * your smart playlists. Desktop shows seven to a row; the phone scrolls each shelf sideways.
+ * Home: the mix for this moment as one big picture beside what you played last, then what you added, your mixes,
+ * your artists (each with a radio) and what is new from them. The phone scrolls each shelf sideways.
  */
 import { useEffect, type ReactNode } from 'react'
 import { actions, trackDrag } from '../actions/actions'
-import { playPlaylist } from '../actions/ops'
 import { useRelatedVersion } from '../lib/deezer'
 import { mixDay, parseRadioId } from '../lib/mixing'
 import { jumpTiles } from '../pages/home/JumpBackIn'
@@ -14,23 +13,22 @@ import { canPreview, coverSrc, loadPreviews, playRelease } from '../pages/releas
 import { togglePreview, usePreview } from '../state/preview'
 import { useToast } from '../components/ui'
 import { ownedAlbumHref } from '../pages/releases/relText'
-import { albumHref, artistHref, go, href, libraryHref, playlistHref } from '../shell/routes'
+import { albumHref, artistHref, go, href, libraryHref } from '../shell/routes'
 import { useDj } from '../state/dj'
 import { useGenres } from '../state/genres'
 import { historyStore, useHistory } from '../state/history'
 import { homeShelves, yourArtists } from '../state/homeViews'
-import { useLibrary, type Catalogue } from '../state/library'
+import { useLibrary } from '../state/library'
 import { useMadeForYou } from '../state/madeForYou'
-import { prefetchRelated, radioSet, useMixSet, type RadioCard } from '../state/mixes'
+import { prefetchRelated, radioSet, useMixSet } from '../state/mixes'
 import { playerStore, usePlayer } from '../state/player'
-import { playlistInfo } from '../state/playlistViews'
 import { usePlaylists } from '../state/playlists'
-import { radioStore } from '../state/radio'
 import { recentStore, useRecent } from '../state/recent'
 import { isOwned, type FeedItem } from '../state/releaseViews'
 import { useIsPhone } from '../state/viewport'
-import { Card, Mark, Picture, Sym, cx, sx, type CardProps, type Pic, TextButton, Chip } from './kit'
-import { MixCard, mixText } from './mixCards'
+import { ArtistRadio, BigMix, JumpRow, WideMix } from './homeParts'
+import { Card, cx, sx, type CardProps, type Pic, TextButton } from './kit'
+import { mixText } from './mixCards'
 import { artPic, coverPic, mixPic, playlistPic } from './pics'
 import { useWho } from './Sidebar'
 
@@ -45,7 +43,7 @@ function useOn() {
   }
 }
 
-function Section({ title, sub, link, to, cols = 7, gap = 24, w = 148, children, first }: { title?: string; sub?: string; link?: [string, string]; to?: string; cols?: number; gap?: number; w?: number; children: ReactNode[]; first?: boolean }) {
+function Section({ title, sub, link, to, cols = 7, gap = 24, w = 148, children }: { title: string; sub?: string; link?: [string, string]; to?: string; cols?: number; gap?: number; w?: number; children: ReactNode[] }) {
   const phone = useIsPhone()
   if (!children.length) return null
   if (phone) {
@@ -58,7 +56,6 @@ function Section({ title, sub, link, to, cols = 7, gap = 24, w = 148, children, 
         ))}
       </div>
     )
-    if (first) return row
     return (
       <section className="psec">
         <div className="psh">
@@ -74,8 +71,8 @@ function Section({ title, sub, link, to, cols = 7, gap = 24, w = 148, children, 
     )
   }
   return (
-    <section className={first ? undefined : 's'} aria-label={first ? title : undefined} style={{ marginTop: first ? 64 : 88 }}>
-      {!first && <Head title={title!} sub={sub} link={link} to={to} />}
+    <section className="s">
+      <Head title={title} sub={sub} link={link} to={to} />
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gap, alignItems: 'start' }}>{children}</div>
     </section>
   )
@@ -93,29 +90,9 @@ const Head = ({ title, sub, link, to }: { title: string; sub?: string; link?: [s
   </div>
 )
 
-function Radio({ c, r, on }: { c: Catalogue; r: RadioCard; on: { current: boolean; playing: boolean } }) {
-  const start = () => (on.current ? playerStore.toggle() : radioStore.start(r.seed))
-  const album = r.albumId ? c.albums[r.albumId] : undefined
-  const pic: Pic = r.seed.type === 'artist' || !album?.cover ? artPic(c, c.artists[r.artistId]) : coverPic(album.cover)
-  return (
-    <span className="ringw">
-      <button type="button" className="pill nv" onClick={start} aria-label={`${on.playing ? 'Pause' : 'Play'} ${radioName(r.title)}`} style={sx('min-width: 0; width: 100%; padding: 8px; border-radius: 44px; text-align: left; display: flex; align-items: center; gap: 16px')}>
-        <Picture pic={pic} r="36px" style={{ flex: 'none', width: 72, height: 72 }} />
-        <span className="mm-2" style={sx('flex: 1; min-width: 0; font-size: 17px; line-height: 1.3')}>
-          <span>{radioName(r.title)}</span>
-          <span style={sx('color: var(--q); font-size: 15px')}>{r.sub.replace(/[…,\s]+$/, '')}</span>
-        </span>
-        <span className={cx('wv', on.playing && 'run')} style={sx('color: var(--blue); display: flex; margin-right: 14px')}>
-          <Sym name="graphic_eq" />
-        </span>
-      </button>
-    </span>
-  )
-}
-
-/** The rest of a shelf's row while it loads. */
-const Ghost = () => (
-  <span className="mm-ghost" aria-hidden>
+/** A mix that is still being made. */
+const WideGhost = () => (
+  <span className="mwide mm-ghost" aria-hidden>
     <i />
   </span>
 )
@@ -154,10 +131,9 @@ export function Home() {
   const max = phone ? 12 : 7
   const shelves = homeShelves(data, history.plays, now)
   const artists = yourArtists(data, history.plays, now)
-  const smart = lists.list.filter((p) => p.smart)
 
   // Jump back in: whatever was played from last
-  const jump = jumpTiles(data, recent.items, lists.byId, mixes, history.plays, 7).map((t) => {
+  const jump = jumpTiles(data, recent.items, lists.byId, mixes, history.plays, 9).map((t) => {
     const st = on(t.ctxKind, t.ctxId)
     const seed = t.ctxKind === 'radio' ? parseRadioId(t.ctxId) : null
     const pic: Pic =
@@ -177,7 +153,10 @@ export function Home() {
                 : { ...coverPic(seed?.type === 'album' ? data.albums[seed.id]?.cover : data.albums[data.tracks[seed?.id ?? '']?.albumId ?? '']?.cover), round: true }
     const mix = t.ctxKind === 'mix' ? mixes?.items.find((x) => x.id === t.ctxId) : null
     const sub = { album: 'Album', artist: 'Artist', playlist: 'Playlist', radio: 'Radio' }[t.ctxKind] ?? (mix ? mixText(mix)[1] : 'Mix')
-    return <Card key={t.key} title={mix ? mixText(mix)[0] : radioName(t.name)} sub={sub} pic={phone ? { ...pic, round: false } : pic} {...st} onOpen={() => (t.open ? t.open() : t.play())} onPlay={() => (st.current ? playerStore.toggle() : t.play())} onMenu={t.menu ? (e) => actions.menu(t.menu!, e) : undefined} />
+    const el = (
+      <JumpRow key={t.key} title={mix ? mixText(mix)[0] : radioName(t.name)} sub={sub} pic={pic} {...st} onOpen={() => (t.open ? t.open() : t.play())} onPlay={() => (st.current ? playerStore.toggle() : t.play())} onMenu={t.menu ? (e) => actions.menu(t.menu!, e) : undefined} />
+    )
+    return { key: t.ctxId, el }
   })
 
   const release = (it: FeedItem) => {
@@ -230,94 +209,73 @@ export function Home() {
     )
   }
 
-  const body = (
-    <>
-      <Section first title="Jump back in">
-        {jump}
-      </Section>
-      <Section title="New from your artists" sub={rels.fresh ? `${rels.fresh} new` : ''} link={['All releases', 'All']} to={href('new')}>
-        {rels.items.slice(0, max).map(release)}
-      </Section>
-      <Section title="Made for you" sub={mixes ? 'Updated today' : 'Mixing'}>
-        {mixes
-          ? mixes.items
-              .slice(0, max)
-              .flatMap((m, i) => (i === 0 && made.discoveryBuilding ? [<MixCard key={m.id} c={data} m={m} />, <Ghost key="disc" />] : [<MixCard key={m.id} c={data} m={m} />]))
-              .slice(0, max)
-          : Array.from({ length: 7 }, (_, i) => <Ghost key={i} />)}
-      </Section>
-      <Section title="Radio for you" sub="Never ends, only your music" cols={4} w={296}>
-        {(radios?.items ?? []).slice(0, phone ? 8 : 4).map((r) => (
-          <Radio key={r.id} c={data} r={r} on={on('radio', r.id)} />
-        ))}
-      </Section>
-      <Section title="Recently added" sub={shelves.addedThisWeek ? `${shelves.addedThisWeek.toLocaleString('en-US')} this week` : ''} link={['Library', 'Library']} to={libraryHref('albums')}>
+  const items = mixes?.items ?? []
+  const hero = items.find((m) => m.kind === 'day') ?? items[0]
+  const wide = items.filter((m) => m !== hero).slice(0, phone ? 9 : 6)
+  // Discovery is still being put together: its place is kept, first
+  const madeRow = !mixes ? Array.from({ length: 6 }, (_, i) => <WideGhost key={i} />) : [...(made.discoveryBuilding ? [<WideGhost key="disc" />] : []), ...wide.map((m) => <WideMix key={m.id} c={data} m={m} />)].slice(0, phone ? 9 : 6)
+  // eight rows; with fewer things played, what was added last fills up
+  const rows = jump.filter((t) => t.key !== hero?.id).slice(0, 8).map((t) => t.el)
+  for (const a of rows.length ? shelves.added : []) {
+    if (rows.length >= 8) break
+    if (jump.some((t) => t.key === a.id)) continue
+    const st = on('album', a.id)
+    rows.push(<JumpRow key={a.id} title={a.title} sub="Album" pic={coverPic(a.cover)} {...st} onOpen={() => go(albumHref(a.id))} onPlay={() => (st.current ? playerStore.toggle() : playList(albumTrackIds(data, a.id), { kind: 'album', id: a.id, label: a.title }))} onMenu={(e) => actions.menu({ kind: 'album', albumId: a.id }, e)} />)
+  }
+  const added = shelves.addedThisWeek ? `${shelves.addedThisWeek.toLocaleString('en-US')} this week` : ''
+
+  return (
+    <div className={phone ? 'ppg hnew' : 'hnew'}>
+      {phone ? <header className="phi">What are we playing, {name}?</header> : <h1>What are we playing, {name}?</h1>}
+      <div className={cx('hfirst', mixes && !hero && 'nomix')}>
+        {hero ? <BigMix c={data} m={hero} /> : !mixes && <span className="hday mm-ghost" aria-hidden><i /></span>}
+        {rows.length > 1 && (
+          <section className="hjump" aria-label="Jump back in">
+            {rows.slice(0, rows.length - (rows.length % 2))}
+          </section>
+        )}
+      </div>
+      <Section title="Recently added" sub={added} link={['Library', 'Library']} to={libraryHref('albums')}>
         {shelves.added.slice(0, max).map((a) => album(a.id, { sub: a.artist }))}
       </Section>
+      {madeRow.length > 0 && (
+        <section className={phone ? 'psec' : 's'}>
+          {phone ? (
+            <div className="psh">
+              <h2>Made for you</h2>
+            </div>
+          ) : (
+            <Head title="Made for you" sub={mixes ? 'Updated today' : 'Mixing'} />
+          )}
+          <div className={phone ? 'phs hmade' : 'hmade'}>{madeRow}</div>
+        </section>
+      )}
       <Section title="Your artists" sub={artists.byPlays ? 'Most played in 90 days' : 'Most albums in your library'} gap={36} w={124}>
         {artists.items.slice(0, max).map(({ artistId, n }) => {
           const a = data.artists[artistId]
           const st = on('artist', artistId)
           const ids = () => artistTrackIds(data, artistId)
           return (
-            <Card
-              key={artistId}
-              center
-              title={a.name}
-              sub={artists.byPlays ? plays(n) : `${n} ${n === 1 ? 'album' : 'albums'}`}
-              pic={artPic(data, a)}
-              {...st}
-              onOpen={() => go(artistHref(artistId))}
-              onPlay={() => (st.current ? playerStore.toggle() : playList(ids(), { kind: 'artist', id: artistId, label: a.name }, { shuffle: true }))}
-              onMenu={(e) => actions.menu({ kind: 'artist', artistId }, e)}
-              drag={trackDrag(ids, a.name) as React.HTMLAttributes<HTMLElement>}
-            />
+            <div key={artistId} className="arad">
+              <Card
+                center
+                title={a.name}
+                sub={artists.byPlays ? plays(n) : `${n} ${n === 1 ? 'album' : 'albums'}`}
+                pic={artPic(data, a)}
+                {...st}
+                onOpen={() => go(artistHref(artistId))}
+                onPlay={() => (st.current ? playerStore.toggle() : playList(ids(), { kind: 'artist', id: artistId, label: a.name }, { shuffle: true }))}
+                onMenu={(e) => actions.menu({ kind: 'artist', artistId }, e)}
+                drag={trackDrag(ids, a.name) as React.HTMLAttributes<HTMLElement>}
+              />
+              <ArtistRadio id={artistId} name={a.name} />
+            </div>
           )
         })}
       </Section>
-      <section className={phone ? 'psec' : 's'} style={phone ? undefined : { marginTop: 88 }}>
-        {phone ? (
-          <div className="psh">
-            <h2>Smart playlists</h2>
-          </div>
-        ) : (
-          <Head title="Smart playlists" />
-        )}
-        <div className={phone ? 'psm' : undefined}>
-          <div style={sx('display: flex; flex-wrap: wrap; gap: 12px')}>
-            {smart.map((p) => (
-              <Chip key={p.id} className="big" onClick={() => go(playlistHref(p.id))} onDoubleClick={() => playPlaylist(p.id)} onContextMenu={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e)}>
-                <Sym name="wand_stars" />
-                {p.name}
-                <span style={{ color: 'var(--q)' }}>{playlistInfo(data, p).ids.length.toLocaleString('en-US')}</span>
-              </Chip>
-            ))}
-            <Chip className="big" onClick={() => actions.smartPlaylist()}>
-              <Sym name="add" />
-              New smart playlist
-            </Chip>
-          </div>
-        </div>
-      </section>
-    </>
-  )
-
-  if (phone)
-    return (
-      <div className="ppg">
-        <header className="phi">What are we playing, {name}?</header>
-        {body}
-      </div>
-    )
-  return (
-    <>
-      <div style={sx('padding: 44px 0 0; text-align: center')}>
-        <div style={sx('display: grid; place-items: center')}>
-          <Mark size={46} />
-        </div>
-        <h1 style={sx('margin: 16px 0 34px; font-size: 48px; line-height: 1.15; font-weight: 400; letter-spacing: -.02em')}>What are we playing, {name}?</h1>
-      </div>
-      {body}
-    </>
+      <Section title="New from your artists" sub={rels.fresh ? `${rels.fresh} new` : ''} link={['All releases', 'All']} to={href('new')}>
+        {rels.items.slice(0, max).map(release)}
+      </Section>
+    </div>
   )
 }

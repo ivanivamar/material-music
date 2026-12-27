@@ -1,0 +1,105 @@
+/*
+ * The dots behind every page, the light on the cards and Home (Ivan, 27 Dec 2026).
+ * Cards only answer with light: nothing on them moves, grows, shrinks or zooms, and there is no outline or glow.
+ */
+
+/* ── the page: as wide as the window lets it, up to 1860 (1580 on the screen) ── */
+.page { max-width: 1860px; margin: 0 auto; }
+.dots { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+/* ── the light: the pointer is a lamp over the cover (mm/fx.ts sets --hx and --hy) ── */
+.cov::after, .ringw::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .4s; }
+.cov::after { background: radial-gradient(circle 230px at var(--hx, 50%) var(--hy, 50%), rgba(255, 255, 255, .26), rgba(255, 255, 255, .05) 45%, rgba(0, 0, 0, .26) 100%); }
+.ringw::after { border-radius: var(--r); background: radial-gradient(circle 260px at var(--hx, 50%) var(--hy, 50%), rgba(140, 178, 255, .26), rgba(140, 178, 255, .07)); }
+.app.light .ringw::after { background: radial-gradient(circle 260px at var(--hx, 50%) var(--hy, 50%), rgba(80, 150, 255, .24), rgba(80, 150, 255, .07)); }
+.mm-desk .card:hover .cov::after, .mm-desk .ringw:hover::after, .card:focus-visible .cov::after, .ringw:has(:focus-visible)::after { opacity: 1; transition: opacity .25s; }
+.phone .card:active .cov::after, .phone .ringw:active::after { opacity: 1; transition: opacity .1s; }
+.phone .card:has(.go:active) .cov::after { opacity: 0; }
+
+/* ── Home ── */
+.hnew > h1 { margin: 0; padding: 22px 0 30px; font-size: 42px; line-height: 1.15; font-weight: 400; letter-spacing: -.02em; }
+.hnew > .s { margin-top: 76px; }
+.hfirst { --jr: 20px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.hfirst.nomix, .hfirst:not(:has(.hjump)) { grid-template-columns: minmax(0, 1fr); }
+.hfirst.nomix .hjump { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* the mix for now */
+.hday { --hr: 40px; display: block; width: 100%; min-width: 0; padding: 0; background: none; text-align: left; }
+.hday .cov { --r: var(--hr); height: 100%; min-height: 416px; border-radius: var(--hr); color: #fff; }
+.hday .art { position: absolute; inset: 0; height: 100%; aspect-ratio: auto !important; }
+/* the drawn sky is a square: the part with the sun or the moon is what shows */
+.hday .mm-drawn { position: relative; }
+.hday .mm-drawn > svg { position: absolute; left: 0; top: var(--sky, 60%); width: 100%; height: auto; aspect-ratio: 1; transform: translateY(calc(-1 * var(--sky, 60%))); }
+.hday[data-part=early] { --sky: 97%; }
+.hday[data-part=evening] { --sky: 95%; }
+.hday[data-part=afternoon], .hday[data-part=night] { --sky: 66%; }
+.hday[data-part=late] { --sky: 72%; }
+.htx { position: absolute; inset: 0; z-index: 1; border-radius: inherit; padding: 0 132px 32px 36px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; color: #fff; background: linear-gradient(to top, rgba(2, 4, 14, .92), rgba(2, 4, 14, .74) 30%, rgba(2, 4, 14, .48) 48%, rgba(2, 4, 14, .14) 66%, transparent 80%); font-size: 18px; line-height: 1.35; }
+.htx b { margin-bottom: 8px; font-size: 46px; line-height: 1.08; font-weight: 450; letter-spacing: -.02em; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: .1em; }
+.htx b + span + span { color: #c9cfe0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.hday .cov::after { background: radial-gradient(circle 420px at var(--hx, 50%) var(--hy, 50%), rgba(190, 208, 255, .24), rgba(190, 208, 255, .03) 70%, transparent); }
+.hday .go { z-index: 2; right: 28px; bottom: 30px; width: 84px; height: 84px; border-radius: 42px; opacity: 1; }
+.hday.mm-ghost i { height: 100%; min-height: 416px; aspect-ratio: auto; border-radius: var(--hr); }
+
+/* what was played last */
+.hjump { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(92px, 1fr); gap: 16px; }
+.hjump .ringw { --r: 30px; }
+.jrow { position: relative; height: 100%; padding: 0 18px 0 10px; border-radius: 30px; display: flex; align-items: center; gap: 16px; text-align: left; }
+.jrow .jpic { flex: none; width: 72px !important; height: 72px; }
+.jtx { flex: 1; min-width: 0; font-size: 17px; line-height: 1.3; }
+.jtx > span { display: block; }
+.jtx > span + span { color: var(--q); font-size: 15px; }
+.jrow .go { right: 16px; bottom: auto; top: calc(50% - 22px); width: 44px; height: 44px; border-radius: 22px; }
+.mm-desk .jrow:hover .eq, .jrow:focus-visible .eq { opacity: 0; }
+.mm-desk .jrow:hover .jtx { padding-right: 44px; }
+
+/* mixes, with what is in them */
+.mm-desk .hmade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 36px; }
+.mwide { min-width: 0; width: 100%; padding: 0; background: none; text-align: left; white-space: normal; display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 22px; align-items: center; }
+.mtx { min-width: 0; font-size: 16px; line-height: 1.4; color: var(--q); }
+.mtx > span { display: block; }
+.mtx > span:first-child { color: var(--ink); font-size: 22px; line-height: 1.25; }
+.mtx > span:nth-child(2) { margin-bottom: 8px; color: var(--ink); }
+.mtx > span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.mm-desk .hnew .jrow .eq, .mtx .eq { vertical-align: -2px; }
+
+/* artists and their radio */
+.arad { min-width: 0; display: grid; justify-items: center; }
+.arad .card { width: 100%; }
+.arad .chip { margin-top: 14px; min-height: 40px; padding: 0 18px 0 14px; gap: 8px; border-radius: 20px; font-size: 15px; }
+.arad .wv { color: var(--blue); }
+.arad .chip[aria-pressed=true] .wv { color: inherit; }
+
+/* a narrow window: the mix above what was played last, two mixes to a row */
+@media (max-width: 1240px) {
+  .mm-desk .hfirst { grid-template-columns: minmax(0, 1fr); }
+  .mm-desk .hday .cov, .mm-desk .hday.mm-ghost i { min-height: 340px; }
+  .mm-desk .hmade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── Home on the phone ── */
+.phone .hnew .phi { margin: 4px 0 18px; font-size: 27px; letter-spacing: -.02em; }
+.phone .hfirst { --jr: 16px; grid-template-columns: minmax(0, 1fr) !important; gap: 12px; }
+.phone .hday { --hr: 32px; }
+.phone .hday .cov, .phone .hday.mm-ghost i { min-height: 0; height: 236px; }
+.phone .htx { padding: 0 96px 20px 22px; font-size: 16px; gap: 2px; }
+.phone .htx b { margin-bottom: 4px; font-size: 26px; -webkit-line-clamp: 3; }
+.phone .htx b + span + span { display: none; }
+.phone .hday .go { right: 18px; bottom: 20px; width: 64px; height: 64px; border-radius: 32px; }
+.phone .hfirst .hjump { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 64px; gap: 8px; }
+.phone .hjump .ringw { --r: 22px; }
+.phone .jrow { width: 100%; padding: 0 10px 0 6px; border-radius: 22px; gap: 10px; }
+.phone .jrow .jpic { width: 52px !important; height: 52px; }
+.phone .jtx { font-size: 15px; line-height: 1.25; }
+.phone .jtx > span + span { font-size: 14px; }
+.phone .jrow .go, .phone .mwide .go { display: none; }
+.phone .hmade { display: grid; grid-template-rows: repeat(3, auto); grid-auto-flow: column; grid-auto-columns: 318px; gap: 14px 18px; }
+.phone .mwide { grid-template-columns: 96px minmax(0, 1fr); gap: 16px; }
+.phone .mtx { font-size: 15px; line-height: 1.35; }
+.phone .mtx > span:first-child { font-size: 18px; }
+.phone .mtx > span:nth-child(2) { margin-bottom: 2px; }
+.phone .mtx > span:last-child { display: block; white-space: nowrap; text-overflow: ellipsis; }
+
+/* ── light mode is flat (Ivan, 27 Dec 2026): buttons, chips and rows are a soft tint, never white with a shadow. Only what really floats (menus, popups, sheets) is white, with a faint shadow ── */
+.light :is(.dock, .pmini, .pop.pill, .sheet, .spop, .psheet, .dsheet, .ddl, .gsg, .mm-menu) { --pill: #fff; --pillh: #f0f2f8; }
+.light :is(.cov.live, .acov, .fps, .ltabs .tl)::before { opacity: 0 !important; }

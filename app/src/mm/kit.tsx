@@ -249,7 +249,7 @@ export interface CardProps {
   center?: boolean
 }
 
-/** Cover, title and a line under it. The outline and the play button come from the stylesheet. */
+/** Cover, title and a line under it. The light under the pointer and the play button come from the stylesheet. */
 export function Card({ title, sub, pic, current, playing, onOpen, onPlay, onMenu, drag, center }: CardProps) {
   const [ref, url] = usePicUrl(pic)
   const col = useGlow(url)
