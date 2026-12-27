@@ -1,6 +1,6 @@
 /**
  * What a press looks like: the soft light that spreads from the finger or pointer inside a button, the small
- * move of its icon (data-fx), and the light that follows the pointer over chips and the player.
+ * move of its icon (data-fx), and the light that follows the pointer over chips, the sidebar and the player.
  * Installed once on the document (main.tsx); it only touches the design's own classes.
  */
 import { box, px } from '../design/scale'
@@ -48,7 +48,7 @@ export function installFx() {
     )
   })
   document.addEventListener('pointermove', (e) => {
-    const b = (e.target as Element).closest?.<HTMLElement>('.app .dock, .app .chip')
+    const b = (e.target as Element).closest?.<HTMLElement>('.app .dock, .app .chip, .app .side .nv')
     if (!b) return
     const r = box(b)
     b.style.setProperty('--hx', `${px(e.clientX) - r.left}px`)

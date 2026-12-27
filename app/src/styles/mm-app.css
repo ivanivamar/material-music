@@ -69,9 +69,9 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 /* playlists in the sidebar: a song over it, and where a dragged one would go */
 .side .nv.mm-drop { background: var(--circle) !important; color: var(--on); }
 .side .nv.mm-mark-before, .side .nv.mm-mark-after { overflow: visible; }
-.side .nv.mm-mark-before::before, .side .nv.mm-mark-after::before { content: ''; position: absolute; left: 16px; right: 16px; height: 3px; border-radius: 2px; background: var(--blue); }
-.side .nv.mm-mark-before::before { top: -4px; }
-.side .nv.mm-mark-after::before { bottom: -4px; }
+.app .side .nv:is(.mm-mark-before, .mm-mark-after)::before { inset: auto 16px; height: 3px; border-radius: 2px; background: var(--blue); opacity: 1; z-index: 1; }
+.app .side .nv.mm-mark-before::before { top: -4px; }
+.app .side .nv.mm-mark-after::before { bottom: -4px; }
 
 /* ── menus ── */
 .mm-menu { position: relative; width: 300px; padding: 8px; border-radius: 32px; display: flex; flex-direction: column; gap: 4px; max-height: calc((100vh / var(--z)) - 16px); overflow-y: auto; scrollbar-width: none; font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
@@ -378,3 +378,22 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 .djgo p > small { display: block; color: var(--q); font-size: 15px; }
 .djgo .chip { min-height: 44px; flex: none; }
 .djgo .chip[disabled] { opacity: .45; cursor: default; }
+
+/* ── the sidebar's rows ── */
+.side .nv { isolation: isolate; transition: color .25s, transform .35s cubic-bezier(.34,1.45,.5,1); }
+.side .nv:hover { background: none !important; }
+/* the player's light, following the pointer */
+.side .nv::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: radial-gradient(200px circle at var(--hx,50%) var(--hy,50%), var(--lh2), var(--lh3)); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.side .nv:hover::before { opacity: 1; }
+.app.dark { --lh2: rgba(140,178,255,.24); --lh3: rgba(140,178,255,.06); }
+.app.light { --lh2: rgba(80,150,255,.24); --lh3: rgba(80,150,255,.07); }
+/* where you are: a blue pill that grows out of the icon, and goes back into it when you leave */
+.nva { position: absolute; z-index: -2; inset: 0; background: var(--circle); opacity: 0; clip-path: inset(14px calc(100% - 38px) 14px 18px round 24px); transition: clip-path .28s cubic-bezier(.4,0,.8,.4), opacity .16s .12s; }
+.side .nv[aria-current] { color: var(--on); font-weight: 550; }
+.side .nv[aria-current] .nva { opacity: 1; clip-path: inset(0 0 0 0 round 24px); transition: clip-path .5s cubic-bezier(.2,.85,.2,1), opacity .1s; }
+.side .nv[aria-current] > svg { animation: nvi .55s cubic-bezier(.34,1.45,.5,1); }
+@keyframes nvi { from { transform: scale(.6); } 45% { transform: scale(1.22); } }
+.nvn { color: var(--blue); }
+.nvc { color: var(--q); font-size: 14px; }
+[aria-current] > :is(.nvn, .nvc) { color: inherit; }
+@media (prefers-reduced-motion: reduce) { .nva, .side .nv[aria-current] .nva { transition: none; } .side .nv[aria-current] > svg { animation: none; } }

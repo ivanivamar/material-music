@@ -3,7 +3,7 @@
  * It folds to a rail. A playlist takes songs dropped on it, can be dragged to a new place, and opens its
  * menu on right-click.
  */
-import { useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { useToast } from '../components/ui'
 import { actions, DRAG_MIME, draggedTracks } from '../actions/actions'
 import { addToPlaylist, createPlaylist } from '../actions/ops'
@@ -28,9 +28,13 @@ export const PLACES: { key: RouteKey; label: string; icon: string }[] = [
   { key: 'concerts', label: 'Concerts', icon: 'confirmation_number' },
 ]
 
+/** The blue pill of the place you're in: it grows out of the icon and goes back into it (styles/mm-app.css, .nva). */
+const Here = () => <span className="nva" aria-hidden="true" />
+
 const Row = ({ icon, children, end, onClick, title, current }: { icon: string; children: ReactNode; end?: ReactNode; onClick: () => void; title?: string; current?: boolean }) => (
   <button type="button" className="nv" onClick={onClick} title={title} aria-current={current ? 'page' : undefined} style={sx(ROW)}>
-    <Sym name={icon} />
+    <Here />
+    <Sym name={current ? `${icon}-fill` : icon} />
     <span style={sx('flex: 1; white-space: nowrap')}>{children}</span>
     {end}
   </button>
@@ -47,8 +51,6 @@ export const songCount = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 
 export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; activePlaylist: string | null; badges: Partial<Record<RouteKey, number>> }) {
   const { rail } = useSettings()
   const at = activePlaylist ? -1 : PLACES.findIndex((p) => p.key === active)
-  const last = useRef(0)
-  if (at >= 0) last.current = at
   return (
     <aside aria-label="Navigation" className={cx('side', rail && 'rail')} style={sx('flex: none; padding: 16px 12px 12px; background: var(--side); display: flex; flex-direction: column')}>
       <div className="shead" style={sx('height: 48px; padding: 0 4px 0 16px; margin-bottom: 12px; display: flex; align-items: center')}>
@@ -58,18 +60,17 @@ export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; 
         </span>
         <Ib label={rail ? 'Show menu' : 'Hide menu'} icon={rail ? 'left_panel_open' : 'left_panel_close'} onClick={() => settingsStore.set('rail', !rail)} />
       </div>
-      <nav aria-label="Main" style={{ position: 'relative' }}>
-        <span className="ind" style={{ transform: `translateY(${last.current * 52}px)`, opacity: at >= 0 ? 1 : 0 }} />
-        {PLACES.map((p) => (
+      <nav aria-label="Main">
+        {PLACES.map((p, i) => (
           <Row
             key={p.key}
-            icon={p.key === active && p.key === 'home' ? 'home-fill' : p.icon}
+            icon={p.icon}
             title={rail ? p.label : undefined}
-            current={p.key === active}
+            current={i === at}
             onClick={() => (window.location.hash === href(p.key) ? document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' }) : go(href(p.key)))}
             end={
               badges[p.key] ? (
-                <span className="x" style={{ color: 'var(--blue)' }}>
+                <span className="x nvn">
                   {badges[p.key]}
                 </span>
               ) : null
@@ -165,7 +166,7 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
   return (
     <button
       type="button"
-      className={cx('nv', on && 'sel', over && 'mm-drop', mark && `mm-mark-${mark}`)}
+      className={cx('nv', over && 'mm-drop', mark && `mm-mark-${mark}`)}
       aria-label={`${p.name}, playlist`}
       aria-current={on ? 'page' : undefined}
       onClick={() => go(playlistHref(p.id))}
@@ -206,9 +207,10 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
       }}
       style={sx('width: 100%; min-height: 48px; padding: 5px 16px; border-radius: 24px; font-size: 16px; line-height: 1.25; text-align: left; display: flex; align-items: center; gap: 16px', held ? { opacity: 0.4 } : undefined)}
     >
-      <Sym name={liked ? 'favorite' : p.smart ? 'wand_stars' : 'queue_music'} />
+      <Here />
+      <Sym name={(liked ? 'favorite' : p.smart ? 'wand_stars' : 'queue_music') + (on ? '-fill' : '')} />
       <span style={sx('flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis')}>{p.name}</span>
-      <span className="x" style={sx('color: var(--q); font-size: 14px')}>
+      <span className="x nvc">
         {count.toLocaleString('en-US')}
       </span>
     </button>
