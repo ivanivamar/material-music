@@ -64,7 +64,7 @@ export function BigMix({ c, m }: { c: Catalogue; m: MixPlan }) {
   return (
     <button type="button" className="card hday" data-part={m.kind === 'day' ? partOfHour(new Date().getHours()) : undefined} onClick={open} onContextMenu={menu} aria-label={`${title}, mix`}>
       <span className={cx('cov', current && 'live')} style={{ color: mixTint(m) }}>
-        <Picture pic={mixPic(c, m)} r="inherit" className="art" />
+        <Picture pic={mixPic(c, m, true)} r="inherit" className="art" />
         <span className="htx">
           <b>{title}</b>
           <span>{sub}</span>

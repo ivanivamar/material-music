@@ -6,10 +6,11 @@ import { resolveArtists, sameArtist } from '../state/concertDoc'
 import { concertsStore, isoDay, type ManualShow, type ShowArtist } from '../state/concerts'
 import { artistMatches } from '../state/concertViews'
 import type { Catalogue } from '../state/library'
+import { useIsPhone } from '../state/viewport'
 import { Combo, Picked } from './Combo'
 import { Field } from './Field'
 import { FieldError, FormShell } from './Form'
-import { type Pic } from './kit'
+import { Chip, Sym, type Pic } from './kit'
 import { artPic } from './pics'
 
 /** An artist's picture; null = none, show the initial. */
@@ -21,6 +22,7 @@ export const whoText = (list: ShowArtist[]) => list.map((a) => a.name).join(', '
 
 export function ShowForm({ c, show, city, onClose }: { c: Catalogue; show?: ManualShow; city: string; onClose: () => void }) {
   const toast = useToast()
+  const phone = useIsPhone()
   const [acts, setActs] = useState<ShowArtist[]>(() => (show ? resolveArtists(c, show.artists) : []))
   const [q, setQ] = useState('')
   const [f, setF] = useState({ date: show?.date ?? '', time: show?.time ?? '', venue: show?.venue ?? '', city: show?.city ?? city, link: show?.link ?? '' })
@@ -89,9 +91,14 @@ export function ShowForm({ c, show, city, onClose }: { c: Catalogue; show?: Manu
     toast.show({ text: `${whoText(list)} ${show ? 'saved' : 'added'}`, action: { label: 'Undo', onClick: () => (show ? concertsStore.saveShow(show) : concertsStore.removeShow(next.id)) } })
     onClose()
   }
+  const remove = () => {
+    concertsStore.removeShow(show!.id)
+    toast.show({ text: `${whoText(show!.artists)} removed`, action: { label: 'Undo', onClick: () => concertsStore.saveShow(show!) } })
+    onClose()
+  }
   return (
     <FormShell title={show ? 'Edit show' : 'Add a show'} width={640} submit={show ? 'Save' : 'Add'} onSubmit={save} onClose={onClose}>
-      <div style={{ display: 'grid', gap: 20 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 20 }}>
         <div>
           <Combo
             label="Artists"
@@ -121,6 +128,12 @@ export function ShowForm({ c, show, city, onClose }: { c: Catalogue; show?: Manu
         </div>
         <Field label="Ticket link, if you have it" inputMode="url" value={f.link} onChange={(e) => patch({ link: e.target.value })} />
         <FieldError>{err?.text}</FieldError>
+        {phone && show && (
+          <Chip onClick={remove} style={{ justifySelf: 'start' }}>
+            <Sym name="delete" size={22} />
+            Remove this show
+          </Chip>
+        )}
       </div>
     </FormShell>
   )

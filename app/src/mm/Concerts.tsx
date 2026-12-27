@@ -1,5 +1,5 @@
 /** Concerts: shows by your artists near home, from Ticketmaster and added by hand. */
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useToast } from '../components/ui'
 import { openExternal } from '../pages/releases/parts'
 import { artistHref, go, href, replace } from '../shell/routes'
@@ -9,6 +9,7 @@ import { useLibrary, type Catalogue } from '../state/library'
 import { useReleases } from '../state/releases'
 import { useIsPhone } from '../state/viewport'
 import { Chip, Pb, Picture, Sym, Thumb, sx, Ib } from './kit'
+import { ActsPopup } from './ActsPopup'
 import { atText } from './rows'
 import { ShowForm, actPic, whoText } from './ShowForm'
 import { Where } from './Where'
@@ -61,6 +62,7 @@ function Page({ c }: { c: Catalogue }) {
   const home = st.doc.home[0]
   const radius = st.doc.radius[0]
   const [filter, setFilter] = useState<ShowFilter>('all')
+  const [bill, setBill] = useState<Show | null>(null)
   const [where, setWhere] = useState(() => query().has('loc'))
   const [form, setForm] = useState<{ show?: ManualShow } | null>(() => (query().has('add') ? {} : null))
   // "New": first seen after the last visit. This visit clears the badge
@@ -173,10 +175,13 @@ function Page({ c }: { c: Catalogue }) {
   const popups = (
     <>
       {where && <Where home={home} radius={radius} shows={built.all} onClose={() => setWhere(false)} />}
+      {bill && <ActsPopup c={c} acts={bill.acts} when={[fullDay(bill), timeOf(bill), placeOf(bill)].filter(Boolean).join(', ')} onClose={() => setBill(null)} />}
       {form && <ShowForm c={c} show={form.show} city={home?.name ?? ''} onClose={() => setForm(null)} />}
     </>
   )
   const edit = (s: Show) => s.manual && setForm({ show: s.manual })
+  // the pictures: everyone on the bill, or straight to the artist when there is only one
+  const pics = (s: Show) => (s.acts.length > 1 ? setBill(s) : s.acts[0].id ? go(artistHref(s.acts[0].id)) : edit(s))
 
   if (phone)
     return (
@@ -203,7 +208,7 @@ function Page({ c }: { c: Catalogue }) {
             <div className="phs">
               {top.map((s) => (
                 <div key={s.key} style={{ width: 312 }}>
-                  <Poster s={s} c={c} />
+                  <Poster s={s} c={c} onActs={() => pics(s)} />
                 </div>
               ))}
             </div>
@@ -215,7 +220,7 @@ function Page({ c }: { c: Catalogue }) {
               <h2>{g.label}</h2>
             </div>
             {g.items.map((s) => (
-              <PhoneRow key={s.key} s={s} c={c} onEdit={() => edit(s)} />
+              <PhoneRow key={s.key} s={s} c={c} home={home?.name ?? ''} onActs={() => pics(s)} onEdit={() => edit(s)} />
             ))}
           </section>
         ))}
@@ -258,7 +263,7 @@ function Page({ c }: { c: Catalogue }) {
           <h2 style={H2}>Next on sale</h2>
           <div className="g3">
             {top.map((s) => (
-              <Poster key={s.key} s={s} c={c} />
+              <Poster key={s.key} s={s} c={c} onActs={() => pics(s)} />
             ))}
           </div>
         </section>
@@ -267,7 +272,7 @@ function Page({ c }: { c: Catalogue }) {
         <section style={{ marginTop: 56 }} key={g.key}>
           <h2 style={H2}>{g.label}</h2>
           {g.items.map((s) => (
-            <DeskRow key={s.key} s={s} c={c} onEdit={() => edit(s)} />
+            <DeskRow key={s.key} s={s} c={c} onActs={() => pics(s)} onEdit={() => edit(s)} />
           ))}
         </section>
       ))}
@@ -329,7 +334,7 @@ const Names = ({ s }: { s: Show }) => (
   </span>
 )
 
-function Faces({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }) {
+function Faces({ s, c, onActs }: { s: Show; c: Catalogue; onActs: () => void }) {
   const phone = useIsPhone()
   // the desktop has room for three small pictures, the phone for four; the last place counts the rest
   const room = phone ? 4 : 3
@@ -340,15 +345,15 @@ function Faces({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }) 
       {shown.map((a) => {
         const pic = actPic(c, a)
         return (
-          <button key={a.id ?? a.name} type="button" onClick={() => (a.id ? go(artistHref(a.id)) : onEdit())} aria-label={a.name} title={a.name}>
+          <button key={a.id ?? a.name} type="button" onClick={onActs} aria-label={a.name} title={a.name}>
             {pic ? <Thumb pic={pic} /> : <span>{[...a.name][0]}</span>}
           </button>
         )
       })}
       {n > room && (
-        <span className="gmo" title={whoText(s.acts.slice(room - 1))}>
-          +{n - shown.length}
-        </span>
+        <button type="button" className="gmb" onClick={onActs} title={whoText(s.acts.slice(room - 1))} aria-label={`${n - shown.length} more artists`}>
+          <span className="gmo">+{n - shown.length}</span>
+        </button>
       )}
     </div>
   )
@@ -382,10 +387,11 @@ function Buttons({ s }: { s: Show }) {
   )
 }
 
-function Poster({ s, c }: { s: Show; c: Catalogue }) {
+function Poster({ s, c, onActs }: { s: Show; c: Catalogue; onActs: () => void }) {
+  const phone = useIsPhone()
   return (
     <article className="card gcd">
-      <button type="button" className="cov" onClick={() => s.acts[0].id && go(artistHref(s.acts[0].id))} aria-label={whoText(s.acts)}>
+      <button type="button" className="cov" onClick={onActs} aria-label={whoText(s.acts)}>
         <span className="art gart">
           {s.acts.slice(0, 3).map((a) => (
             <Picture key={a.id ?? a.name} pic={{ ...(actPic(c, a) ?? { icon: 'artist' }), round: false }} r="0" style={{ flex: 1, width: 'auto', minWidth: 0, height: '100%', aspectRatio: 'auto' }} />
@@ -401,7 +407,7 @@ function Poster({ s, c }: { s: Show; c: Catalogue }) {
           <h3>
             <Names s={s} />
           </h3>
-          <p className="ss mm-1">{[s.venue, s.city, kmLabel(s.km), timeOf(s)].filter(Boolean).join(', ')}</p>
+          <p className="ss mm-1">{(phone ? [timeOf(s), s.venue, s.city, kmLabel(s.km)] : [s.venue, s.city, kmLabel(s.km), timeOf(s)]).filter(Boolean).join(', ')}</p>
         </div>
         <Buttons s={s} />
       </div>
@@ -414,7 +420,7 @@ const weekday = (s: Show) => {
   return twoDays(s) ? `${say(noon(s.date), o)}–${say(noon(s.end!), o)}` : say(noon(s.date), o)
 }
 
-function DeskRow({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }) {
+function DeskRow({ s, c, onActs, onEdit }: { s: Show; c: Catalogue; onActs: () => void; onEdit: () => void }) {
   const x = useShow(s)
   return (
     <div className="grow">
@@ -422,7 +428,7 @@ function DeskRow({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }
         <b>{noon(s.date).getDate()}</b>
         <span>{weekday(s)}</span>
       </div>
-      <Faces s={s} c={c} onEdit={onEdit} />
+      <Faces s={s} c={c} onActs={onActs} />
       <div style={{ minWidth: 0 }}>
         <div className="gn2">
           <Names s={s} />
@@ -453,21 +459,46 @@ function DeskRow({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }
   )
 }
 
-function PhoneRow({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }) {
+/** Day, one picture, three lines that never wrap (who, when and where, tickets), one button. */
+function PhoneRow({ s, c, home, onActs, onEdit }: { s: Show; c: Catalogue; home: string; onActs: () => void; onEdit: () => void }) {
   const x = useShow(s)
+  // the first of the bill with a picture stands for it; the rest are counted
+  const face = s.acts.find((a) => actPic(c, a)) ?? s.acts[0]
+  const pic = actPic(c, face)
+  const place = s.city && s.city !== home ? placeOf(s) : (s.venue ?? '')
+  const later = s.status === 'postponed'
+  const [text, icon, color] = status(s)
+  const line = (e: KeyboardEvent, run: () => void) => e.key === 'Enter' && run()
   return (
     <div className="pgg">
       <div className="pgd">
         <b>{noon(s.date).getDate()}</b>
         <span>{say(noon(s.date), { weekday: 'short' })}</span>
       </div>
-      <Faces s={s} c={c} onEdit={onEdit} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div className="gn2">
-          <Names s={s} />
-        </div>
-        <span className="el ss">{[s.venue, s.city, kmLabel(s.km), timeOf(s)].filter(Boolean).join(', ')}</span>
-        <Status s={s} />
+      <button type="button" className="pgf" onClick={onActs} aria-label={x.who}>
+        {pic ? <Thumb pic={pic} /> : <span>{[...face.name][0]}</span>}
+        {s.acts.length > 1 && <i>+{s.acts.length - 1}</i>}
+      </button>
+      <div className="pgx">
+        <p>
+          {s.acts.map((a, i) => (
+            <Fragment key={a.id ?? a.name}>
+              {i > 0 && ', '}
+              {a.id ? (
+                <span role="link" tabIndex={0} onClick={() => go(artistHref(a.id!))} onKeyDown={(e) => line(e, () => go(artistHref(a.id!)))}>
+                  {a.name}
+                </span>
+              ) : (
+                a.name
+              )}
+            </Fragment>
+          ))}
+        </p>
+        <small>{[later ? '' : s.time, place].filter(Boolean).join(', ')}</small>
+        <span className="gst" style={{ color }}>
+          <Sym name={icon} size={18} />
+          <span>{later ? `${text}, no new date yet` : text}</span>
+        </span>
       </div>
       {canBuy(s) && (
         <button type="button" className="pcr" onClick={x.tickets} aria-label={`Tickets for ${x.who}`}>
@@ -480,10 +511,9 @@ function PhoneRow({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void 
         </button>
       )}
       {s.manual && (
-        <>
-          <Pb label="Edit" icon="edit" size={22} onClick={onEdit} />
-          <Pb label="Remove" icon="delete" size={22} onClick={x.remove} />
-        </>
+        <button type="button" className="pcr" onClick={onEdit} aria-label={`Edit ${x.who}`}>
+          <Sym name="edit" size={22} />
+        </button>
       )}
     </div>
   )

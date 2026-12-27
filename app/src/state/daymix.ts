@@ -23,7 +23,7 @@ const HIDE_KEY = 'material-music.daymix.hidden.v1'
 const HIDE_MS = 30 * DAY
 
 /** Hue per part of the day (oklch H): dawn peach, day blue, gold, sunset coral, night blue, late indigo. */
-export const PART_HUE: Record<DaySlot['part'], number> = { early: 40, morning: 235, afternoon: 75, evening: 30, night: 262, late: 275 }
+export const PART_HUE: Record<DaySlot['part'], number> = { early: 335, morning: 240, afternoon: 75, evening: 5, night: 262, late: 275 }
 
 function readHidden(): Record<string, number> {
   try {

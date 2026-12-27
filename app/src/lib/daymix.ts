@@ -342,7 +342,7 @@ export function buildDayMix(input: DayMixInput): DayMixPlan {
   const why =
     trust >= 0.15
       ? `What you usually play on ${kindOfDay} ${pluralPart(slot.label)}${what ? `: ${what} and more` : ''}.`
-      : `Songs that suit a ${slot.label}. It learns what you play at this time as you listen.`
+      : `Songs that suit ${/^[aeiou]/.test(slot.label) ? 'an' : 'a'} ${slot.label}. It learns what you play at this time as you listen.`
   return {
     id: DAY_MIX_ID,
     slot,
