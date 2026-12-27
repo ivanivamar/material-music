@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Music mark (brand/material-music-mark.svg): lilac disc, ring, play and dot in the app's near-black -->
+<!-- Material Music mark (brand/material-music-mark.svg): the five bars, blue to peach -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="64dp" android:height="64dp"
-    android:viewportWidth="64" android:viewportHeight="64">
-    <path android:fillColor="#C9C1FF" android:pathData="M32,1a31,31 0 1,0 0.01,0z" />
-    <path android:strokeColor="#0B0B0C" android:strokeWidth="5" android:strokeLineCap="round"
-        android:pathData="M53.10,27.90A21.5,21.5 0 1,1 36.10,10.90" />
-    <group android:pivotX="32" android:pivotY="32" android:scaleX="0.92" android:scaleY="0.92" android:translateX="-2.3">
-        <path android:fillColor="#0B0B0C" android:pathData="M26.6,22.6C26.6,20.6 28.6,19.5 30.3,20.6L43.4,29.3C45,30.4 45,33.6 43.4,34.7L30.3,43.4C28.6,44.5 26.6,43.4 26.6,41.4Z" />
+    android:viewportWidth="880" android:viewportHeight="880">
+    <group android:translateX="-40.5" android:translateY="920.5">
+        <path android:pathData="M266-263v-435q0-16.75 12.18-28.88 12.17-12.12 30-12.12Q326-739 338-726.88q12 12.13 12 28.88v435q0 17.75-12.18 29.87-12.17 12.13-30 12.13Q290-221 278-233.13q-12-12.12-12-29.87ZM439-96v-768q0-17.75 12.18-29.88 12.17-12.12 29-12.12Q497-906 509-893.88q12 12.13 12 29.88v768q0 17.75-12.18 29.37Q496.65-55 479.82-55 463-55 451-66.63 439-78.25 439-96ZM95-431v-99q0-17.75 12.18-29.38Q119.35-571 136.68-571 154-571 166-558.88q12 12.13 12 29.88v99q0 17.75-12.18 29.37Q153.65-389 136.32-389 119-389 107-401.13 95-413.25 95-431Zm515 168v-435q0-16.75 12.18-28.88 12.17-12.12 30-12.12 17.82 0 29.32 12.12Q693-714.75 693-698v435q0 17.75-11.68 29.87Q669.65-221 651.82-221 634-221 622-233.13q-12-12.12-12-29.87Zm172-168v-99q0-17.75 12.18-29.38 12.17-11.62 30-11.62Q842-571 854-558.88q12 12.13 12 29.88v99q0 17.75-12.18 29.37-12.17 11.63-30 11.63Q806-389 794-401.13q-12-12.12-12-29.87Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear"
+                    android:startX="-25.4" android:startY="-716.4"
+                    android:endX="986.4" android:endY="-244.6">
+                    <item android:offset="0.1" android:color="#FF5B8DFF" />
+                    <item android:offset="0.38" android:color="#FF8F8BFF" />
+                    <item android:offset="0.66" android:color="#FFFF8FB8" />
+                    <item android:offset="0.92" android:color="#FFFFC27A" />
+                </gradient>
+            </aapt:attr>
+        </path>
     </group>
-    <path android:fillColor="#0B0B0C" android:pathData="M47.2,16.8m-3,0a3,3 0 1,0 6,0a3,3 0 1,0 -6,0" />
 </vector>
