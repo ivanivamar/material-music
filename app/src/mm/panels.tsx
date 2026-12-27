@@ -8,11 +8,12 @@ import { createPlaylist, setLike } from '../actions/ops'
 import { formatTime, useToast } from '../components/ui'
 import { lineAt, parseLyrics } from '../lib/lrc'
 import { lyricsScript, useRomaji } from '../lib/romaji'
-import { typeCounts, type DjType } from '../dj/engine'
+import { genreFit, genreFamily, typeCounts, type DjType } from '../dj/engine'
 import { contextLine } from '../nowplaying/player'
 import { href } from '../shell/routes'
 import { djIntroInfo, djLearned, djLibrary, djStore, useDj } from '../state/dj'
 import { useDjView } from '../state/djUi'
+import { useGenres } from '../state/genres'
 import { useLibrary } from '../state/library'
 import { useIsLiked } from '../state/likes'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
@@ -25,6 +26,7 @@ import { actions } from '../actions/actions'
 import { still } from './fx'
 import { useOutside } from './outside'
 import { MIXED, toggleType } from './djPick'
+import { PillField } from './Field'
 import { Chip, Eq3, Ib, SwitchRow, Sym, Thumb, cx, sx, Range } from './kit'
 import { usePlayPause } from '../nowplaying/parts'
 
@@ -449,6 +451,8 @@ function Devices() {
 /* ── Your DJ ────────────────────────────────────────── */
 
 type DjPick = 'any' | Exclude<DjType, 'genre'>
+type DjView = 'main' | 'set' | 'genres'
+const listed = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0])
 const PICKS: [DjPick, string, string][] = [
   ['any', 'Anything', 'all_inclusive'],
   ['never', 'Never played', 'explore'],
@@ -460,15 +464,25 @@ export async function startDj(pick: DjPick, toast: ReturnType<typeof useToast>) 
   if (!ok) toast.show({ text: pick === 'any' ? 'The DJ needs some music in your library first' : 'Not enough songs for that yet' })
 }
 
+/** The DJ's popup opens on its genres (from the search popup). */
+let atGenres = false
+export function openDjGenres() {
+  nowPlayingStore.closePanel()
+  atGenres = true
+  // the search popup closes first, or its press would close this one
+  window.setTimeout(() => nowPlayingStore.togglePanel('dj'), 0)
+}
+
 function DjPanel() {
   const { run, doc } = useDj()
   const view = useDjView()
   const p = usePlayer()
   const { data } = useLibrary()
   const toast = useToast()
-  const [set, setSet] = useState(false)
+  const [at, setAt] = useState<DjView>(() => (atGenres ? 'genres' : 'main'))
   const [, tick] = useState(0)
   useEffect(() => {
+    atGenres = false
     const t = window.setInterval(() => tick((n) => n + 1), 30_000)
     return () => window.clearInterval(t)
   }, [])
@@ -477,7 +491,8 @@ function DjPanel() {
     return lib ? typeCounts(lib) : null
   }, [data])
   const live = view.on && !!run
-  const mode: DjPick = !run ? 'any' : run.mode.endless || run.mode.types.length !== 1 || run.mode.types[0] === 'genre' ? 'any' : run.mode.types[0]
+  const picked = run && !run.mode.endless && run.mode.types.join() === 'genre' ? run.mode.genres : []
+  const mode: DjPick | 'genres' = !run ? 'any' : picked.length ? 'genres' : run.mode.endless || run.mode.types.length !== 1 || run.mode.types[0] === 'genre' ? 'any' : run.mode.types[0]
   const n = (x: number | undefined) => (x == null ? '' : `${x.toLocaleString('en-US')} ${x === 1 ? 'song' : 'songs'}`)
   const subs: Record<DjPick, string> = { any: 'Close to what you play', never: n(counts?.never), forgotten: 'Not heard in six months', new: n(counts?.new) }
 
@@ -485,10 +500,11 @@ function DjPanel() {
   useLayoutEffect(() => {
     const b = log.current
     if (b) b.scrollTop = b.scrollHeight
-  }, [p.index, live, set])
+  }, [p.index, live, at])
 
-  if (set) return <DjSettings back={() => setSet(false)} />
-  const tune = <Ib label="DJ settings" icon="tune" onClick={() => setSet(true)} />
+  if (at === 'set') return <DjSettings back={() => setAt('main')} />
+  if (at === 'genres') return <DjGenres live={live} now={picked} back={() => setAt('main')} />
+  const tune = <Ib label="DJ settings" icon="tune" onClick={() => setAt('set')} />
   if (!live)
     return (
       <Panel label="Your DJ" origin="82%" className="djp" head={tune}>
@@ -501,6 +517,11 @@ function DjPanel() {
               <small>{subs[k]}</small>
             </button>
           ))}
+          <button type="button" className="djw" onClick={() => setAt('genres')}>
+            <Sym name="genres" size={26} />
+            <span>Genres</span>
+            <small>You choose which</small>
+          </button>
         </div>
       </Panel>
     )
@@ -566,9 +587,105 @@ function DjPanel() {
             <span>{label}</span>
           </button>
         ))}
+        <button type="button" className="djw" aria-pressed={mode === 'genres'} onClick={() => setAt('genres')}>
+          <Sym name="genres" size={22} />
+          <span className="el">{picked.length ? namesOf(picked) : 'Genres'}</span>
+        </button>
       </div>
       <footer className="djf">
         <Chip onClick={() => (close(), djStore.stop())}>Stop</Chip>
+      </footer>
+    </Panel>
+  )
+}
+
+const namesOf = (keys: string[]) => {
+  const lib = djLibrary()
+  return listed(keys.map((k) => lib?.genreByKey.get(k)?.name ?? k))
+}
+
+/** the genres chosen last on this device */
+const LAST = 'material-music.dj-genres'
+const lastGenres = (): string[] => {
+  try {
+    const a: unknown = JSON.parse(localStorage.getItem(LAST) ?? '[]')
+    return Array.isArray(a) ? a.filter((k) => typeof k === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Choose the genres of a DJ session: it keeps to them until it stops or plays something else. */
+function DjGenres({ live, now, back }: { live: boolean; now: string[]; back: () => void }) {
+  const toast = useToast()
+  const { data } = useLibrary()
+  const { doc } = useGenres()
+  // the library as the DJ sees it: on a phone without internet, only what is downloaded
+  const lib = useMemo(() => djLibrary(), [data, doc])
+  const [sel, setSel] = useState<string[]>(() => (now.length ? now : lastGenres()).filter((k) => lib?.genreByKey.has(k)))
+  const [q, setQ] = useState('')
+  const all = lib?.genres ?? []
+  const f = q.trim().toLowerCase()
+  const shown = f ? all.filter((g) => g.name.toLowerCase().includes(f)) : all
+  const songs = useMemo(() => {
+    if (!lib || !sel.length) return 0
+    const fam = new Set(genreFamily(lib, sel))
+    return lib.tracks.filter((t) => genreFit(t, fam) > 0).length
+  }, [lib, sel])
+  const same = live && now.length === sel.length && now.every((k) => sel.includes(k))
+  const play = async () => {
+    if (live) {
+      if (!same) djStore.setGenres(sel)
+      djStore.skip()
+    } else if (!(await djStore.start({ type: 'genre', genres: sel }))) return toast.show({ text: 'Not enough songs for that yet' })
+    try {
+      localStorage.setItem(LAST, JSON.stringify(sel))
+    } catch {
+      // only a convenience
+    }
+    back()
+  }
+  return (
+    <Panel
+      label="Your DJ"
+      origin="82%"
+      className="djp"
+      title={
+        <>
+          <Ib label="Back" icon="chevron_left" onClick={back} style={{ margin: '0 6px 0 -14px' }} />
+          <h2 style={H2}>Genres</h2>
+        </>
+      }
+    >
+      {all.length > 12 && (
+        <div className="djq">
+          <PillField label="Find a genre" placeholder="Find a genre" type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+      )}
+      <div className="djc" role="group" aria-label="Genres">
+        {shown.map((g) => (
+          <Chip key={g.key} aria-pressed={sel.includes(g.key)} onClick={() => setSel(sel.includes(g.key) ? sel.filter((k) => k !== g.key) : [...sel, g.key])}>
+            {g.name}
+            <small>{g.count.toLocaleString('en-US')}</small>
+          </Chip>
+        ))}
+        {!shown.length && <p className="djk">{all.length ? 'No genre with that name.' : 'None of your songs has a genre yet. The app looks them up by itself, so try again later.'}</p>}
+      </div>
+      <footer className="djf djgo">
+        <p>
+          {sel.length ? (
+            <>
+              <span>{namesOf(sel)}</span>
+              <small>{`${songs.toLocaleString('en-US')} ${songs === 1 ? 'song' : 'songs'}`}</small>
+            </>
+          ) : (
+            <small>Choose one or more</small>
+          )}
+        </p>
+        {sel.length > 0 && <Chip onClick={() => setSel([])}>Clear</Chip>}
+        <Chip lead disabled={!songs} onClick={() => void play()}>
+          {live ? 'Play these' : 'Start'}
+        </Chip>
       </footer>
     </Panel>
   )
@@ -581,7 +698,6 @@ function DjSettings({ back }: { back: () => void }) {
   const vol = Math.round(Math.max(0.1, Math.min(1, doc.prefs.voiceVolume)) * 100)
   const learned = djLearned()
   const some = learned.more.length + learned.less.length > 0
-  const list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0])
   return (
     <Panel
       label="Your DJ"
@@ -619,9 +735,9 @@ function DjSettings({ back }: { back: () => void }) {
         {some ? (
           <>
             <p className="djk">
-              {learned.more.length > 0 && <>Plays more {list(learned.more)}.</>}
+              {learned.more.length > 0 && <>Plays more {listed(learned.more)}.</>}
               {learned.more.length > 0 && learned.less.length > 0 && <br />}
-              {learned.less.length > 0 && <>Plays less {list(learned.less)}.</>}
+              {learned.less.length > 0 && <>Plays less {listed(learned.less)}.</>}
             </p>
             <Chip
               onClick={() => {

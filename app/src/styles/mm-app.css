@@ -355,3 +355,26 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 .phone .qr .grip { display: grid; width: 40px; height: 48px; }
 .phone .qr:not(.cur) .qa .ib { width: 44px !important; height: 44px !important; }
 .phone .qr .qa .ib svg { width: 20px; height: 20px; }
+
+/* ── the DJ's genres (mm/panels.tsx) ── */
+.djg .djw { grid-column: 1 / -1; min-height: 72px; flex-direction: row; align-items: center; gap: 14px; }
+.djg .djw svg { margin: 0; }
+.djg .djw > span { margin: 0; }
+.djg .djw small { margin-left: auto; }
+.djg2 .djw { grid-column: 1 / -1; min-width: 0; }
+.djq { flex: none; padding: 10px 16px 0; }
+.app .djq .sin { width: 100%; background: var(--sel); }
+.djq .sin::-webkit-search-cancel-button { display: none; }
+/* the same height while you search */
+.djp > .djq + .djc { min-height: min(260px, 30vh); }
+.djc { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; padding: 14px 16px 18px; }
+.djc .chip { min-height: 44px; padding: 0 16px; border-radius: 22px; gap: 8px; font-size: 16px; }
+.app .djc .chip[aria-pressed=true] { border-radius: 14px; background: var(--circle) !important; color: var(--on); }
+.djc .chip small { color: var(--q); font-size: 14px; }
+.djc .chip[aria-pressed=true] small { color: inherit; opacity: .75; }
+.djgo { align-items: center; gap: 8px; }
+.djgo p { flex: 1; min-width: 0; margin: 0 8px 0 10px; font-size: 16px; line-height: 1.3; }
+.djgo p > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.djgo p > small { display: block; color: var(--q); font-size: 15px; }
+.djgo .chip { min-height: 44px; flex: none; }
+.djgo .chip[disabled] { opacity: .45; cursor: default; }

@@ -15,7 +15,7 @@ import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
 import { highlight, queryTokens, search, searchStore, suggest, useSearch } from '../state/search'
 import { artistInfos } from '../state/views'
 import { Chip, Pb, Sym, Thumb, cx, sx, type Pic, Ib } from './kit'
-import { startDj } from './panels'
+import { openDjGenres, startDj } from './panels'
 import { artPic, playlistPic } from './pics'
 import { useOutside } from './outside'
 
@@ -108,6 +108,7 @@ export function useSearchBox(focus: () => void, blur: () => void) {
       ['Liked songs', 'favorite', () => go(playlistHref(LIKED_ID))],
       ['New releases', 'album', () => go(href('new'))],
       ['Start your DJ', 'graphic_eq', () => (djStore.active() ? !playerStore.get().playing && playerStore.toggle() : void startDj('any', toast))],
+      ['Choose genres for your DJ', 'genres', openDjGenres],
     ]
     const line = (label: string, icon: string, act: () => void, forget?: () => void) => {
       const i = add(act)
