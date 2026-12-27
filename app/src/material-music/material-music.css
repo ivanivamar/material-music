@@ -200,18 +200,8 @@ a { color: inherit; text-decoration: none; }
 @keyframes sn-dd-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
 
 /* ---------- Album page ---------- */
-.sn-facts-line { margin: 0; padding: 0 var(--space-2); display: flex; flex-wrap: wrap; column-gap: 0; row-gap: 2px; font: 400 13px/20px var(--font-sans); color: var(--ink-tertiary); }
-.sn-facts-line span + span::before { content: '•'; margin: 0 8px; }
 
 /* Album left column: identity, a few quiet detail lines, then the actions. No description. */
-.sn-facts-stack { display: flex; flex-direction: column; align-items: center; gap: 2px; font: 400 13px/18px var(--font-sans); color: var(--ink-secondary); }
-.sn-facts-stack span { color: var(--ink-tertiary); }
-.sn-facts-rows { margin: 0; display: flex; flex-direction: column; }
-.sn-facts-rows > div { display: flex; justify-content: space-between; gap: var(--space-4); padding: 8px 0; box-shadow: inset 0 1px var(--hairline); font: 400 13px/18px var(--font-sans); }
-.sn-facts-rows > div:first-child { box-shadow: none; padding-top: 0; }
-.sn-facts-rows > div:last-child { padding-bottom: 0; }
-.sn-facts-rows dt { color: var(--ink-tertiary); }
-.sn-facts-rows dd { margin: 0; color: var(--ink); text-align: right; }
 
 /* ---------- Artist page ---------- */
 

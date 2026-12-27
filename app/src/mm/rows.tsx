@@ -34,6 +34,11 @@ export function agoText(iso: string | number | undefined | null, now = Date.now(
   if (days < 7) return `${days} days ago`
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() === new Date(now).getFullYear() ? {} : { year: 'numeric' }) })
 }
+/** When an album came out: the day when it is known, else the year. */
+export function releasedText(a: { date?: string; year?: number }): string {
+  if (a.date && /^\d{4}-\d{2}-\d{2}/.test(a.date)) return new Date(`${a.date.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  return a.year ? String(a.year) : 'Unknown'
+}
 export const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0)
 /** "today at 12:00" · "yesterday at 22:00" · "on 12 December" */
 export function atText(ms: number): string {

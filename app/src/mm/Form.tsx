@@ -57,19 +57,6 @@ export function FormShell({ title, width, submit, onSubmit, onClose, off, danger
   )
 }
 
-/** The same popup with nothing to fill in: the details of a song, album or artist. */
-export const InfoPopup = ({ title, sub, onClose, children }: { title: string; sub?: string; onClose: () => void; children: ReactNode }) => (
-  <Popup label={title} scrim className="dsheet" onClose={onClose} style={{ ...FORM_AT, width: 560 }}>
-    <div className="edform" style={sx('flex: 1; min-height: 0; display: flex; flex-direction: column')}>
-      <FormHead title={title} onClose={onClose} />
-      <div style={sx('flex: 1; min-height: 0; overflow-y: auto; padding: 0 28px 24px')}>
-        {sub && <p style={sx('margin: 0 0 14px; color: var(--q); font-size: 16px')}>{sub}</p>}
-        {children}
-      </div>
-    </div>
-  </Popup>
-)
-
 /** What is wrong, under its field. */
 export const FieldError = ({ children }: { children: ReactNode }) =>
   children ? (

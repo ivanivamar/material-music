@@ -14,22 +14,22 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom'
 import { artistPicker } from '../components/ArtistPicker'
 import { songArtists } from '../lib/songArtists'
-import { Art, Button, Facts, Skeleton, qualityLabel, useToast, type ArtProps } from '../components/ui'
+import { Art, qualityLabel, useToast, type ArtProps } from '../components/ui'
 import { Icon, type IconName } from '../design/icons'
 import { registerBack } from '../native/backButton'
 import { albumTrackIds, artistTrackIds, playList } from '../pages/library/playback'
 import { albumHref, artistHref, go, href, playlistHref } from '../shell/routes'
 import { downloadItems } from '../state/downloadItems'
 import { downloadsStore, playlistOffline, trackOffline, useDownloads } from '../state/downloads'
-import { useLibrary, type Artist, type Catalogue } from '../state/library'
+import { useLibrary, type Catalogue } from '../state/library'
 import { downloadM3u, playlistInfo, playlistsWith } from '../state/playlistViews'
 import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
 import { useLikedIndex } from '../state/likes'
 import { useIsPhone } from '../state/viewport'
-import { albumInfos, artistInfos, fmtAdded, fmtBytes, fmtTotal } from '../state/views'
-import { actions, useActions, type ActionTarget, type DetailsTarget } from './actions'
+import { albumInfos, artistInfos, fmtBytes } from '../state/views'
+import { actions, useActions, type ActionTarget } from './actions'
 import { EditPlaylist, NewPlaylist } from '../mm/PlaylistForm'
-import { InfoPopup } from '../mm/Form'
+import { Details } from '../mm/Details'
 import { EditAlbum, EditSong } from '../mm/InfoForm'
 import { RemovePopup } from '../mm/RemoveForm'
 import { RulesPopup } from '../mm/RulesForm'
@@ -39,11 +39,6 @@ import type { RadioSeed } from '../lib/mixing'
 import { mixSet, playMix } from '../state/mixes'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { isFollowing, releasesStore, useReleases } from '../state/releases'
-import { useHistory } from '../state/history'
-import { artistGenresOf, useGenres } from '../state/genres'
-import { artistBio } from '../state/artistBio'
-import { useLoad } from '../state/artistExtras'
-import { openExternal } from '../pages/releases/parts'
 import { PSheet } from '../mm/PSheet'
 import { itemPic, itemSub, removeDownload } from '../mm/downloadParts'
 import { Picture, type Pic } from '../mm/kit'
@@ -395,7 +390,7 @@ export function ActionHost() {
       {dialog?.kind === 'edit' && <EditPlaylist playlistId={dialog.playlistId} />}
       {dialog?.kind === 'remove' && <RemovePopup target={dialog.target} />}
       {dialog?.kind === 'smart' && <RulesPopup key={dialog.playlistId ?? 'new'} playlistId={dialog.playlistId} />}
-      {dialog?.kind === 'details' && <DetailsDialog target={dialog.target} />}
+      {dialog?.kind === 'details' && <Details target={dialog.target} />}
       {dialog?.kind === 'editInfo' && dialog.target.kind === 'track' && <EditSong key={dialog.target.trackId} trackId={dialog.target.trackId} />}
       {dialog?.kind === 'editInfo' && dialog.target.kind === 'album' && <EditAlbum key={dialog.target.albumId} albumId={dialog.target.albumId} />}
     </>
@@ -585,133 +580,4 @@ function MenuSheet({ target, picker }: { target: ActionTarget; picker: boolean }
   const [sub, setSub] = useState(picker)
   if (!spec) return null
   return <MenuBody spec={spec} target={target} phone sub={sub} setSub={setSub} />
-}
-
-/* ── Song / album / artist details (editing: actions/EditInfo.tsx) ── */
-
-/** The artist's description from Wikipedia: the first paragraph, the rest behind Read more. */
-function ArtistBio({ artist }: { artist: Artist }) {
-  const mbid = useReleases().doc.resolved[artist.id]?.mbid
-  const [all, setAll] = useState(false)
-  const res = useLoad(`bio:${artist.id}:${mbid ?? ''}`, () => artistBio(artist, mbid))
-  if (res.state === 'loading')
-    return (
-      <div className="sn-bio" aria-busy="true" aria-label="Loading the description">
-        {['100%', '96%', '98%', '60%'].map((w, i) => (
-          <Skeleton key={i} width={w} height={14} radius={4} />
-        ))}
-      </div>
-    )
-  if (res.state === 'none') return <p className="sn-bio-none">{navigator.onLine ? 'The description couldn’t be loaded. Try again in a moment.' : 'You’re offline. The description loads when you’re back online.'}</p>
-  const bio = res.value.bio
-  if (!bio) return <p className="sn-bio-none">No description found for this artist.</p>
-  return (
-    <div className="sn-bio">
-      {(all ? bio.text : bio.text.slice(0, 1)).map((p, i) => (
-        <p key={i} lang={bio.lang}>
-          {p}
-        </p>
-      ))}
-      <div className="sn-bio-foot">
-        {bio.text.length > 1 && (
-          <Button variant="outlined" size="sm" onClick={() => setAll((v) => !v)}>
-            {all ? 'Show less' : 'Read more'}
-          </Button>
-        )}
-        <a
-          href={bio.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => {
-            e.preventDefault()
-            openExternal(bio.url)
-          }}
-        >
-          {bio.source === 'Wikipedia' ? 'From Wikipedia, CC BY-SA' : 'From Wikidata'}
-        </a>
-      </div>
-    </div>
-  )
-}
-
-function DetailsDialog({ target }: { target: DetailsTarget }) {
-  const { data } = useLibrary()
-  const { doc: genreDoc } = useGenres()
-  const plays = useHistory().plays
-  const close = () => actions.closeDialog()
-  if (!data) return null
-  if (target.kind === 'track') {
-    const t = data.tracks[target.trackId]
-    if (!t) return null
-    const album = data.albums[t.albumId]
-    const n = plays.filter((p) => p.trackId === t.id).length
-    const items: [string, React.ReactNode][] = [
-      ['Artist', t.artist],
-      ['Album', album?.title ?? ''],
-      ['Length', t.duration ? fmtTotal(t.duration) : '—'],
-      ['Format', trackQuality(data, t.id)],
-      ['Size', t.flac?.size ? fmtBytes(t.flac.size) : '—'],
-      ['Added', fmtAdded(t.addedAt) || '—'],
-      ['Your plays', n.toLocaleString('en-GB')],
-    ]
-    return (
-      <InfoPopup onClose={close} title={t.title} sub={[t.artist, album?.title].filter(Boolean).join(', ')}>
-        <Facts layout="rows" items={items} />
-      </InfoPopup>
-    )
-  }
-  if (target.kind === 'artist') {
-    const info = artistInfos(data).get(target.artistId)
-    if (!info) return null
-    const ids = new Set(artistTrackIds(data, target.artistId))
-    const counts = new Map<string, number>()
-    let total = 0
-    for (const p of plays) {
-      if (!ids.has(p.trackId)) continue
-      total++
-      counts.set(p.trackId, (counts.get(p.trackId) ?? 0) + 1)
-    }
-    const top = [...counts].sort((x, y) => y[1] - x[1])[0]
-    const bytes = info.albums.reduce((sum, al) => sum + (albumInfos(data).get(al.id)?.bytes ?? 0), 0)
-    return (
-      <InfoPopup onClose={close} title={info.artist.name} sub="About the artist">
-        <ArtistBio key={info.artist.id} artist={info.artist} />
-        <Facts
-          layout="rows"
-          items={[
-            ['Genres', artistGenresOf(genreDoc, data, target.artistId).genres.slice(0, 4).join(', ') || '—'],
-            ['Albums', info.albums.length.toLocaleString('en-GB')],
-            ['Songs', info.tracks.toLocaleString('en-GB')],
-            ['Length', info.seconds ? fmtTotal(info.seconds) : '—'],
-            ['Size', bytes ? fmtBytes(bytes) : '—'],
-            ['Added', fmtAdded(info.artist.addedAt) || '—'],
-            ['Your plays', total.toLocaleString('en-GB')],
-            ['Most played', top ? (data.tracks[top[0]]?.title ?? '—') : '—'],
-          ]}
-        />
-      </InfoPopup>
-    )
-  }
-  const a = data.albums[target.albumId]
-  if (!a) return null
-  const info = albumInfos(data).get(a.id)
-  return (
-    <InfoPopup onClose={close}
-      title={a.title}
-      sub={[a.artist, a.year].filter(Boolean).join(', ')}
-    >
-      <Facts
-        layout="rows"
-        items={[
-          ['Artist', a.artist],
-          ['Released', a.year ? String(a.year) : '—'],
-          ['Songs', String(info?.tracks.length ?? '—')],
-          ['Length', info ? fmtTotal(info.seconds) : '—'],
-          ['Quality', info?.bitDepth ? qualityLabel('flac', { bitDepth: info.bitDepth, sampleRate: info.sampleRate }) : '—'],
-          ['Size', info ? fmtBytes(info.bytes) : '—'],
-          ['Added', fmtAdded(a.addedAt) || '—'],
-        ]}
-      />
-    </InfoPopup>
-  )
 }

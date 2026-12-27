@@ -17,12 +17,7 @@ import { Card, Chip, Picture, cx, sx, TextButton } from './kit'
 import { usePageHead } from './pageHead'
 import { BigCover, Blank, HeadIb, MoreButton, PlayRound, ShuffleChip, useCoverGlow } from './pageParts'
 import { artPic, coverPic } from './pics'
-import { RowHead, SongRow, agoText, lengthText, qualityWord, songsN } from './rows'
-
-function released(a: AlbumDoc): string {
-  if (a.date && /^\d{4}-\d{2}-\d{2}/.test(a.date)) return new Date(`${a.date.slice(0, 10)}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-  return a.year ? String(a.year) : 'Unknown'
-}
+import { RowHead, SongRow, agoText, lengthText, qualityWord, releasedText, songsN } from './rows'
 
 /** "Heard 10:06, 27 min left", while the album plays. */
 function Heard({ songs, at }: { songs: ListSong[]; at: number }) {
@@ -107,7 +102,7 @@ export function AlbumPage({ id }: { id: string }) {
   const pinned = dl.prefs.pins.some((p) => p.kind === 'album' && p.id === id)
   const kHz = (info.sampleRate ?? 44100) / 1000
   const list: [string, string][] = [
-    ['Released', released(a)],
+    ['Released', releasedText(a)],
     ['Added', agoText(a.addedAt)],
     ['Size', fmtBytes(info.bytes)],
     ['Quality', `FLAC ${info.bitDepth ?? 16}/${Number.isInteger(kHz) ? kHz : kHz.toFixed(1)}`],

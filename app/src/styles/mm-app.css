@@ -290,3 +290,29 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 .dw-wide .pcv > i { position: absolute; inset: 0; border-radius: 13px; background: rgba(0, 0, 0, .55); display: grid; place-items: center; }
 .dw-wide .ptx { flex: 1; min-width: 0; font-size: 17px; }
 .dw-wide .ptx .ss { color: var(--q); font-size: 15px; }
+
+/* ── Details of a song or an album, About an artist ── */
+.dtx{position:absolute;z-index:1;right:14px;top:14px}.dtb{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;padding:28px 28px 12px}.dtb:last-child{padding-bottom:28px}
+.dth{display:flex;align-items:center;gap:26px;padding-right:44px}.dti{width:148px;height:148px;border-radius:24px;flex:none}.dth>div{flex:1;min-width:0}.dth h2{margin:0;font-size:34px;line-height:1.15;font-weight:400;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}.dth p{margin:8px 0 0;font-size:18px;overflow-wrap:anywhere}.dth .arl{display:inline;max-width:100%;white-space:normal}.dth p>.arl:hover{color:var(--blue)}.dth .dts{margin-top:3px;color:var(--q);font-size:16px}
+.dtp{margin-top:24px}.dtp p{margin:0 0 10px;font-size:17px;line-height:1.5}.dtp>div{display:flex;align-items:center;gap:14px;color:var(--q);font-size:15px}.dtp .plk{min-height:36px;margin:0 0 0 -12px;padding:0 12px;border-radius:18px;background:none;color:var(--blue);font-size:16px}
+.dtc{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:30px}.dtc h3{margin:0 0 14px;font-size:19px;line-height:1.2;font-weight:450}.dtc dl{margin:0;display:grid;gap:14px;align-content:start}.dtc dt{color:var(--q);font-size:15px}.dtc dd{margin:1px 0 0;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.dtf{flex:none;display:flex;justify-content:flex-end;padding:12px 24px 24px}.dtf .chip{gap:10px;padding:0 22px 0 18px;white-space:nowrap}
+.dtc.two{grid-template-columns:repeat(2,minmax(0,1fr))}.dtc.two dl{grid-template-columns:1fr 1fr;gap:14px 20px}
+.dtp>div a{color:inherit}.dtn{color:var(--q);font-size:16px}
+@media (max-width:767px){
+.phone .dtx{top:20px}
+.phone .dtb{padding:6px 20px 12px}
+.phone .dtb:last-child{padding-bottom:28px}
+.phone .dth{gap:16px;padding-right:36px}
+.phone .dti{width:92px;height:92px;border-radius:18px}
+.phone .dth h2{font-size:24px}
+.phone .dth p{margin-top:5px;font-size:16px}
+.phone .dth .dts{font-size:15px;margin-top:2px}
+.phone .dtc.dtc{grid-template-columns:minmax(0,1fr);gap:26px;margin-top:26px}
+.phone .dtc dl{grid-template-columns:1fr 1fr;gap:14px 16px}
+.phone .dtc h3{margin-bottom:10px;font-size:18px}
+.phone .dtp{margin-top:20px}
+.phone .dtp p{font-size:16px}
+.phone .dtf{padding:10px 20px 20px}
+.phone .dtf .chip{flex:1;justify-content:center}
+}

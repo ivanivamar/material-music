@@ -7,4 +7,4 @@ export { CookieButton, AlbumEq, LoadingShape } from './Material'
 
 export { Portal, usePresence, useOverlayKeys } from './overlay'
 export { Menu, MenuItem, MenuLabel, type MenuAnchor, type MenuPlacement } from './Menu'
-export { Art, artistArt, MixCover, Facts, type ArtProps } from './MediaParts'
+export { Art, artistArt, MixCover, type ArtProps } from './MediaParts'
