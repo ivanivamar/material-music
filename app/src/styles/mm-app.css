@@ -187,6 +187,10 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 .phone .gpc.many button > span { padding-right: 0 !important; }
 .gtx h3 .gns, .phone .gn2 .gns { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
 
+/* the content card's edge, the same line as the player's; over the light and what scrolls */
+.mm-desk .pane::after { content: ''; position: absolute; z-index: 60; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--line); pointer-events: none; }
+.light.mm-desk .pane::after { box-shadow: inset 0 0 0 2px #cdd1e0; }
+
 /* who plays at a show */
 .acw { flex: none; margin: 0; padding: 0 28px 10px; color: var(--q); font-size: 15px; line-height: 1.4; }
 .phone .acw { padding: 0 22px 10px; }
