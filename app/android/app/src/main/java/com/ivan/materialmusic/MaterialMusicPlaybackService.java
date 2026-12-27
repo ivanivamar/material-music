@@ -2,10 +2,12 @@ package com.ivan.materialmusic;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -64,6 +66,8 @@ public class MaterialMusicPlaybackService extends MediaSessionService {
     static final String EXTRA_DJ = "material-music.dj";
     static final String EXTRA_INTRO = "material-music.intro";
     static final String EXTRA_VOLUME = "material-music.volume";
+    /** what the DJ says in an intro, for the widget */
+    static final String EXTRA_LINE = "material-music.line";
     /** "Skip session": the notification / lock-screen action while the DJ plays */
     static final String ACTION_SKIP_SESSION = "com.ivan.materialmusic.SKIP_SESSION";
     private static final SessionCommand SKIP_SESSION = new SessionCommand(ACTION_SKIP_SESSION, Bundle.EMPTY);
@@ -78,11 +82,13 @@ public class MaterialMusicPlaybackService extends MediaSessionService {
     /* Home screen widget: the running service (main thread), and its progress refresh while playing */
     @Nullable static volatile MaterialMusicPlaybackService instance;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private static final long WIDGET_TICK_MS = 30_000;
+    private static final long WIDGET_TICK_MS = 15_000;
     private final Runnable widgetTick = new Runnable() {
         @Override
         public void run() {
-            MaterialMusicWidget.requestUpdate(MaterialMusicPlaybackService.this);
+            // nobody sees the progress line move with the screen off
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            if (pm == null || pm.isInteractive()) MaterialMusicWidget.requestUpdate(MaterialMusicPlaybackService.this);
             if (player != null && player.isPlaying()) main.postDelayed(this, WIDGET_TICK_MS);
         }
     };
@@ -249,7 +255,7 @@ public class MaterialMusicPlaybackService extends MediaSessionService {
     }
 
     /** Straight to the next session's intro (like the DJ button in the app; no Undo). */
-    private void skipSession() {
+    void skipSession() {
         if (player == null) return;
         int n = player.getMediaItemCount();
         for (int i = player.getCurrentMediaItemIndex() + 1; i < n; i++) {
@@ -301,6 +307,13 @@ public class MaterialMusicPlaybackService extends MediaSessionService {
     private void saveResume() {
         WidgetState.Now n = WidgetState.capture(player);
         if (n != null) WidgetState.savePosition(this, n);
+    }
+
+    /** The phone went dark or light: the widget follows (when the app's theme is the system's). */
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        MaterialMusicWidget.requestUpdate(this);
     }
 
     @Override

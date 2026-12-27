@@ -20,7 +20,9 @@ import java.io.FileOutputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * What the home screen widget shows (design_handoff_android_widget).
@@ -66,6 +68,9 @@ final class WidgetState {
         boolean playing;
         /** a DJ item: lilac accent, "DJ · ON AIR" */
         boolean dj;
+        /** the DJ is talking, and what it says */
+        boolean intro;
+        String line = "";
         long positionMs;
         long durationMs;
         /** SystemClock.elapsedRealtime() when read */
@@ -96,6 +101,9 @@ final class WidgetState {
         n.playing = p.getPlayWhenReady() && st != Player.STATE_ENDED && st != Player.STATE_IDLE;
         Bundle x = it.mediaMetadata.extras;
         n.dj = x != null && x.getBoolean(MaterialMusicPlaybackService.EXTRA_DJ, false);
+        n.intro = n.dj && x.getBoolean(MaterialMusicPlaybackService.EXTRA_INTRO, false);
+        String line = n.intro ? x.getString(MaterialMusicPlaybackService.EXTRA_LINE) : null;
+        n.line = line != null ? line : "";
         n.positionMs = Math.max(0, p.getCurrentPosition());
         long d = p.getDuration();
         n.durationMs = d == C.TIME_UNSET ? 0 : Math.max(0, d);
@@ -149,6 +157,10 @@ final class WidgetState {
         int songs;
         /** after Resume and DJ: Daily Mix 1, a radio, Daily Mix 2, Rediscover */
         final List<Pick> picks = new ArrayList<>();
+        /** the liked songs around the current one in the queue */
+        final Set<String> liked = new HashSet<>();
+        /** the app's theme: "dark", "light" or "system" */
+        String theme = "dark";
     }
 
     static void setInfo(Context ctx, JSONObject o) {
@@ -166,6 +178,9 @@ final class WidgetState {
             info.shuffle = o.optBoolean("shuffle", false);
             info.djStep = o.optString("djStep", "");
             info.songs = o.optInt("songs", 0);
+            info.theme = o.optString("theme", "dark");
+            JSONArray liked = o.optJSONArray("liked");
+            for (int i = 0; liked != null && i < liked.length(); i++) info.liked.add(liked.optString(i));
             JSONArray picks = o.optJSONArray("picks");
             if (picks != null) {
                 for (int i = 0; i < picks.length(); i++) {
@@ -189,10 +204,15 @@ final class WidgetState {
         /** the album of the track it was on (shown as "Resume <album>") */
         final String album;
         @Nullable final String art;
+        /** the track itself and where it was */
+        final String title;
+        final long positionMs;
 
-        Resume(String album, @Nullable String art) {
+        Resume(String album, @Nullable String art, String title, long positionMs) {
             this.album = album;
             this.art = art;
+            this.title = title;
+            this.positionMs = positionMs;
         }
     }
 
@@ -219,6 +239,7 @@ final class WidgetState {
             .putInt("resumeIndex", n.cur.index)
             .putLong("resumePos", n.positionNow())
             .putString("resumeAlbum", n.cur.album.isEmpty() ? n.cur.title : n.cur.album)
+            .putString("resumeTitle", n.cur.title)
             .putString("resumeArt", n.cur.art)
             .apply();
     }
@@ -228,7 +249,7 @@ final class WidgetState {
         SharedPreferences p = prefs(ctx);
         String id = p.getString("resumeId", null);
         if (id == null || !new File(ctx.getFilesDir(), QUEUE_FILE).isFile()) return null;
-        return new Resume(p.getString("resumeAlbum", ""), p.getString("resumeArt", null));
+        return new Resume(p.getString("resumeAlbum", ""), p.getString("resumeArt", null), p.getString("resumeTitle", ""), p.getLong("resumePos", 0));
     }
 
     static final class Queue {

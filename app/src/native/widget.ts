@@ -8,17 +8,22 @@
  *  - setInfo: what only the app knows — the "playing from" label, shuffle (and whether it applies),
  *    the DJ's "3/7", the library size and the picks of the "nothing playing" grid (Daily Mix 1, a
  *    radio for you, Daily Mix 2, Rediscover). Sent when it changes (at most every 1.5 s).
- *  - widget taps the app performs: open (full-screen player), shuffle, repeat, dj, mix:<id>,
- *    radio:<id>, shuffle-all. When the tap launched the app, it waits for the catalogue first.
+ *  - the liked songs around the current one and the app's theme, for the 4×2 player.
+ *  - widget taps the app performs: open (full-screen player), shuffle, repeat, dj, like:<id>, day-mix,
+ *    mix:<id>, radio:<id>, shuffle-all. When the tap launched the app, it waits for the catalogue first.
  */
 import { isNative, MaterialMusicWidget, type WidgetInfo, type WidgetPick } from './bridge'
 import { playList } from '../pages/library/playback'
+import { dayMix } from '../state/daymix'
 import { djStore, djViewOf } from '../state/dj'
 import { libraryStore, libraryStats, type Catalogue } from '../state/library'
+import { isLiked, likedIndex } from '../state/likes'
 import { findMix, mixSet, playMix, radioSet } from '../state/mixes'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { playerStore } from '../state/player'
+import { playlistsStore } from '../state/playlists'
 import { radioStore } from '../state/radio'
+import { settingsStore } from '../state/settings'
 
 const DRIVE = 'https://www.googleapis.com/drive/v3/files/'
 const media = (fileId: string) => `${DRIVE}${encodeURIComponent(fileId)}?alt=media`
@@ -69,6 +74,8 @@ function buildInfo(): WidgetInfo {
     djStep: dj.on && dj.songIndex >= 0 && dj.songCount > 0 ? `${dj.songIndex + 1}/${dj.songCount}` : '',
     songs: c ? libraryStats(c).tracks : 0,
     picks: mixesAndRadio,
+    liked: p.queue.slice(Math.max(0, p.index - 10), p.index + 30).filter(isLiked),
+    theme: settingsStore.get().theme,
   }
 }
 
@@ -103,6 +110,14 @@ async function run(action: string) {
   if (!c) return
   if (action === 'dj') {
     void djStore.start()
+  } else if (action.startsWith('like:')) {
+    const id = action.slice(5)
+    if (!c.tracks[id]) return
+    if (isLiked(id)) playlistsStore.setLiked(id, false, likedIndex().entries.get(id) ?? [])
+    else if (playlistsStore.setLiked(id, true).length) djStore.noteSaved([id])
+  } else if (action === 'day-mix') {
+    const m = dayMix() ?? mixSet()?.items[0]
+    if (m) playMix(m)
   } else if (action === 'shuffle-all') {
     playList(Object.keys(c.tracks), { kind: 'library', id: 'songs', label: 'Library · Songs' }, { shuffle: true })
   } else if (action.startsWith('mix:')) {
@@ -115,11 +130,10 @@ async function run(action: string) {
 
 export function initWidget() {
   if (!isNative) return
-  void MaterialMusicWidget.addListener('action', (e) => void run(e.action))
-
   let last = ''
   let timer = 0
   const flush = () => {
+    window.clearTimeout(timer)
     timer = 0
     const info = buildInfo()
     const json = JSON.stringify(info)
@@ -133,7 +147,11 @@ export function initWidget() {
   const changed = () => {
     if (!timer) timer = window.setTimeout(flush, 1500)
   }
+  // a tap shows its result at once
+  void MaterialMusicWidget.addListener('action', (e) => void run(e.action).then(flush))
   playerStore.subscribe(changed)
+  playlistsStore.subscribe(changed)
+  settingsStore.subscribe(changed)
   libraryStore.subscribe(changed)
   djStore.subscribe(changed)
   changed()

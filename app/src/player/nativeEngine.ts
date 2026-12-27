@@ -56,12 +56,13 @@ function toItem(id: string, dj: boolean): NativeQueueItem {
       id,
       uri: introFiles.get(id) ?? 'https://www.googleapis.com/drive/v3/files/missing?alt=media',
       title: info?.title ?? 'DJ',
-      artist: 'Material Music DJ · intro',
-      album: 'Material Music DJ',
+      artist: 'Your DJ',
+      album: 'Material Music',
       artworkUri: markArt ?? undefined,
       dj: true,
       intro: true,
       volume: info?.gain ?? 0.7,
+      line: info?.line,
     }
   }
   if (isPreviewId(id)) {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widget (Material Symbols Rounded, weight 700: wand_stars) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M 660 -442 559 -280 q -8 14 -23 11 t -19 -18 l -32 -130 -291 288 q -14 15 -33 15 t -33 -15 q -14 -14 -14 -33 t 14 -33 l 290 -289 -132 -32 q -15 -4 -17.5 -19 t 10.5 -24 l 162 -102 -13 -189 q -1 -16 13 -23 t 26 3 l 145 122 176 -71 q 14 -5 25 6 t 6 25 l -72 176 122 146 q 10 12 3.5 26 T 850 -427 l -190 -15 Z M 112 -717 q -7 -6 -7 -16.5 t 7 -17.5 l 58 -58 q 6 -6 16.5 -6 t 17.5 6 l 56 57 q 7 7 7 17 t -7 17 l -58 58 q -7 7 -17 7 t -17 -7 l -56 -57 Z m 449 284 57 -90 107 8 -70 -82 41 -99 -99 40 -83 -70 9 107 -91 57 104 26 25 103 Z m 157 321 -58 -57 q -7 -7 -6.5 -17 t 7.5 -17 l 57 -56 q 6 -7 16.5 -7 t 17.5 7 l 58 57 q 6 7 5.5 17 t -6.5 17 l -57 56 q -7 7 -17 7 t -17 -7 Z M 579 -580 Z" />
+    </group>
+</vector>

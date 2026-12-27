@@ -12,10 +12,13 @@ import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.SweepGradient;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.util.LruCache;
 
@@ -558,6 +561,141 @@ final class WidgetArt {
         c.drawCircle(x, y, 4.5f * k, g);
         p.setColor(accent);
         c.drawCircle(x, y, 2.5f * k, p);
+        out.setDensity(densityOf(k));
+        return out;
+    }
+
+    /* ── The 4×2 player (Dec 2026): the app's current look ───── */
+
+    /** The colour a cover lights the card with: its own hue at an even lightness, grey when it is grey. */
+    static int tintOf(@Nullable Bitmap bm) {
+        if (bm == null) return oklch(0.62, 0.02, 262, 1);
+        Bitmap s = Bitmap.createScaledBitmap(bm, 8, 8, true);
+        double a = 0, b = 0, sum = 0;
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+                double[] lab = oklab(s.getPixel(x, y));
+                double c = Math.hypot(lab[1], lab[2]);
+                a += lab[1] * c;
+                b += lab[2] * c;
+                sum += c;
+            }
+        }
+        if (s != bm) s.recycle();
+        if (sum < 1e-6) return oklch(0.62, 0, 0, 1);
+        double chroma = Math.min(0.16, Math.hypot(a / sum, b / sum));
+        return oklch(0.62, chroma, Math.toDegrees(Math.atan2(b, a)), 1);
+    }
+
+    /** Over the card's shape: the light from the left in `tint` (alpha 0–1) and the 2dp border. */
+    static Bitmap card(float w, float h, float radius, int tint, float alpha, int border, float k) {
+        int W = Math.max(1, Math.round(w * k)), H = Math.max(1, Math.round(h * k));
+        String key = "card" + W + "x" + H + "/" + radius + "/" + tint + ":" + alpha + "/" + border;
+        Bitmap hit = bases.get(key);
+        if (hit != null) return hit;
+        Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        float r = radius * k;
+        int rgb = tint & 0xFFFFFF;
+        RadialGradient g = new RadialGradient(0, 0, 1f, new int[] { (Math.round(alpha * 255) << 24) | rgb, rgb }, null, Shader.TileMode.CLAMP);
+        Matrix m = new Matrix();
+        m.setScale(230 * k, Math.max(150, h) * k);
+        m.postTranslate(44 * k, 40 * k);
+        g.setLocalMatrix(m);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+        p.setShader(g);
+        c.drawRoundRect(new RectF(0, 0, W, H), r, r, p);
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setStyle(Paint.Style.STROKE);
+        line.setStrokeWidth(2 * k);
+        line.setColor(border);
+        c.drawRoundRect(new RectF(k, k, W - k, H - k), r - k, r - k, line);
+        out.setDensity(densityOf(k));
+        bases.put(key, out);
+        return out;
+    }
+
+    /** The app's wavy progress, drawn still: a wave while it plays, flat when paused; frac < 0 = only the grey line. */
+    static Bitmap wave(float widthDp, float frac, boolean wavy, int accent, int rest, float k) {
+        int W = Math.max(1, Math.round(widthDp * k)), H = Math.round(14 * k);
+        Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setStyle(Paint.Style.STROKE);
+        p.setStrokeWidth(4 * k);
+        p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeJoin(Paint.Join.ROUND);
+        float from = 2;
+        if (frac >= 0) {
+            float end = 2 + (widthDp - 4) * Math.min(1, frac);
+            Path wave = new Path();
+            wave.moveTo(2 * k, waveY(2, wavy) * k);
+            for (float x = 2; x < end; ) {
+                x = Math.min(end, x + 1);
+                wave.lineTo(x * k, waveY(x, wavy) * k);
+            }
+            if (end <= 2) wave.lineTo(2.01f * k, waveY(2, wavy) * k);
+            p.setColor(accent);
+            c.drawPath(wave, p);
+            from = end + 8;
+        }
+        if (from < widthDp - 2) {
+            p.setColor(rest);
+            c.drawLine(from * k, 7 * k, (widthDp - 2) * k, 7 * k, p);
+        }
+        out.setDensity(densityOf(k));
+        return out;
+    }
+
+    private static float waveY(float x, boolean wavy) {
+        return wavy ? 7 + 3 * (float) Math.sin(x * Math.PI * 2 / 26) : 7;
+    }
+
+    /** What stands in for the cover while the DJ talks: the blue tile with its voice bars. */
+    static Bitmap djTile(float sizeDp, float radiusDp, float k) {
+        int S = Math.max(1, Math.round(sizeDp * k));
+        Bitmap out = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(S * 0.33f, 0, S * 0.67f, S, 0xFF5B8DFF, 0xFF2B50C0, Shader.TileMode.CLAMP));
+        c.drawRoundRect(new RectF(0, 0, S, S), radiusDp * k, radiusDp * k, p);
+        p.setShader(null);
+        p.setColor(Color.WHITE);
+        float u = S / 60f;
+        float[] bars = { 14, 26, 36, 26, 14 };
+        for (int i = 0; i < bars.length; i++) {
+            float x = (9.5f + i * 9) * u, hh = bars[i] / 2 * u;
+            c.drawRoundRect(new RectF(x, S / 2f - hh, x + 5 * u, S / 2f + hh), 2.5f * u, 2.5f * u, p);
+        }
+        out.setDensity(densityOf(k));
+        return out;
+    }
+
+    /** The DJ button's icon (44dp); while the DJ is on, with its ring in the logo's colours. */
+    static Bitmap djButton(Context ctx, boolean live, int ink, float k) {
+        int S = Math.round(44 * k);
+        Bitmap out = Bitmap.createBitmap(S, S, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        if (live) {
+            Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(3 * k);
+            SweepGradient g = new SweepGradient(S / 2f, S / 2f,
+                new int[] { 0xFF5B8DFF, 0xFF8F8BFF, 0xFFFF8FB8, 0xFF8F8BFF, 0xFF3F6BFF, 0xFF5B8DFF }, new float[] { 0, 0.24f, 0.46f, 0.68f, 0.84f, 1 });
+            Matrix m = new Matrix();
+            m.setRotate(-90, S / 2f, S / 2f); // from the top, as in the app
+            g.setLocalMatrix(m);
+            p.setShader(g);
+            c.drawCircle(S / 2f, S / 2f, 19.5f * k, p);
+        }
+        Drawable icon = ctx.getDrawable(R.drawable.ic_mm_wave);
+        if (icon != null) {
+            int in = Math.round(10 * k);
+            icon = icon.mutate();
+            icon.setTint(ink);
+            icon.setBounds(in, in, S - in, S - in);
+            icon.draw(c);
+        }
         out.setDensity(densityOf(k));
         return out;
     }

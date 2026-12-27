@@ -24,6 +24,12 @@
     <string name="wg_repeat">Repeat</string>
     <string name="wg_shuffle_library">Shuffle library</string>
     <string name="wg_start_dj">Start the DJ</string>
+    <string name="wg_dj">DJ</string>
+    <string name="wg_your_dj">Your DJ</string>
+    <string name="wg_skip_dj">Skip this DJ session</string>
+    <string name="wg_day_mix">Day mix</string>
+    <string name="wg_like">Like</string>
+    <string name="wg_unlike">Unlike</string>
 
     <style name="WgText">
         <item name="android:layout_width">match_parent</item>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- the widget's card: a little of the wallpaper shows through -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="@dimen/wg_radius" />
+    <solid android:color="#E01E1F23" />
+</shape>

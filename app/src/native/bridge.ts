@@ -51,6 +51,8 @@ export interface NativeQueueItem {
   intro?: boolean
   /** player volume while this item plays (DJ voice volume); default 1 */
   volume?: number
+  /** what the DJ says in this intro (the widget shows it) */
+  line?: string
 }
 
 export interface NativePlayerState {
@@ -169,11 +171,14 @@ export interface WidgetInfo {
   songs: number
   /** the "nothing playing" grid after Resume and DJ: Daily Mix 1, a radio, Daily Mix 2, Rediscover */
   picks: WidgetPick[]
+  /** the liked songs around the current one in the queue */
+  liked: string[]
+  theme: 'system' | 'dark' | 'light'
 }
 
 interface MaterialMusicWidgetPlugin {
   setInfo(info: WidgetInfo): Promise<void>
-  /** a widget tap the app performs: open, shuffle, repeat, dj, mix:<id>, radio:<id>, shuffle-all */
+  /** a widget tap the app performs: open, shuffle, repeat, dj, like:<id>, day-mix, mix:<id>, radio:<id>, shuffle-all */
   addListener(event: 'action', cb: (e: { action: string }) => void): Promise<PluginListenerHandle>
 }
 

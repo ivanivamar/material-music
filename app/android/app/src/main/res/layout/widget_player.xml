@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Widget 3×2 / 4×2 (player, the default size): cover (bitmap sized by WidgetRenderer, its glow is
-    in wg_bg), status, title, artist, scrubber, shuffle · prev / play / next.
+    Widget 3×2 / 4×2 (the default size): cover, title and artist (or the DJ's words), the wavy bar, then
+    like · previous · play / pause · next · DJ.
+    Design: the canvas "Material Music", frame "Android widget, 4 × 2". Colours and pictures come from
+    WidgetRenderer (dark or light, like the app); the card's light, border and the wavy bar from WidgetArt.
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/wg_shape"
+    android:background="@drawable/wg_card_dark"
     android:clipToOutline="true">
 
     <ImageView
@@ -20,108 +22,140 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="horizontal"
-        android:padding="16dp">
-
-        <ImageView
-            android:id="@+id/wg_art"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:importantForAccessibility="no" />
+        android:orientation="vertical"
+        android:paddingStart="12dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="8dp">
 
         <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="16dp"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <ImageView
-                    android:id="@+id/wg_eq"
-                    android:layout_width="8.5dp"
-                    android:layout_height="11dp"
-                    android:layout_marginEnd="6dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_wg_eq" />
-
-                <TextView
-                    android:id="@+id/wg_label"
-                    style="@style/WgMono" />
-            </LinearLayout>
-
-            <TextView
-                android:id="@+id/wg_title"
-                style="@style/WgText"
-                android:layout_marginTop="6dp"
-                android:letterSpacing="-0.01"
-                android:textSize="18dp" />
-
-            <TextView
-                android:id="@+id/wg_artist"
-                style="@style/WgText.Muted"
-                android:layout_marginTop="6dp"
-                android:textSize="13dp" />
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1" />
-
-            <!-- 9dp tall in the layout; the bitmap bleeds 6dp up / down and 10dp sideways for the glow -->
             <ImageView
-                android:id="@+id/wg_scrub"
+                android:id="@+id/wg_art"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="-10dp"
-                android:layout_marginTop="-6dp"
-                android:layout_marginEnd="-10dp"
-                android:layout_marginBottom="-6dp"
                 android:importantForAccessibility="no" />
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="-8dp"
-                android:layout_marginTop="6dp"
-                android:layout_marginEnd="-8dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
+                android:layout_marginStart="14dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-                <ImageView
-                    android:id="@+id/wg_shuffle"
-                    style="@style/WgIconBtn"
-                    android:contentDescription="@string/wg_shuffle"
-                    android:src="@drawable/ic_wg_shuffle" />
+                <TextView
+                    android:id="@+id/wg_label"
+                    style="@style/WgText"
+                    android:text="@string/wg_your_dj"
+                    android:textSize="13dp"
+                    android:visibility="gone" />
 
-                <FrameLayout
-                    android:layout_width="0dp"
-                    android:layout_height="1dp"
-                    android:layout_weight="1" />
+                <TextView
+                    android:id="@+id/wg_words"
+                    style="@style/WgText"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:singleLine="false"
+                    android:lineSpacingExtra="2dp"
+                    android:textSize="15dp"
+                    android:visibility="gone" />
 
-                <ImageView
-                    android:id="@+id/wg_prev"
-                    style="@style/WgIconBtn"
-                    android:layout_marginEnd="2dp"
-                    android:contentDescription="@string/wg_prev"
-                    android:src="@drawable/ic_wg_prev" />
+                <TextView
+                    android:id="@+id/wg_title"
+                    style="@style/WgText.Medium"
+                    android:textSize="18sp" />
 
-                <ImageView
-                    android:id="@+id/wg_play"
-                    style="@style/WgPlay" />
-
-                <ImageView
-                    android:id="@+id/wg_next"
-                    style="@style/WgIconBtn"
-                    android:layout_marginStart="2dp"
-                    android:contentDescription="@string/wg_next"
-                    android:src="@drawable/ic_wg_next" />
+                <TextView
+                    android:id="@+id/wg_artist"
+                    style="@style/WgText"
+                    android:layout_marginTop="3dp"
+                    android:textSize="15sp" />
             </LinearLayout>
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/wg_scrub"
+            android:layout_width="match_parent"
+            android:layout_height="14dp"
+            android:layout_marginTop="9dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="5dp"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/wg_like"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="48"
+                android:background="@drawable/wg_tap"
+                android:contentDescription="@string/wg_like"
+                android:paddingTop="10dp"
+                android:paddingBottom="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mm_heart" />
+
+            <ImageView
+                android:id="@+id/wg_prev"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_weight="48"
+                android:background="@drawable/wg_tap"
+                android:contentDescription="@string/wg_prev"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mm_prev" />
+
+            <ImageView
+                android:id="@+id/wg_play"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_weight="72"
+                android:background="@drawable/wg_play_dark_on"
+                android:contentDescription="@string/wg_play"
+                android:paddingTop="7dp"
+                android:paddingBottom="7dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mm_play" />
+
+            <ImageView
+                android:id="@+id/wg_next"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_weight="48"
+                android:background="@drawable/wg_tap"
+                android:contentDescription="@string/wg_next"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mm_next" />
+
+            <ImageView
+                android:id="@+id/wg_dj"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_marginStart="3dp"
+                android:layout_weight="48"
+                android:background="@drawable/wg_tap"
+                android:contentDescription="@string/wg_start_dj"
+                android:paddingTop="0dp"
+                android:paddingBottom="0dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mm_wave" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

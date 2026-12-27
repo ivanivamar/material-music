@@ -28,7 +28,7 @@ import java.util.concurrent.Executors;
 /**
  * The home screen "Now playing" widget (design_handoff_android_widget).
  *
- * Drawing: MaterialMusicPlaybackService asks for an update on every player change (and every 30 s while
+ * Drawing: MaterialMusicPlaybackService asks for an update on every player change (and every 15 s while
  * playing, for the progress line); the app asks when its info changes (MaterialMusicWidgetPlugin). The
  * player is read on the main thread, then WidgetRenderer builds the views on BG (covers, blur).
  *
@@ -108,7 +108,7 @@ public class MaterialMusicWidget extends AppWidgetProvider {
 
     /* ── Pending intents ─────────────────────────────── */
 
-    /** A tap handled here (play / pause, prev, next, jump, resume, app:…). */
+    /** A tap handled here (play / pause, prev, next, dj-skip, jump, resume, app:…). */
     static PendingIntent command(Context ctx, String cmd, int index, @Nullable String id) {
         Intent i = new Intent(ctx, MaterialMusicWidget.class)
             .setAction(ACTION_COMMAND)
@@ -181,6 +181,9 @@ public class MaterialMusicWidget extends AppWidgetProvider {
                     p.seekToPrevious();
                     if (p.getPlaybackState() == Player.STATE_IDLE) p.prepare();
                 }
+                break;
+            case "dj-skip":
+                if (loaded) svc.skipSession();
                 break;
             case "jump": {
                 int index = intent.getIntExtra(EXTRA_INDEX, -1);

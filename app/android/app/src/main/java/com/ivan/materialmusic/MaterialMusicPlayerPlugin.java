@@ -382,6 +382,8 @@ public class MaterialMusicPlayerPlugin extends Plugin {
             extras.putBoolean(MaterialMusicPlaybackService.EXTRA_DJ, true);
             extras.putBoolean(MaterialMusicPlaybackService.EXTRA_INTRO, o.optBoolean("intro", false));
             extras.putFloat(MaterialMusicPlaybackService.EXTRA_VOLUME, (float) Math.max(0, Math.min(1, o.optDouble("volume", 1.0))));
+            String line = o.optString("line", "");
+            if (!line.isEmpty()) extras.putString(MaterialMusicPlaybackService.EXTRA_LINE, line);
             meta.setExtras(extras);
         }
         return new MediaItem.Builder()

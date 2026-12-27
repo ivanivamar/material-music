@@ -3,6 +3,7 @@ package com.ivan.materialmusic;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
@@ -34,8 +35,8 @@ import java.util.Map;
  * Android 12+ gives the sizes the launcher may show (portrait / landscape): one layout per size.
  * Earlier versions: the portrait size (min width × max height).
  *
- * The handoff's heart / like button is left out on purpose (Material Music has no liked songs, see the
- * plan's Decisions): the player has Shuffle in its place, player + queue has Repeat.
+ * The player size (4×2, the one in use) has the app's current look, dark or light (Dec 2026: player(),
+ * idlePlayer()); the other sizes still have the first design, without a like button.
  */
 final class WidgetRenderer {
     private static final int TEXT = 0xFFEDEDED, TEXT2 = 0xFFBDBDBD, MUTED = 0xFF8A8A8E, FAINT = 0xFF55555A;
@@ -186,26 +187,122 @@ final class WidgetRenderer {
         return v;
     }
 
+    /** The colours of the 4×2 player: the app's, dark or light. */
+    private static final class Look {
+        final boolean light;
+        final int ink, quiet, dim, blue, rest, onPlay, border;
+        final float glow;
+
+        Look(R2 r) {
+            String t = r.m.info.theme;
+            int night = r.ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+            light = "light".equals(t) || ("system".equals(t) && night != Configuration.UI_MODE_NIGHT_YES);
+            ink = light ? 0xFF1C1C1F : 0xFFF1F2F4;
+            quiet = light ? 0xFF4B4E57 : 0xFFB4B7BF;
+            dim = light ? 0x591C1C1F : 0x59F1F2F4;
+            blue = light ? 0xFF1757C9 : 0xFF9DBDFF;
+            rest = light ? 0xFF858B98 : 0xFF747883;
+            onPlay = light ? 0xFF0B3F84 : 0xFFFFFFFF;
+            border = light ? 0x29284682 : 0x29FFFFFF;
+            glow = light ? 0.3f : 0.5f;
+        }
+    }
+
+    /** The card itself: its shape, the light in `tint` and the border. */
+    private static void card(RemoteViews v, R2 r, Look l, int tint, float glow) {
+        v.setInt(android.R.id.background, "setBackgroundResource", l.light ? R.drawable.wg_card_light : R.drawable.wg_card_dark);
+        v.setImageViewBitmap(R.id.wg_bg, WidgetArt.card(r.w, r.h, radiusDp(r.ctx), tint, glow, l.border, fine(r)));
+    }
+
+    /** px per dp for thin lines: the screen's own, up to 3 */
+    private static float fine(R2 r) {
+        return Math.min(r.ctx.getResources().getDisplayMetrics().density, 3f);
+    }
+
+    /** 3–4 columns, 2 rows: cover, title and artist, the wavy bar, like · previous · play · next · DJ. */
     private static RemoteViews player(R2 r) {
         RemoteViews v = new RemoteViews(r.ctx.getPackageName(), R.layout.widget_player);
-        // cover: the full inner height, square — but leave the right column room for its controls
-        float cover = Math.max(48, Math.min(r.h - 32, r.w - 32 - 16 - 176));
-        WidgetArt.Bg bg = bg(r);
-        bg.gx = 16;
-        bg.gy = 16;
-        bg.gs = cover;
-        bg.glow = glowOf(r);
-        background(v, r, bg);
-        v.setImageViewBitmap(R.id.wg_art, WidgetArt.cover(r.art, cover, 14, r.on ? 1f : 0.62f, r.k));
-        label(v, r, false);
+        Look l = new Look(r);
+        WidgetState.Now n = r.m.now;
+        boolean talk = n.intro;
+        // the cover takes what the bar and the buttons leave
+        float cover = Math.max(36, Math.min(96, r.h - 92));
+        card(v, r, l, talk ? 0xFF3D6AE0 : WidgetArt.tintOf(r.art), r.on ? l.glow : l.glow / 2);
+        v.setImageViewBitmap(R.id.wg_art, talk ? WidgetArt.djTile(cover, cover * 0.28f, r.k) : WidgetArt.cover(r.art, cover, cover * 0.28f, 1f, r.k));
+
+        v.setViewVisibility(R.id.wg_label, talk ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.wg_words, talk ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.wg_title, talk ? View.GONE : View.VISIBLE);
+        v.setViewVisibility(R.id.wg_artist, talk ? View.GONE : View.VISIBLE);
+        v.setTextViewText(R.id.wg_words, n.line.isEmpty() ? n.cur.title : n.line);
         texts(v, r);
-        float col = r.w - 32 - cover - 16;
-        v.setImageViewBitmap(R.id.wg_scrub, WidgetArt.scrubber(col, r.m.now.fraction(), r.accent, r.accentGlow, r.k));
+        v.setTextColor(R.id.wg_label, l.quiet);
+        v.setTextColor(R.id.wg_words, l.ink);
+        v.setTextColor(R.id.wg_title, l.ink);
+        v.setTextColor(R.id.wg_artist, l.quiet);
+
+        v.setImageViewBitmap(R.id.wg_scrub, WidgetArt.wave(r.w - 24, talk ? -1 : n.fraction(), r.on, l.blue, l.rest, fine(r)));
+
+        boolean liked = r.m.info.liked.contains(n.cur.id);
+        boolean likeable = !talk && !n.cur.id.startsWith("pv:"); // Discovery's previews aren't in the library
+        v.setImageViewResource(R.id.wg_like, liked ? R.drawable.ic_mm_heart_fill : R.drawable.ic_mm_heart);
+        v.setInt(R.id.wg_like, "setColorFilter", !likeable ? l.dim : liked ? l.blue : l.ink);
+        v.setContentDescription(R.id.wg_like, r.ctx.getString(liked ? R.string.wg_unlike : R.string.wg_like));
+        v.setOnClickPendingIntent(R.id.wg_like, likeable ? app(r, "like:" + n.cur.id) : MaterialMusicWidget.openApp(r.ctx, "open"));
+
+        v.setInt(R.id.wg_prev, "setColorFilter", l.ink);
+        v.setInt(R.id.wg_next, "setColorFilter", l.ink);
         transport(v, r);
-        playButton(v, r);
-        shuffle(v, r);
+        v.setImageViewResource(R.id.wg_play, r.on ? R.drawable.ic_mm_pause : R.drawable.ic_mm_play);
+        v.setInt(R.id.wg_play, "setBackgroundResource", r.on
+            ? (l.light ? R.drawable.wg_play_light_on : R.drawable.wg_play_dark_on)
+            : (l.light ? R.drawable.wg_play_light_off : R.drawable.wg_play_dark_off));
+        v.setInt(R.id.wg_play, "setColorFilter", l.onPlay);
+        v.setContentDescription(R.id.wg_play, r.ctx.getString(r.on ? R.string.wg_pause : R.string.wg_play));
+        v.setOnClickPendingIntent(R.id.wg_play, MaterialMusicWidget.command(r.ctx, "toggle", -1, null));
+
+        // like in the app: starts the DJ, or skips to its next session
+        v.setImageViewBitmap(R.id.wg_dj, WidgetArt.djButton(r.ctx, r.dj, l.ink, fine(r)));
+        v.setContentDescription(R.id.wg_dj, r.ctx.getString(r.dj ? R.string.wg_skip_dj : R.string.wg_start_dj));
+        v.setOnClickPendingIntent(R.id.wg_dj, r.dj ? MaterialMusicWidget.command(r.ctx, "dj-skip", -1, null) : app(r, "dj"));
         v.setOnClickPendingIntent(android.R.id.background, MaterialMusicWidget.openApp(r.ctx, "open"));
         return v;
+    }
+
+    /** The same size with nothing playing: carry on with the last song; the DJ, the Day mix, shuffle the library. */
+    private static RemoteViews idlePlayer(R2 r, @Nullable WidgetState.Resume res, PendingIntent resume) {
+        RemoteViews v = new RemoteViews(r.ctx.getPackageName(), R.layout.widget_idle_player);
+        Look l = new Look(r);
+        Bitmap art = res != null ? WidgetArt.load(r.ctx, res.art) : null;
+        float cover = Math.max(36, Math.min(96, r.h - 88));
+        card(v, r, l, WidgetArt.tintOf(art), l.glow / 2);
+        v.setImageViewBitmap(R.id.wg_art, art != null ? WidgetArt.cover(art, cover, cover * 0.28f, 1f, r.k) : WidgetArt.djTile(cover, cover * 0.28f, r.k));
+        String title = res == null ? "" : !res.title.isEmpty() ? res.title : res.album;
+        v.setTextViewText(R.id.wg_title, title.isEmpty() ? "Material Music" : title);
+        v.setTextViewText(R.id.wg_artist, res == null ? "Tap to open" : res.positionMs > 0 ? "Carry on from " + time(res.positionMs) : "Carry on");
+        v.setTextColor(R.id.wg_title, l.ink);
+        v.setTextColor(R.id.wg_artist, l.quiet);
+        v.setInt(R.id.wg_play, "setBackgroundResource", l.light ? R.drawable.wg_play_light_big : R.drawable.wg_play_dark_big);
+        v.setInt(R.id.wg_play, "setColorFilter", l.onPlay);
+        v.setOnClickPendingIntent(R.id.wg_play, resume);
+        chip(v, l, R.id.wg_dj, R.id.wg_dj_icon, R.id.wg_dj_text, l.light ? R.drawable.wg_chip_light_l : R.drawable.wg_chip_dark_l, app(r, "dj"));
+        chip(v, l, R.id.wg_mix, R.id.wg_mix_icon, R.id.wg_mix_text, l.light ? R.drawable.wg_chip_light_m : R.drawable.wg_chip_dark_m, app(r, "day-mix"));
+        chip(v, l, R.id.wg_shuffle, R.id.wg_shuffle_icon, R.id.wg_shuffle_text, l.light ? R.drawable.wg_chip_light_r : R.drawable.wg_chip_dark_r, app(r, "shuffle-all"));
+        v.setOnClickPendingIntent(android.R.id.background, MaterialMusicWidget.openApp(r.ctx, null));
+        return v;
+    }
+
+    private static void chip(RemoteViews v, Look l, int id, int icon, int text, int bg, PendingIntent tap) {
+        v.setInt(id, "setBackgroundResource", bg);
+        v.setInt(icon, "setColorFilter", l.ink);
+        v.setTextColor(text, l.ink);
+        v.setOnClickPendingIntent(id, tap);
+    }
+
+    /** 1:36, 1:02:05 */
+    private static String time(long ms) {
+        long s = Math.max(0, ms / 1000), h = s / 3600;
+        return h > 0 ? String.format(Locale.US, "%d:%02d:%02d", h, (s / 60) % 60, s % 60) : String.format(Locale.US, "%d:%02d", s / 60, s % 60);
     }
 
     private static RemoteViews tall(R2 r) {
@@ -253,6 +350,7 @@ final class WidgetRenderer {
         WidgetState.Resume res = r.m.resume;
         String album = res != null && !res.album.isEmpty() ? res.album : null;
         PendingIntent resume = res != null ? MaterialMusicWidget.command(r.ctx, "resume", -1, null) : MaterialMusicWidget.openApp(r.ctx, null);
+        if (r.cols >= 3 && r.rows == 2) return idlePlayer(r, res, resume);
         WidgetArt.Bg bg = bg(r);
         RemoteViews v;
         if (r.cols == 1) {

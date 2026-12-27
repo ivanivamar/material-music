@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widget (Material Symbols Rounded, weight 700: pause-fill) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M 637.65 -154 q -39.05 0 -66.85 -27.91 Q 543 -209.81 543 -249 v -462 q 0 -39.19 27.82 -67.09 Q 598.63 -806 637.69 -806 h 55 q 39.06 0 66.69 27.91 Q 787 -750.19 787 -711 v 462 q 0 39.19 -27.64 67.09 Q 731.71 -154 692.65 -154 h -55 Z m -370 0 q -39.05 0 -66.85 -27.91 Q 173 -209.81 173 -249 v -462 q 0 -39.19 27.82 -67.09 Q 228.63 -806 267.69 -806 h 55 q 39.06 0 66.69 27.91 Q 417 -750.19 417 -711 v 462 q 0 39.19 -27.64 67.09 Q 361.71 -154 322.65 -154 h -55 Z" />
+    </group>
+</vector>

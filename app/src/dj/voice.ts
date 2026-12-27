@@ -322,12 +322,12 @@ export const djVoice = {
     }
     return f
   },
-  /** Android: the DJ mark as a PNG file (lock-screen art), once. */
+  /** Android: the DJ's picture as a PNG file (media notification and lock screen), once. */
   nativeArt: (() => {
     let p: Promise<string | null> | null = null
     return () =>
       (p ??= markPng()
-        .then((png) => (png ? MaterialMusicPlayer.putFile({ name: 'dj-mark.png', base64: png.slice(png.indexOf(',') + 1) }) : null))
+        .then((png) => (png ? MaterialMusicPlayer.putFile({ name: 'dj-tile.png', base64: png.slice(png.indexOf(',') + 1) }) : null))
         .then((r) => r?.uri ?? null)
         .catch(() => null))
   })(),
