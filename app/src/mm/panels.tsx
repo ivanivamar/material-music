@@ -419,11 +419,9 @@ function Devices() {
       go: () => syncStore.playOn(d.id),
     })),
   ]
-  const at = rows.findIndex((r) => r.on)
   return (
     <Panel label="Play on" origin="81%">
       <div className="dv" role="radiogroup" aria-label="Devices">
-        <span className="dvi" style={{ transform: `translateY(${at * 72}px)` }} />
         {rows.map((d) => {
           const wait = conn === d.id
           const on = d.on && !conn
