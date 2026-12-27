@@ -152,8 +152,27 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .gsg button.on { background: var(--ddv); }
 .gch .mm-noimg { width: 32px; height: 32px; border-radius: 16px; }
 .app .gch > button.pic:first-child { padding-left: 6px; }
-/* three on a bill: closer together, in the same width */
-.gpc:has(button:nth-child(3)) button + button { margin-left: -40px; }
+/* three or more on a bill, in the same width: smaller pictures, each cut out around the next so none runs into another */
+.gpc.many :is(button, img, button > span, .mm-noimg), .gmo { width: 44px; height: 44px; border-radius: 22px; flex: none; }
+.gpc.many button > span { font-size: 17px; }
+.gpc.many button + button, .gpc.many button + .gmo { margin-left: -16px; }
+.gpc.many button:not(:last-child) { mask: radial-gradient(circle at 50px 50%, #0000 24.5px, #000 25px); }
+.gpc.many button:not(:last-child):hover { transform: none; }
+.gmo { display: grid; place-items: center; background: var(--sel); color: var(--ink); font-size: 16px; }
+/* the phone: four places, two by two */
+.phone .gpc.many { width: 76px; flex: none; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.phone .gpc.many :is(button, img, button > span, .mm-noimg), .phone .gmo { width: 36px; height: 36px; border-radius: 18px; }
+.phone .gpc.many button > span, .phone .gmo { font-size: 14px; }
+.phone .gpc.many button + button, .phone .gpc.many button + .gmo { margin-left: 0; }
+.phone .gpc.many button:not(:last-child) { mask: none; }
+.gns { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gns .gnm { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+/* a covered circle keeps its letter in the part you can see */
+.gpc button:not(:last-child) > span { box-sizing: border-box; padding-right: 22px; }
+.gpc.many button:not(:last-child) > span { padding-right: 14px; }
+.phone .gpc button:not(:last-child) > span { padding-right: 32px; }
+.phone .gpc.many button > span { padding-right: 0 !important; }
+.gtx h3 .gns, .phone .gn2 .gns { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
 
 /* ── upload ── */
 .urw.dim .mm-uc { opacity: .5; }

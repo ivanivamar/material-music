@@ -311,24 +311,33 @@ function useShow(s: Show) {
   }
 }
 
-const Names = ({ s }: { s: Show }) =>
-  s.acts.map((a, i) => (
-    <span key={a.id ?? a.name} style={{ display: 'contents' }}>
-      {a.id ? (
-        <button type="button" className="arl gnm" onClick={() => go(artistHref(a.id!))}>
-          {a.name}
-        </button>
-      ) : (
-        <span className="gnm">{a.name}</span>
-      )}
-      {i < s.acts.length - 1 && <span style={{ whiteSpace: 'pre' }}>, </span>}
-    </span>
-  ))
+/** The bill in one text that ends in "…" when it's long: never a row of shortened names */
+const Names = ({ s }: { s: Show }) => (
+  <span className="gns" title={s.acts.length > 2 ? whoText(s.acts) : undefined}>
+    {s.acts.map((a, i) => (
+      <span key={a.id ?? a.name}>
+        {a.id ? (
+          <button type="button" className="arl gnm" onClick={() => go(artistHref(a.id!))}>
+            {a.name}
+          </button>
+        ) : (
+          <span className="gnm">{a.name}</span>
+        )}
+        {i < s.acts.length - 1 && ', '}
+      </span>
+    ))}
+  </span>
+)
 
 function Faces({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }) {
+  const phone = useIsPhone()
+  // the desktop has room for three small pictures, the phone for four; the last place counts the rest
+  const room = phone ? 4 : 3
+  const n = s.acts.length
+  const shown = s.acts.slice(0, n > room ? room - 1 : room)
   return (
-    <div className="gpc">
-      {s.acts.slice(0, 3).map((a) => {
+    <div className={n > 2 ? 'gpc many' : 'gpc'}>
+      {shown.map((a) => {
         const pic = actPic(c, a)
         return (
           <button key={a.id ?? a.name} type="button" onClick={() => (a.id ? go(artistHref(a.id)) : onEdit())} aria-label={a.name} title={a.name}>
@@ -336,6 +345,11 @@ function Faces({ s, c, onEdit }: { s: Show; c: Catalogue; onEdit: () => void }) 
           </button>
         )
       })}
+      {n > room && (
+        <span className="gmo" title={whoText(s.acts.slice(room - 1))}>
+          +{n - shown.length}
+        </span>
+      )}
     </div>
   )
 }
