@@ -16,8 +16,9 @@ const LOGO = [
   [255, 143, 184],
   [255, 194, 122],
 ]
-/** a press: how strong, how far (px), how wide (px) and how fast (px per ms) its wave is */
-const WAVE = { a: 0.55, far: 360, wide: 64, speed: 0.55 }
+/** a press: how strong, how far (px), how wide (px) and how fast (px per ms) its wave is. It leaves from the
+ *  mouse: the light there dims while it does, or the ring would only be seen once it is out of the light */
+const WAVE = { a: 0.95, far: 290, wide: 56, speed: 0.42 }
 const CALM = 'button, a, input, h1, h2, h3, p, .pill, .srow, .mtx, [role=row]'
 
 type Area = [number, number, number, number]
@@ -44,6 +45,7 @@ function run(cv: HTMLCanvasElement, dark: boolean) {
   let y = 0
   let s = 0
   let want = 0
+  let dim = 1
   let waves: { x: number; y: number; r: number; a: number }[] = []
   let drawn: Area | null = null
 
@@ -73,7 +75,7 @@ function run(cv: HTMLCanvasElement, dark: boolean) {
         const dx = i - x
         const dy = j - y
         const d = Math.hypot(dx, dy) || 1
-        const near = s > 0.01 && d < REACH ? (1 - d / REACH) ** 1.6 * s : 0
+        const near = s > 0.01 && d < REACH ? (1 - d / REACH) ** 1.6 * s * dim : 0
         let p = near
         let ux = dx / d
         let uy = dy / d
@@ -81,11 +83,11 @@ function run(cv: HTMLCanvasElement, dark: boolean) {
           const e = Math.hypot(i - v.x, j - v.y) || 1
           const q = 1 - Math.abs(e - v.r) / WAVE.wide
           if (q <= 0 || q * q * v.a <= p) continue
-          p = q * q * v.a
+          p = Math.max(near, q * q * v.a)
           ux = (i - v.x) / e
           uy = (j - v.y) / e
         }
-        if (p > 0.015) lit.push([i + ux * p * 9, j + uy * p * 9, p, p > near ? i / W : 0.5 + dx / REACH / 1.5])
+        if (p > 0.015) lit.push([i + ux * p * 9, j + uy * p * 9, p, 0.5 + (i - (waves.at(-1)?.x ?? x)) / REACH / 1.5])
         else {
           g.moveTo(i + 1.1, j)
           g.arc(i, j, 1.1, 0, 6.3)
@@ -124,10 +126,11 @@ function run(cv: HTMLCanvasElement, dark: boolean) {
     s += (want - s) * (1 - 0.9 ** (dt / 16))
     for (const v of waves) {
       v.r += dt * WAVE.speed
-      v.a = WAVE.a * Math.max(0, 1 - v.r / WAVE.far)
+      v.a = WAVE.a * Math.max(0, 1 - v.r / WAVE.far) ** 1.4
     }
     waves = waves.filter((v) => v.a > 0.02)
-    const busy = waves.length > 0 || Math.abs(want - s) > 0.01 || Math.hypot(mx - x, my - y) > 0.3
+    dim += (1 - 0.85 * Math.max(0, ...waves.map((v) => v.a / WAVE.a)) - dim) * (1 - 0.74 ** (dt / 16))
+    const busy = waves.length > 0 || dim < 0.99 || Math.abs(want - s) > 0.01 || Math.hypot(mx - x, my - y) > 0.3
     if (!busy && !want) s = 0
     draw(false)
     raf = busy ? requestAnimationFrame(step) : 0

@@ -190,7 +190,7 @@ function Page({ c }: { c: Catalogue }) {
         </header>
         {alert}
         {ok && (
-          <div className="pfl">
+          <div className="pfl flt" role="group" aria-label="Filters">
             {locChip(22)}
             {mine && filters}
           </div>
@@ -249,7 +249,7 @@ function Page({ c }: { c: Catalogue }) {
       </div>
       {alert}
       {ok && mine && (
-        <div role="group" aria-label="Filters" style={sx('display: flex; gap: 12px; margin-top: 32px')}>
+        <div className="flt" role="group" aria-label="Filters" style={sx('display: flex; gap: 12px; margin-top: 32px')}>
           {filters}
         </div>
       )}

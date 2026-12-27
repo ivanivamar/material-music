@@ -99,7 +99,7 @@ export function DiscoveryPage({ c, mix }: { c: Catalogue; mix: DiscoveryMix | nu
         )
       ) : (
         <>
-          <div className={phone ? 'pfl' : 'mfl'} role="group" aria-label="Filters" style={phone ? { marginTop: 14 } : undefined}>
+          <div className={phone ? 'pfl flt' : 'mfl flt'} role="group" aria-label="Filters" style={phone ? { marginTop: 14 } : undefined}>
             {(
               [
                 ['all', 'All', all.length],

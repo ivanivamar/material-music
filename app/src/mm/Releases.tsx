@@ -187,7 +187,7 @@ function Page({ c }: { c: Catalogue }) {
         </header>
         {alerts}
         {filters && (
-          <div className="pfl" role="group" aria-label="Filters">
+          <div className="pfl flt" role="group" aria-label="Filters">
             {chip('all', 'All')}
             {chip('album', 'Albums')}
             {chip('short', 'Singles and EPs')}
@@ -244,7 +244,7 @@ function Page({ c }: { c: Catalogue }) {
       </div>
       {alerts}
       {filters && (
-        <div role="group" aria-label="Filters" style={sx('display: flex; gap: 12px; margin-top: 32px')}>
+        <div className="flt" role="group" aria-label="Filters" style={sx('display: flex; gap: 12px; margin-top: 32px')}>
           {chip('all', 'All')}
           {chip('album', 'Albums')}
           {chip('short', 'Singles and EPs')}
