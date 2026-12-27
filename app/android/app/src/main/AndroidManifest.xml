@@ -48,6 +48,15 @@
                 android:resource="@xml/material_music_widget_info" />
         </receiver>
 
+        <!-- The app updating itself: the installer's answer, and back again once the new version is in -->
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Offline downloads (phase D): WorkManager's foreground service runs DownloadWorker -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
@@ -74,4 +83,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- installing its own updates (AppUpdate.java) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 </manifest>

@@ -29,6 +29,15 @@ interface MaterialMusicNativePlugin {
   appInfo(): Promise<NativeAppInfo>
   /** Open a URL outside the app (browser / downloads), e.g. the APK of an update. */
   openUrl(opts: { url: string }): Promise<void>
+  /** App updates (AppUpdate.java): the version already downloaded (0 = none), mobile data?, may the app install? */
+  updateInfo(): Promise<{ ready: number; metered: boolean; allowed: boolean }>
+  /** Resolves when the APK is on the phone. */
+  downloadUpdate(opts: { url: string; versionCode: number }): Promise<void>
+  /** started = false: Android's settings opened first, to allow installs. When it works, the app is closed. */
+  installUpdate(opts: { versionCode: number }): Promise<{ started: boolean }>
+  addListener(event: 'updateProgress', cb: (e: { percent: number }) => void): Promise<PluginListenerHandle>
+  /** it didn't install; no message = the person said no */
+  addListener(event: 'updateEnded', cb: (e: { message?: string }) => void): Promise<PluginListenerHandle>
 }
 
 export const MaterialMusicNative = registerPlugin<MaterialMusicNativePlugin>('MaterialMusicNative')

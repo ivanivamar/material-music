@@ -12,7 +12,7 @@ import { focusLibrarySearch } from '../state/search'
 import { sessionStore, useSession } from '../state/session'
 import { useIsPhone } from '../state/viewport'
 import { appUpdate, usePwa } from '../lib/pwa'
-import { nativeUpdates, useNativeUpdates } from '../native/updates'
+import { updateMessage, useNativeUpdates } from '../native/updates'
 import { ActionHost } from '../actions/ActionHost'
 import { ArtistPickerHost } from '../components/ArtistPicker'
 import { djStore } from '../state/dj'
@@ -223,18 +223,22 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     return () => toast.dismiss(id)
   }, [updateReady, toast])
 
-  // Android: a newer APK is on GitHub Releases.
-  const apk = useNativeUpdates().available
+  // Android: a newer version; one message that says where it stands (native/updates.ts)
+  const news = updateMessage(useNativeUpdates())
+  const newsRef = useRef(news)
+  newsRef.current = news
+  const newsId = useRef<number | null>(null)
+  const newsKey = news?.key
   useEffect(() => {
-    if (!apk) return
-    const id = toast.show({
-      icon: 'download',
-      text: `Material Music ${apk.versionName} is available.`,
-            action: { label: 'Install', onClick: () => nativeUpdates.install() },
-      duration: 0,
-    })
+    const n = newsRef.current
+    if (!n) return
+    const id = toast.show({ icon: 'download', text: n.text, action: n.action, duration: 0 })
+    newsId.current = id
     return () => toast.dismiss(id)
-  }, [apk, toast])
+  }, [newsKey, toast])
+  useEffect(() => {
+    if (news && newsId.current !== null) toast.update(newsId.current, { text: news.text })
+  }, [news?.text, toast]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Session expired while the shell is up: keep browsing the cached library, offer one-click sign-in.
   const expiredToast = useRef<number | null>(null)

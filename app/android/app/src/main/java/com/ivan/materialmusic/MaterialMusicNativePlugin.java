@@ -2,6 +2,7 @@ package com.ivan.materialmusic;
 
 import android.app.Activity;
 import android.app.PendingIntent;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -10,6 +11,7 @@ import android.os.Build;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.IntentSenderRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.Nullable;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -42,11 +44,15 @@ public class MaterialMusicNativePlugin extends Plugin {
     private static final String DRIVE_SCOPE = "https://www.googleapis.com/auth/drive"; // same as app/src/config.ts
 
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    /** app updates have their own thread: a download can take a while */
+    private final ExecutorService updates = Executors.newSingleThreadExecutor();
+    @Nullable private static volatile MaterialMusicNativePlugin current;
     private ActivityResultLauncher<IntentSenderRequest> consentLauncher;
     private PluginCall consentCall;
 
     @Override
     public void load() {
+        current = this;
         // Registered while the activity is being created (required by the Activity Result API).
         consentLauncher = getActivity().registerForActivityResult(
             new ActivityResultContracts.StartIntentSenderForResult(),
@@ -128,6 +134,92 @@ public class MaterialMusicNativePlugin extends Plugin {
         }
     }
 
+    /* ── App updates (AppUpdate.java) ────────────────── */
+
+    /** → { ready: versionCode already downloaded (0 = none), metered, allowed } */
+    @PluginMethod
+    public void updateInfo(PluginCall call) {
+        updates.execute(() -> {
+            JSObject out = new JSObject();
+            out.put("ready", AppUpdate.ready(getContext()));
+            out.put("metered", AppUpdate.metered(getContext()));
+            out.put("allowed", AppUpdate.allowed(getContext()));
+            call.resolve(out);
+        });
+    }
+
+    /** { url, versionCode } — resolves when the APK is on the phone; "updateProgress" { percent } meanwhile. */
+    @PluginMethod
+    public void downloadUpdate(PluginCall call) {
+        String url = call.getString("url");
+        Integer code = call.getInt("versionCode");
+        if (url == null || code == null) {
+            call.reject("No update.");
+            return;
+        }
+        updates.execute(() -> {
+            try {
+                AppUpdate.download(getContext(), url, code, percent -> {
+                    JSObject o = new JSObject();
+                    o.put("percent", percent);
+                    notifyListeners("updateProgress", o);
+                });
+                call.resolve();
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : "The download failed.", e);
+            }
+        });
+    }
+
+    /**
+     * { versionCode } → { started }: false when Android's settings opened first, to allow installs.
+     * The app is closed when it works; "updateEnded" { message } when it doesn't (null: the person said no).
+     */
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        Integer code = call.getInt("versionCode");
+        if (code == null) {
+            call.reject("No update.");
+            return;
+        }
+        JSObject out = new JSObject();
+        if (!AppUpdate.allowed(getContext())) {
+            show(getContext(), AppUpdate.allowPage(getContext()));
+            out.put("started", false);
+            call.resolve(out);
+            return;
+        }
+        updates.execute(() -> {
+            try {
+                AppUpdate.install(getContext(), code);
+                out.put("started", true);
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject(e.getMessage() != null ? e.getMessage() : "The update couldn't be installed.", e);
+            }
+        });
+    }
+
+    /** One of Android's own screens, from the app when it's open. */
+    static void show(Context ctx, Intent intent) {
+        MaterialMusicNativePlugin p = current;
+        Activity a = p != null ? p.getActivity() : null;
+        try {
+            if (a != null) a.startActivity(intent);
+            else ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            updateEnded("Android couldn't open its installer.");
+        }
+    }
+
+    static void updateEnded(@Nullable String message) {
+        MaterialMusicNativePlugin p = current;
+        if (p == null) return;
+        JSObject o = new JSObject();
+        o.put("message", message);
+        p.notifyListeners("updateEnded", o);
+    }
+
     /** { url } — open in the browser (e.g. the APK of an update). */
     @PluginMethod
     public void openUrl(PluginCall call) {
@@ -175,5 +267,7 @@ public class MaterialMusicNativePlugin extends Plugin {
     @Override
     protected void handleOnDestroy() {
         io.shutdown();
+        updates.shutdown();
+        if (current == this) current = null;
     }
 }

@@ -6,7 +6,7 @@ import type { DjType } from '../dj/engine'
 import { APP_VERSION, appUpdate, usePwa } from '../lib/pwa'
 import { localFolder, useLocalFolder } from '../lib/localFolder'
 import { isNative } from '../native/bridge'
-import { nativeUpdates, useNativeUpdates } from '../native/updates'
+import { nativeUpdates, updateMessage, useNativeUpdates } from '../native/updates'
 import { go, href } from '../shell/routes'
 import { checkDrive } from '../state/checkDrive'
 import { buildShows } from '../state/concertViews'
@@ -371,7 +371,8 @@ function useSections(openCity: () => void): Section[] {
       setLooking('failed')
     }
   }
-  const versionText = ready ? (isNative ? `${apk.available!.versionName} is ready to install` : 'A new version is ready') : { '': version, now: 'Looking for a newer version…', none: 'You have the latest version', found: 'Getting the new version…', failed: 'Couldn’t look for a newer version. Check your connection' }[looking]
+  const news = isNative ? updateMessage(apk) : null
+  const versionText = ready ? (isNative ? (news?.text ?? `Downloading the update, ${apk.percent}%`) : 'A new version is ready') : { '': version, now: 'Looking for a newer version…', none: 'You have the latest version', found: 'Getting the new version…', failed: 'Couldn’t look for a newer version. Check your connection' }[looking]
 
   return [
     {
@@ -710,9 +711,9 @@ function useSections(openCity: () => void): Section[] {
           title: isNative && apk.current ? `Material Music ${apk.current.versionName}` : 'Material Music',
           text: versionText,
           find: 'version update',
-          button: ready ? (isNative ? 'Install' : 'Reload') : 'Check for updates',
-          busy: !ready && (looking === 'now' || looking === 'found'),
-          onClick: () => (ready ? void (isNative ? nativeUpdates.install() : appUpdate.apply()) : void look()),
+          button: ready ? (isNative ? (news?.action?.label ?? 'Install') : 'Reload') : 'Check for updates',
+          busy: ready ? isNative && !news?.action : looking === 'now' || looking === 'found',
+          onClick: () => (ready ? void (isNative ? news?.action?.onClick() : appUpdate.apply()) : void look()),
         },
         pwa.canInstall && !pwa.installed && !isNative && { id: 'pwa', title: 'Install as an app', text: 'Its own window and icon, and it opens faster', find: 'pwa desktop', button: 'Install', onClick: () => void appUpdate.install() },
         !isNative && {
