@@ -17,6 +17,7 @@ import { artistInfos } from '../state/views'
 import { Chip, Pb, Sym, Thumb, cx, sx, type Pic } from './kit'
 import { startDj } from './panels'
 import { artPic, playlistPic } from './pics'
+import { useOutside } from './outside'
 
 type Kind = 'art' | 'alb' | 'song' | 'pl'
 const NAMES: Record<Kind, string> = { art: 'Artists', alb: 'Albums', song: 'Songs', pl: 'Playlists' }
@@ -277,12 +278,7 @@ export function SearchField() {
     input.current?.focus()
     input.current?.select()
   }, [focusTick])
-  useEffect(() => {
-    if (!s.open) return
-    const away = (e: Event) => !box.current?.contains(e.target as Node) && s.setOpen(false)
-    document.addEventListener('mousedown', away)
-    return () => document.removeEventListener('mousedown', away)
-  }, [s.open])
+  useOutside(s.open, (el) => !!box.current?.contains(el), () => s.setOpen(false))
   return (
     <form className="sbox" role="search" ref={box} onSubmit={(e) => e.preventDefault()}>
       <label className="pill sfld">

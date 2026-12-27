@@ -99,7 +99,7 @@ function Page({ c }: { c: Catalogue }) {
   const add = () => setForm({})
   const loc = home ? `${home.name}, ${radius} km` : ''
   const locChip = (size: number) => (
-    <button type="button" className="chip" data-popup onClick={() => setWhere(!where)} aria-expanded={where}>
+    <button type="button" className="chip" data-popup="Where" onClick={() => setWhere(!where)} aria-expanded={where}>
       <Sym name="location_on" size={size} />
       {loc}
     </button>
@@ -120,7 +120,7 @@ function Page({ c }: { c: Catalogue }) {
     </div>
   )
   const change = (label: string, lead?: boolean) => (
-    <Chip lead={lead} data-popup onClick={() => setWhere(!where)} aria-expanded={where}>
+    <Chip lead={lead} data-popup="Where" onClick={() => setWhere(!where)} aria-expanded={where}>
       <Sym name="location_on" />
       {label}
     </Chip>

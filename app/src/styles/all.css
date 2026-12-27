@@ -26,3 +26,5 @@
 @import '../material-music/app.css';
 /* last: older screens in the new colours, and the app's additions to the design */
 @import './mm-app.css';
+/* sign in and first run */
+@import './mm-start.css';

@@ -470,6 +470,22 @@ export const libraryStore = {
     return inflight
   },
 
+  /** Nothing in the cloud and no library.json in Drive: start an empty library, as the importer does. */
+  async begin(): Promise<void> {
+    const my = gen
+    try {
+      const b = await whenCloud()
+      if (!b) throw new Error('Couldn’t reach the cloud.')
+      const meta = await withTimeout(b.read<MetaDoc>(META))
+      if (my !== gen) return
+      if (!meta?.migratedAt) await withTimeout(b.set(META, { migratedAt: Date.now(), by: isNative ? 'Phone' : 'PC', fromVersion: null } satisfies MetaDoc))
+    } catch (e) {
+      if (my === gen) set({ status: 'error', error: (e as Error).message })
+      return
+    }
+    if (my === gen) await libraryStore.sync()
+  },
+
   /**
    * Apply `change` to the newest catalogue and write the docs it changed (step 40; was a
    * read-merge-write of library.json). If another device or the importer wrote one of those docs in

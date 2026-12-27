@@ -10,6 +10,7 @@ import { fmtClock } from '../state/releaseViews'
 import { usePreview, togglePreview } from '../state/preview'
 import { useIsPhone } from '../state/viewport'
 import { Eq3, Pb, Sym, Thumb, cx, sx, type Pic } from './kit'
+import { useOutside } from './outside'
 
 export const songsN = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'song' : 'songs'}`
 export const albumsN = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'album' : 'albums'}`
@@ -234,14 +235,12 @@ export const RowHead = ({ kind = '', cols }: { kind?: string; cols: [string, boo
 export function SortChip<T extends string>({ label, value, options, onChange, extra, compact, style }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; extra?: { label: string; on: boolean; toggle: () => void }; compact?: boolean; style?: CSSProperties }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
+  useOutside(open, (el) => !!ref.current?.contains(el), () => setOpen(false), true)
   useEffect(() => {
     if (!open) return
-    const away = (e: Event) => !ref.current?.contains(e.target as Node) && setOpen(false)
     const esc = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), e.preventDefault(), setOpen(false))
-    document.addEventListener('mousedown', away)
     document.addEventListener('keydown', esc, true)
     return () => {
-      document.removeEventListener('mousedown', away)
       document.removeEventListener('keydown', esc, true)
     }
   }, [open])

@@ -7,6 +7,7 @@ import { createPortal } from 'react-dom'
 import { registerBack } from '../native/backButton'
 import { useIsPhone } from '../state/viewport'
 import { cx } from './kit'
+import { addLayer } from './outside'
 import { PSheet } from './PSheet'
 
 /** open popups, the last one on top */
@@ -31,22 +32,18 @@ export function Popup({ label, scrim, className, style, onClose, children }: { l
       e.preventDefault()
       close.current()
     }
-    // a press on the page behind closes it; messages, the player and what the popup itself opens don't
-    const down = (e: PointerEvent) => {
-      const el = e.target as Element
-      if (onTop() && !box.current?.contains(el) && !el.closest?.('.sn-toast, .dock, [data-popup], .ddl, .ddb')) close.current()
-    }
+    // a press outside closes it (with a veil, the veil does); its own button toggles it
+    const off = addLayer({ inside: (el) => !!box.current?.contains(el) || !!el.closest(`[data-popup="${CSS.escape(label)}"]`), close: scrim ? null : () => close.current() })
     window.addEventListener('keydown', key)
-    if (!scrim) window.addEventListener('pointerdown', down)
     const back = registerBack(() => (close.current(), true), 'top')
     return () => {
       stack.splice(stack.indexOf(me), 1)
       window.removeEventListener('keydown', key)
-      window.removeEventListener('pointerdown', down)
+      off()
       back()
       if (opener?.isConnected) opener.focus({ preventScroll: true })
     }
-  }, [phone, scrim])
+  }, [phone, scrim, label])
   const root = document.querySelector(phone ? '.app.phone' : '.app .pane')
   if (!root) return null
   return createPortal(

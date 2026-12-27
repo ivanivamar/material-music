@@ -80,18 +80,17 @@ export function PageError({ error, reset }: { error: Error; reset: () => void })
 /** The whole app failed to render: plain full-screen message (uses nothing that could fail again). */
 export function AppError({ error }: { error: Error }) {
   return (
-    <div className="sn-fr" role="alert">
-      <main className="sn-fr-main">
-        <section className="sn-fr-card sn-fr-empty">
-          <h1>Something went wrong</h1>
-          <p className="sn-fr-sub">Material Music hit an error it couldn’t recover from. Reloading usually fixes it; your library and queue are saved.</p>
-          <p className="sn-fr-fine">{error.message || 'Unknown error'}</p>
-          <div className="sn-fr-acts is-center">
-            <Button variant="primary" onClick={reload}>
-              Reload
-            </Button>
-          </div>
-        </section>
+    <div className={`${document.documentElement.classList.contains('light') ? 'light' : 'dark'} app mst${window.innerWidth < 768 ? ' mstp' : ''}`} role="alert">
+      <div className="glow" />
+      <main className="fmn mid">
+        <h1>Something went wrong</h1>
+        <p className="sub w">Material Music hit an error it couldn’t recover from. Reloading usually fixes it. Your library and queue are saved.</p>
+        <p className="ferr">{error.message || 'Unknown error'}</p>
+        <div className="sact">
+          <button type="button" className="chip lead go1 nx" onClick={reload}>
+            Reload
+          </button>
+        </div>
       </main>
     </div>
   )

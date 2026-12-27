@@ -158,3 +158,24 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 /* ── upload ── */
 .urw.dim .mm-uc { opacity: .5; }
 .phone .ubar { width: calc(100% - 134px); }
+
+/* ── the phone player's movement (mm/fullMove.ts plays it; at rest it is either full or hidden) ── */
+.phone > .fp, .phone > .fp.on { transition: none; }
+.phone > .fp.mv { visibility: visible; }
+.phone > .fp:not(.on) { --t: 1; }
+.fpbg { background: var(--bg) !important; }
+.fpbg::before { content: ''; position: absolute; inset: 0; background: var(--pill); opacity: 0; }
+.fpbg > .aura { filter: none; transition: none; }
+.mv .fps::before { transition: none; }
+.mv .fpw, .mv .fpv, .mv .fpbg, .mv .aura { will-change: transform, opacity; }
+/* the player's cover is the mini player's cover while it moves */
+.fpmv > .pmini :is(.np-c, .djm) { visibility: hidden; }
+/* the progress line fades with the rest; only the DJ's voice fades it by itself */
+.fpk { transition: none; }
+.fpk > * { transition: opacity .3s; }
+.fpk.mute { opacity: 1; }
+.fpk.mute > * { opacity: 0; }
+
+/* sheets come up whole, from below the screen: half transparent, their text ran through the page's */
+.phone .sheet { animation-name: mm-sheet !important; }
+@keyframes mm-sheet { from { transform: translateY(100%); } }

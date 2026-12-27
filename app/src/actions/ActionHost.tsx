@@ -42,6 +42,7 @@ import { useLoad } from '../state/artistExtras'
 import { openExternal } from '../pages/releases/parts'
 import { PSheet } from '../mm/PSheet'
 import { coverOfPlaylist } from '../pages/playlists/PlaylistCover'
+import { useOutside } from '../mm/outside'
 
 type Toast = ReturnType<typeof useToast>
 
@@ -347,7 +348,7 @@ export function ActionHost() {
 
   return (
     <>
-      {phone ? <MenuSheetHost menu={menu} /> : menu && <MenuPop key={menu.key} target={menu.target} at={menu.at} picker={menu.picker} />}
+      {phone ? <MenuSheetHost menu={menu} /> : menu && <MenuPop key={menu.key} target={menu.target} at={menu.at} picker={menu.picker} by={menu.by} />}
       {dialog?.kind === 'new' && <NewPlaylistDialog trackIds={dialog.trackIds} hint={dialog.hint} open={!!dialog.open} name={dialog.name} />}
       {dialog?.kind === 'edit' && <EditPlaylistDialog playlistId={dialog.playlistId} />}
       {dialog?.kind === 'remove' && <RemoveDialog target={dialog.target} />}
@@ -460,7 +461,7 @@ function PlaylistPicker({ spec, target }: { spec: Spec; target: ActionTarget }) 
 
 const W = 300
 
-function MenuPop({ target, at, picker }: { target: ActionTarget; at: { x: number; y: number }; picker: boolean }) {
+function MenuPop({ target, at, picker, by }: { target: ActionTarget; at: { x: number; y: number }; picker: boolean; by: Element | null }) {
   const spec = useSpec(target)
   const ref = useRef<HTMLDivElement>(null)
   const [sub, setSub] = useState(picker)
@@ -480,19 +481,17 @@ function MenuPop({ target, at, picker }: { target: ActionTarget; at: { x: number
     setPos({ left, top, flip: left + W + 248 > vw })
   }, [at, spec, target])
 
+  useOutside(true, (el) => !!el.closest('.sn-ctx-pop') || !!by?.contains(el), () => actions.closeMenu(), true)
   useEffect(() => {
     const away = (e: Event) => {
-      if (e.type === 'scroll' && ref.current?.contains(e.target as Node)) return
-      if (e.type === 'mousedown' && (e.target as Element).closest?.('.sn-ctx-pop')) return
+      if (ref.current?.contains(e.target as Node)) return
       actions.closeMenu()
     }
     const t = window.setTimeout(() => {
-      document.addEventListener('mousedown', away)
       document.addEventListener('scroll', away, true)
     }, 0)
     return () => {
       window.clearTimeout(t)
-      document.removeEventListener('mousedown', away)
       document.removeEventListener('scroll', away, true)
     }
   }, [])

@@ -188,6 +188,8 @@ function popupError(err: google.accounts.oauth2.ClientConfigError): string {
 }
 
 let client: google.accounts.oauth2.TokenClient | null = null
+/** the sign-in being waited for: a cancelled one no longer counts */
+let attempt = 0
 let pendingResolve: ((r: google.accounts.oauth2.TokenResponse) => void) | null = null
 let pendingReject: ((e: Error) => void) | null = null
 
@@ -330,6 +332,7 @@ export const sessionStore = {
    * `switchAccount` forces the account chooser.
    */
   async signIn(opts: { switchAccount?: boolean } = {}) {
+    const my = ++attempt
     set({ pending: true, error: null })
     if (isNative) {
       try {
@@ -339,15 +342,17 @@ export const sessionStore = {
           await MaterialMusicNative.clearToken({ token: stored.token }).catch(() => {})
         }
         const { accessToken } = await MaterialMusicNative.authorize({ interactive: true })
+        if (my !== attempt) return
         await adopt(accessToken, Date.now() + (await tokenLifetimeMs(accessToken)), true)
       } catch (e) {
-        set({ pending: false, error: nativeError(e) })
+        if (my === attempt) set({ pending: false, error: nativeError(e) })
       }
       return
     }
     try {
       // GIS needs the popup opened inside the click, so both of these were warmed up by preloadGoogle()
       const [, helperUp] = await Promise.all([loadGis(), helperAvailable()])
+      if (my !== attempt) return
       if (helperUp) {
         // stay-signed-in: leave for Google; the helper sends the browser back to /?auth_done=1 (see the end of this file)
         window.location.assign(startUrl(AUTH_API, { hint: state.account?.email, switchAccount: opts.switchAccount }))
@@ -366,10 +371,18 @@ export const sessionStore = {
       }
       await adopt(resp.access_token, Date.now() + Number(resp.expires_in) * 1000, true)
     } catch (e) {
-      set({ pending: false, error: (e as Error).message })
+      if (my === attempt) set({ pending: false, error: (e as Error).message })
     } finally {
-      pendingResolve = pendingReject = null
+      if (my === attempt) pendingResolve = pendingReject = null
     }
+  },
+
+  /** Stop waiting for Google. An answer that still comes is ignored. */
+  cancelSignIn() {
+    attempt++
+    pendingReject?.(new Error('cancelled'))
+    pendingResolve = pendingReject = null
+    set({ pending: false, error: null })
   },
 
   /** Token ran out or Drive answered 401. Keeps the account so "Sign in again" can hint it. */
@@ -392,6 +405,11 @@ export const sessionStore = {
   },
 
   signOut() {
+    try {
+      sessionStorage.setItem(SIGNED_OUT_KEY, '1')
+    } catch {
+      /* storage unavailable */
+    }
     const token = stored?.token
     if (token && isNative) {
       revokeRemote(token)
@@ -410,6 +428,9 @@ export const sessionStore = {
 const signOutListeners = new Set<() => void>()
 const accountSwitchListeners = new Set<() => void>()
 /** Library / caches clear themselves on sign-out or when a different Google account signs in. */
+/** set by sign-out, so the sign-in screen can say what happened */
+export const SIGNED_OUT_KEY = 'material-music.signedOut'
+
 export function onAccountReset(l: () => void) {
   signOutListeners.add(l)
   accountSwitchListeners.add(l)

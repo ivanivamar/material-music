@@ -9,11 +9,12 @@ import { initWidget } from './native/widget'
 import { initReleaseNotifications } from './native/releaseNotify'
 import { Home } from './mm/Home'
 import { useThemeOnRoot } from './mm/theme'
-import { LibraryError, LoadingLibrary, NoLibrary } from './screens/LibraryStatus'
+import { LibraryError, LoadingLibrary, NoLibrary } from './mm/FirstRun'
 import { createHtmlAudioEngine } from './player/htmlEngine'
 import { createNativeEngine } from './player/nativeEngine'
 import { isNative } from './native/bridge'
-import { SignIn } from './screens/SignIn'
+import { SignIn } from './mm/SignIn'
+import { StartPage } from './mm/Start'
 import { AppShell } from './shell/AppShell'
 import { useRoute, type Route } from './shell/routes'
 import { concertsStore } from './state/concerts'
@@ -172,7 +173,7 @@ export default function App() {
 
   let screen
   if (session.status === 'signed-out') screen = <SignIn />
-  else if (!lib.cacheChecked) screen = <div className="sn-fr" />
+  else if (!lib.cacheChecked) screen = <StartPage />
   else if (lib.data && !charting) screen = (
     <AppShell route={route}>
       {/* a page that throws shows PageError in its place; the player and navigation stay up */}

@@ -1073,6 +1073,12 @@ export const releasesStore = {
     change({ ...state.doc, unfollow: { ...state.doc.unfollow, [artistId]: [!on, at] }, ...(on ? { muted: { ...state.doc.muted, [artistId]: [false, at] } } : null) })
     if (on) void releasesStore.sweep({ manual: false, extra: true })
   },
+  /** The same for the whole library at once (first run). */
+  setFollowingAll(ids: string[], on: boolean) {
+    const at = Date.now()
+    const all = (v: boolean) => Object.fromEntries(ids.map((id) => [id, [v, at] as [boolean, number]]))
+    change({ ...state.doc, unfollow: { ...state.doc.unfollow, ...all(!on) }, ...(on ? { muted: { ...state.doc.muted, ...all(false) } } : null) })
+  },
   setHideReissues(on: boolean) {
     change({ ...state.doc, hideReissues: [on, Date.now()] })
   },

@@ -19,6 +19,7 @@ import { PlayerPanels, deviceIcon } from './panels'
 import { DjBars, DjWords, Heart, NowLinks, PlayBig, REPEAT, Seek, type Now } from './playing'
 import { PLACES, songCount, useWho } from './Sidebar'
 import { still } from './fx'
+import { dropFull, settleFull } from './fullMove'
 import { headPlay, useHead } from './pageHead'
 import { flipTheme, useTheme } from './theme'
 
@@ -154,10 +155,12 @@ export function PhoneFull({ now }: { now: Now }) {
   const strip = useRef<HTMLDivElement>(null)
   const was = useRef({ index: p.index, queue: p.queue })
 
+  const wasOpen = useRef(open)
   useLayoutEffect(() => {
-    ref.current?.classList.remove('hold')
-    ref.current?.style.removeProperty('--t')
+    if (wasOpen.current !== open && ref.current) settleFull(ref.current, open, wasOpen.current)
+    wasOpen.current = open
   }, [open])
+  useEffect(() => dropFull, [])
   // the covers slide one along when the song does; a jump or another queue just changes
   useLayoutEffect(() => {
     const r = strip.current

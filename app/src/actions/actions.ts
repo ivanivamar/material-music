@@ -50,7 +50,7 @@ export type Dialog =
   | { kind: 'editInfo'; target: { kind: 'track'; trackId: string } | { kind: 'album'; albumId: string } }
 
 export interface ActionsState {
-  menu: { target: ActionTarget; at: MenuAt; /** open straight on the Add to playlist list */ picker: boolean; key: number } | null
+  menu: { target: ActionTarget; at: MenuAt; /** open straight on the Add to playlist list */ picker: boolean; key: number; /** the button that opened it: pressing it again closes it */ by: Element | null } | null
   dialog: Dialog | null
 }
 
@@ -79,6 +79,17 @@ function pointOf(src: AtSource): MenuAt {
   return src as MenuAt
 }
 
+/** the button behind a click (a right-click has none) */
+const buttonOf = (src: AtSource): Element | null =>
+  src instanceof HTMLElement ? src : src && 'currentTarget' in src && src.type === 'click' && src.currentTarget instanceof HTMLElement ? src.currentTarget : null
+
+function openMenu(target: ActionTarget, at: AtSource, picker: boolean) {
+  if (at && 'preventDefault' in at) at.preventDefault()
+  const by = buttonOf(at)
+  if (by && state.menu?.by === by) return set({ menu: null })
+  set({ menu: { target, at: pointOf(at), picker, key: ++seq, by } })
+}
+
 export const actions = {
   get: () => state,
   subscribe(l: () => void) {
@@ -87,13 +98,11 @@ export const actions = {
   },
   /** The full menu for a track / album / artist / playlist. */
   menu(target: ActionTarget, at?: AtSource) {
-    if (at && 'preventDefault' in at) at.preventDefault()
-    set({ menu: { target, at: pointOf(at), picker: false, key: ++seq } })
+    openMenu(target, at, false)
   },
   /** Straight to the Add to playlist list (buttons that only add). */
   addTo(target: ActionTarget, at?: AtSource) {
-    if (at && 'preventDefault' in at) at.preventDefault()
-    set({ menu: { target, at: pointOf(at), picker: true, key: ++seq } })
+    openMenu(target, at, true)
   },
   closeMenu() {
     if (state.menu) set({ menu: null })

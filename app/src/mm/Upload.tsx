@@ -2,7 +2,7 @@
  * Upload: a popup from the top bar, and files dropped anywhere in the app. Releases that need you come
  * first; one opens to its songs. The ring around the button follows the whole batch.
  */
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import { useToast } from '../components/ui'
 import { albumHref, artistHref, go } from '../shell/routes'
 import { useGenres } from '../state/genres'
@@ -53,7 +53,7 @@ export function UploadButton() {
   const b = useBatch()
   const label = b.s.albums.length || b.s.reading ? `Upload, ${b.sum}` : 'Upload music'
   return (
-    <span className="upw" data-popup>
+    <span className="upw" data-popup="Upload">
       <button type="button" className="ib upb" data-fx="pop" onClick={uploadUi.toggle} aria-label={label} title={label} aria-pressed={open}>
         <Sym name="upload" />
       </button>
@@ -80,7 +80,8 @@ async function walk(entry: FileSystemEntry, out: DroppedFile[]): Promise<void> {
   }
 }
 
-export function UploadHost() {
+/** `pick`: gets a function that opens the folder picker (first run has its own button for it). */
+export function UploadHost({ pick }: { pick?: RefObject<(() => void) | null> } = {}) {
   const toast = useToast()
   const open = useUploadOpen()
   const [drop, setDrop] = useState(false)
@@ -94,6 +95,9 @@ export function UploadHost() {
     uploadUi.show()
     void addFiles(list, key).then((r) => !r.added && toast.show({ text: key ? 'That file couldn’t be added' : 'Nothing to add there. Upload takes FLAC files' }))
   }
+  useEffect(() => {
+    if (pick) pick.current = () => folders.current?.click()
+  }, [pick])
   const latest = useRef(add)
   useEffect(() => {
     latest.current = add

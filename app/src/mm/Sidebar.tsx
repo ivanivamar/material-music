@@ -3,7 +3,7 @@
  * It folds to a rail. A playlist takes songs dropped on it, can be dragged to a new place, and opens its
  * menu on right-click.
  */
-import { useEffect, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
 import { useToast } from '../components/ui'
 import { actions, DRAG_MIME, draggedTracks } from '../actions/actions'
 import { addToPlaylist, createPlaylist } from '../actions/ops'
@@ -16,6 +16,7 @@ import { settingsStore, useSettings } from '../state/settings'
 import { useSession } from '../state/session'
 import { Ib, Mark, MenuRow, Sym, cx, sx } from './kit'
 import { flipTheme, useTheme } from './theme'
+import { useOutside } from './outside'
 
 const REORDER_MIME = 'application/x-material-music-playlist-order'
 const ROW = 'width: 100%; height: 48px; padding: 0 16px; border-radius: 24px; font-size: 16px; text-align: left; display: flex; align-items: center; gap: 16px'
@@ -246,12 +247,7 @@ function Who() {
 /** The account popup over the sidebar's foot. */
 export function AccountPop() {
   const { account } = useNowPlayingUi()
-  useEffect(() => {
-    if (!account) return
-    const away = (e: MouseEvent) => !(e.target as Element).closest('[data-account]') && nowPlayingStore.setAccount(false)
-    document.addEventListener('mousedown', away)
-    return () => document.removeEventListener('mousedown', away)
-  }, [account])
+  useOutside(account, (el) => !!el.closest('[data-account]'), () => nowPlayingStore.setAccount(false))
   if (!account) return null
   const to = (key: RouteKey) => () => {
     nowPlayingStore.setAccount(false)

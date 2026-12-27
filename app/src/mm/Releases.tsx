@@ -18,6 +18,7 @@ import { Followed } from './Followed'
 import { Details } from './ReleaseDetails'
 import { relFactsText, relPic, relSay, whenText } from './release'
 import { atText, midnight, usePreviewOf } from './rows'
+import { useOutside } from './outside'
 
 type Kind = 'all' | 'album' | 'short'
 let sessionKind: Kind = 'all'
@@ -75,14 +76,12 @@ function Page({ c }: { c: Catalogue }) {
     if (releasesStore.due()) void releasesStore.sweep()
     else void releasesStore.fillDetails()
   }, [])
+  useOutside(!!menu, (el) => !!el.closest('.rrow.up'), () => setMenu(null))
   useEffect(() => {
     if (!menu) return
-    const down = (e: PointerEvent) => !(e.target as Element).closest?.('.rrow.up') && setMenu(null)
     const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), setMenu(null))
-    window.addEventListener('pointerdown', down)
     window.addEventListener('keydown', key, true)
     return () => {
-      window.removeEventListener('pointerdown', down)
       window.removeEventListener('keydown', key, true)
     }
   }, [menu])
@@ -238,7 +237,7 @@ function Page({ c }: { c: Catalogue }) {
           <Sym name="sync" />
           Check now
         </button>
-        <button type="button" className="chip" data-popup onClick={() => setOpen(open === 'artists' ? null : 'artists')} aria-pressed={open === 'artists'} style={sx('white-space: nowrap; flex: none')}>
+        <button type="button" className="chip" data-popup="Followed artists" onClick={() => setOpen(open === 'artists' ? null : 'artists')} aria-pressed={open === 'artists'} style={sx('white-space: nowrap; flex: none')}>
           <Sym name="group" />
           Followed artists
         </button>

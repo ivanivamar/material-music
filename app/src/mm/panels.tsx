@@ -22,14 +22,19 @@ import { useIsPhone } from '../state/viewport'
 import { syncStore, useSync } from '../sync/playerSync'
 import { actions } from '../actions/actions'
 import { still } from './fx'
+import { useOutside } from './outside'
 import { Chip, Eq3, Ib, SwitchRow, Sym, Thumb, cx, sx } from './kit'
 import { usePlayPause } from '../nowplaying/parts'
 
 const close = () => nowPlayingStore.closePanel()
 
 function Panel({ label, origin, head, title = label, children, className }: { label: string; origin: string; head?: ReactNode; title?: ReactNode; children: ReactNode; className?: string }) {
+  const box = useRef<HTMLElement>(null)
+  const phone = useIsPhone()
+  // the player's own buttons and progress line work with it open
+  useOutside(!phone, (el) => !!box.current?.contains(el) || !!el.closest('.dock :is(button, [role="slider"])'), close)
   return (
-    <section className={cx('pill sheet', className)} role="dialog" aria-label={label} style={{ transformOrigin: `${origin} 100%` }}>
+    <section ref={box} className={cx('pill sheet', className)} role="dialog" aria-label={label} style={{ transformOrigin: `${origin} 100%` }}>
       <header style={sx('display: flex; align-items: center; padding: 14px 14px 0 26px; flex: none')}>
         {typeof title === 'string' ? <h2 style={H2}>{title}</h2> : title}
         {head}
@@ -65,10 +70,16 @@ function UpNext() {
   const [drag, setDrag] = useState<{ i: number; dy: number; to: number } | null>(null)
   const [settle, setSettle] = useState(false)
   const from = Math.max(0, p.index - BEFORE)
-  const rows = p.queue.slice(from, p.index + 1 + AFTER).map((id, i) => ({ id, abs: from + i }))
-  const more = p.queue.length - (from + rows.length)
-  const label = contextLine(p.context).label
   const phone = useIsPhone()
+  // on the phone the sheet comes up with the rows you can see; the rest follow once it stands
+  const [all, setAll] = useState(!phone)
+  useEffect(() => {
+    const t = window.setTimeout(() => setAll(true), 480)
+    return () => window.clearTimeout(t)
+  }, [])
+  const rows = p.queue.slice(from, p.index + 1 + (all ? AFTER : 14)).map((id, i) => ({ id, abs: from + i }))
+  const more = all ? p.queue.length - (from + rows.length) : 0
+  const label = contextLine(p.context).label
 
   // the current song near the top: at once when it opens, gliding when the song changes
   const first = useRef(true)

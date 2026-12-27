@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { registerBack } from '../../native/backButton'
+import { addLayer } from '../../mm/outside'
 
 export function Portal({ children }: { children: ReactNode }) {
   return typeof document === 'undefined' ? null : createPortal(children, document.body)
@@ -43,6 +44,7 @@ export function useOverlayKeys(open: boolean, panel: RefObject<HTMLElement | nul
     if (!open) return
     const me = Symbol('overlay')
     stack.push(me)
+    const offLayer = addLayer({ inside: (el) => !!panel.current?.contains(el), close: null }) // closes itself; what's under it stays
     const opener = document.activeElement as HTMLElement | null
     const raf = requestAnimationFrame(() => {
       const el = panel.current
@@ -91,6 +93,7 @@ export function useOverlayKeys(open: boolean, panel: RefObject<HTMLElement | nul
     }, 'top')
     return () => {
       offBack()
+      offLayer()
       cancelAnimationFrame(raf)
       document.removeEventListener('keydown', onKey, true)
       stack.splice(stack.indexOf(me), 1)

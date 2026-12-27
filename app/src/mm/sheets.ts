@@ -9,6 +9,7 @@ import { djStore } from '../state/dj'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { playerStore } from '../state/player'
 import { still } from './fx'
+import { holdFull, settleFull } from './fullMove'
 
 const EASE = 'cubic-bezier(.2,.8,.2,1)'
 const scrolls = (q: Element) => q.scrollHeight > q.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(q).overflowY)
@@ -160,17 +161,14 @@ export function installSheets(el: HTMLElement): () => void {
   let f: F | null = null
   const span = () => el.clientHeight - 152
   const setT = (t: number) => {
-    fp()?.classList.add('hold')
-    fp()?.style.setProperty('--t', String(Math.max(0, Math.min(1, t))))
+    const s = fp()
+    if (s) holdFull(s, t)
   }
   const let_ = (on: boolean) => {
     const s = fp()
     if (!s) return
-    if (on === open()) {
-      s.classList.remove('hold')
-      void s.offsetWidth
-      s.style.removeProperty('--t')
-    } else if (on) nowPlayingStore.open()
+    if (on === open()) settleFull(s, on, on)
+    else if (on) nowPlayingStore.open()
     else nowPlayingStore.close()
   }
   const fDown = (x: number, y: number, t: Element) => {
@@ -284,7 +282,7 @@ export function installSheets(el: HTMLElement): () => void {
   el.addEventListener('click', click, true)
   el.addEventListener('dragstart', noDrag)
 
-  /** The cover's size and place, which the opening movement is worked out from. */
+  /** The cover's size. */
   const measure = () => {
     const s = fp()
     const w = s?.querySelector<HTMLElement>('.fpw')
@@ -295,8 +293,8 @@ export function installSheets(el: HTMLElement): () => void {
     s.style.setProperty('--W', `${W}px`)
     s.style.setProperty('--H', `${H}px`)
     s.style.setProperty('--c', `${c}px`)
-    s.style.setProperty('--s0', String(48 / c))
-    s.style.setProperty('--cy', `${w.offsetTop + c / 2}px`)
+    s.style.setProperty('--s0', '1')
+    s.style.setProperty('--cy', '0px')
   }
   measure()
   const ro = new ResizeObserver(measure)
