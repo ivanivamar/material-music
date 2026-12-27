@@ -110,7 +110,7 @@
 .light :is(.cov.live, .acov, .fps, .ltabs .tl)::before { opacity: 0 !important; }
 
 /* ── the chosen filter: solid blue, not only blue letters (Ivan, 27 Dec 2026) ── */
-.app { --fon: #2a4fc4; --font: #fff; }
+.app { --fon: var(--circle); --font: var(--on); }
 .app.light { --fon: #b4d6fc; --font: #08306e; }
 .app .flt .chip[aria-pressed=true] { background: var(--fon); color: var(--font); }
 .app .flt .chip[aria-pressed=true] > span { color: inherit !important; opacity: .8; }

@@ -1,7 +1,7 @@
 /* The Material Music look, exactly as designed (canvas "Material Music"). Phone, up to 767px */
 @media (max-width: 767px) {
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#5a5d66 transparent}
-.dark{--bg:#000;--side:#0d0d0f;--ink:#f1f2f4;--q:#a8abb3;--blue:#9dbdff;--pill:#222326;--pillh:#2c2d31;--sel:#26272b;--circle:#1f3b94;--on:#dbe6ff;--rest:#747883;--dq:#b9c4e6;--g1:#1d2f86;--g2:#0b1650;--sh:none;--line:#34363c;--sh2:0 0 0 0 transparent}
+.dark{--bg:#000;--side:#0d0d0f;--ink:#f1f2f4;--q:#a8abb3;--blue:#9dbdff;--pill:#222326;--pillh:#2c2d31;--sel:#26272b;--circle:#3d6ae0;--on:#fff;--rest:#747883;--dq:#b9c4e6;--g1:#1d2f86;--g2:#0b1650;--sh:none;--line:#34363c;--sh2:0 0 0 0 transparent}
 .light{--bg:#fdfcfe;--side:#f5f4f9;--ink:#1c1c1f;--q:#4b4e57;--blue:#1757c9;--pill:#eaebf4;--pillh:#dfe2ee;--sel:#dfe0eb;--circle:#d3e8fd;--on:#0b3f84;--rest:#858b98;--dq:#b9c4e6;--g1:#8dcaff;--g2:#d4ebff;--sh:none;--line:#dfe3ee;--sh2:0 0 0 0 transparent}
 a{color:inherit}
 a:active{color:var(--blue)}
