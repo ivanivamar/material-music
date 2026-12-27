@@ -1,4 +1,5 @@
 /** This week's 30-second previews of songs you don't have, and the wishlist of the ones you want. */
+import { artistHref } from '../shell/routes'
 import { useState } from 'react'
 import { actions } from '../actions/actions'
 import { useTrackGesture } from '../components/list/useTrackGesture'
@@ -211,7 +212,13 @@ function Row({ t, n, wish, current, playing, onPlay }: { t: PreviewInfo; n: numb
           {t.title}
         </span>
         <span className="mm-1" style={sx('color: var(--q); font-size: 15px')}>
-          {t.artist}
+          {t.libArtistId ? (
+            <a href={artistHref(t.libArtistId)} className="rlk" draggable={false}>
+              {t.artist}
+            </a>
+          ) : (
+            t.artist
+          )}
         </span>
       </span>
       <span className="mm-1 rq">{why(t)}</span>

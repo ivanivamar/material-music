@@ -16,7 +16,7 @@ import { useIsPhone } from '../state/viewport'
 import { RELEASE_LABEL, albumInfos, allAlbums, allTracks, artistsByName, byName, sortAlbums, sortTracks, type AlbumSort, type SongSort } from '../state/views'
 import { Card, Sym, sx, Chip } from './kit'
 import { artPic, coverPic, playlistPic } from './pics'
-import { RowHead, SongRow, SortChip, albumsN, qualityWord, shortAgo, songsN } from './rows'
+import { AlbumName, ArtistNames, RowHead, SongRow, SortChip, albumsN, qualityWord, shortAgo, songsN } from './rows'
 
 const TABS: [LibraryTab, string][] = [
   ['all', 'All'],
@@ -182,9 +182,10 @@ function Songs({ c, tracks, phone }: { c: Catalogue; tracks: Track[]; phone: boo
             n={i + 1}
             track={t}
             title={t.title}
-            sub={t.artist}
+            sub={<ArtistNames track={t} />}
+            phoneSub={t.artist}
             pic={{ fileId: al?.cover }}
-            cols={[al?.title ?? '', qualityWord(t.flac?.bitDepth, t.flac?.sampleRate), shortAgo(t.addedAt)]}
+            cols={[<AlbumName key="al" album={al} />, qualityWord(t.flac?.bitDepth, t.flac?.sampleRate), shortAgo(t.addedAt)]}
             current={now === t.id}
             playing={p.playing}
             onPlay={() => play(i)}

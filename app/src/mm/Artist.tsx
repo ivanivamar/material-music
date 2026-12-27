@@ -27,7 +27,7 @@ import { Chip, Ib, Picture, Sym, sx, TextButton } from './kit'
 import { usePageHead } from './pageHead'
 import { BigCover, Blank, MoreButton, PlayRound, useCoverGlow } from './pageParts'
 import { artPic } from './pics'
-import { PreviewChip, SongRow, agoText, albumsN, lengthText, songsN, usePreviewOf } from './rows'
+import { AlbumName, PreviewChip, SongRow, agoText, albumsN, lengthText, songsN, usePreviewOf } from './rows'
 
 const TOP = 5
 const H2 = sx('margin: 0; font-size: 28px; line-height: 1.2; font-weight: 450')
@@ -111,7 +111,7 @@ export function ArtistPage({ id }: { id: string }) {
         n={i + 1}
         track={t}
         title={t.title}
-        sub={data.albums[t.albumId]?.title}
+        sub={<AlbumName album={data.albums[t.albumId]} />}
         phoneSub={n ? `${n.toLocaleString('en-US')} ${n === 1 ? 'play' : 'plays'}` : 'Not played'}
         pic={{ fileId: data.albums[t.albumId]?.cover }}
         cols={[n.toLocaleString('en-US')]}

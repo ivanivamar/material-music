@@ -19,7 +19,7 @@ import { Chip, Pb, Sym, sx } from './kit'
 import { MixCard, mixText, useTodayMixes } from './mixCards'
 import { MixHead, useMixHead } from './MixHead'
 import { Blank, MoreButton, PlayRound, ShuffleChip } from './pageParts'
-import { RowHead, SongRow, atText, lengthText, midnight, songsN } from './rows'
+import { AlbumName, ArtistNames, RowHead, SongRow, atText, lengthText, midnight, songsN } from './rows'
 
 export function MixPage({ id }: { id: string }) {
   const { data } = useLibrary()
@@ -136,7 +136,7 @@ function View({ c, m }: { c: Catalogue; m: MixPlan }) {
               n={i + 1}
               track={t}
               title={t.title}
-              sub={t.artist}
+              sub={<ArtistNames track={t} />}
               phoneSub={
                 <>
                   {t.artist}, <span style={{ color: blue && !off ? 'var(--blue)' : undefined }}>{off ? 'not on this phone' : text.charAt(0).toLowerCase() + text.slice(1)}</span>
@@ -144,7 +144,7 @@ function View({ c, m }: { c: Catalogue; m: MixPlan }) {
               }
               pic={{ fileId: al?.cover }}
               cols={[
-                al?.title ?? '',
+                <AlbumName key="al" album={al} />,
                 <span key="why" className="mm-1" style={{ color: blue ? 'var(--blue)' : undefined }}>
                   {text}
                 </span>,

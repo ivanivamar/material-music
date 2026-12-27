@@ -59,7 +59,7 @@ export function Dock({ now }: { now: Now }) {
   const empty = !track && !intro
   const remote = p.remote ? sync.devices.find((d) => d.id === p.remote!.id) : null
   return (
-    <footer aria-label="Player" className="pill dock" style={sx('position: absolute; z-index: 3; left: 32px; right: 32px; bottom: 24px; width: calc(100% - 64px); max-width: 1240px; margin: 0 auto; min-height: 88px; padding: 12px 18px 12px 12px; border-radius: 44px; display: flex; align-items: center; gap: 20px')}>
+    <footer aria-label="Player" className="pill dock" style={sx('position: absolute; z-index: 3; left: 32px; right: 32px; bottom: 24px; width: calc(100% - 64px); max-width: 1380px; margin: 0 auto; min-height: 88px; padding: 12px 18px 12px 12px; border-radius: 44px; display: flex; align-items: center; gap: 20px')}>
       <PlayerPanels />
       {!empty && <Seek kind="seek" />}
       <div style={sx('flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 16px')}>

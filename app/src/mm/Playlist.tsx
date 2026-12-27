@@ -21,7 +21,7 @@ import { Chip, Sym, cx, sx } from './kit'
 import { usePageHead } from './pageHead'
 import { BigCover, Blank, HeadIb, MoreButton, PlayRound, ShuffleChip, useCoverGlow } from './pageParts'
 import { playlistPic } from './pics'
-import { RowHead, SongRow, SortChip, agoText, lengthText, shortAgo, songsN, type Grip } from './rows'
+import { AlbumName, ArtistNames, RowHead, SongRow, SortChip, agoText, lengthText, shortAgo, songsN, type Grip } from './rows'
 
 export function PlaylistPage({ id }: { id: string }) {
   const { data } = useLibrary()
@@ -301,9 +301,10 @@ function Rows({ c, p, rows, counts, nowId, playing, movable, onPlay, onRemove }:
         n={i + 1}
         track={t}
         title={t?.title ?? r.entry.title}
-        sub={t ? artist : `${artist}, no longer in your library`}
+        sub={t ? <ArtistNames track={t} /> : `${artist}, no longer in your library`}
+        phoneSub={t ? artist : undefined}
         pic={{ fileId: al?.cover }}
-        cols={[al?.title ?? '', smart ? (plays ? `${plays.toLocaleString('en-US')} ${plays === 1 ? 'play' : 'plays'}` : 'Never') : shortAgo(r.entry.addedAt)]}
+        cols={[<AlbumName key="al" album={al} />, smart ? (plays ? `${plays.toLocaleString('en-US')} ${plays === 1 ? 'play' : 'plays'}` : 'Never') : shortAgo(r.entry.addedAt)]}
         current={!!t && nowId === t.id}
         playing={playing}
         onPlay={() => onPlay(r)}

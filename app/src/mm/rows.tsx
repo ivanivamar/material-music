@@ -4,8 +4,10 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, ty
 import { actions, trackDrag, type ActionTarget } from '../actions/actions'
 import { setLike } from '../actions/ops'
 import { useTrackGesture } from '../components/list/useTrackGesture'
+import { ArtistLinks } from '../components/ArtistPicker'
 import { formatTime, useToast } from '../components/ui'
-import type { Track } from '../state/library'
+import { albumHref } from '../shell/routes'
+import type { Album, Track } from '../state/library'
 import { useIsLiked } from '../state/likes'
 import { fmtClock } from '../state/releaseViews'
 import { usePreview, togglePreview } from '../state/preview'
@@ -50,6 +52,21 @@ export const shortAgo = (iso: string | undefined) => {
   const t = agoText(iso)
   return /\d{4}$/.test(t) ? new Date(iso!).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : t
 }
+
+/* A press on a row plays the song, one on these names opens the page. On the phone the names aren't links: a finger
+   that wants the song would hit them all the time, and the row's menu goes to both. */
+
+/** The song's artists, each a link to their page. */
+export const ArtistNames = ({ track }: { track: Track }) => <ArtistLinks track={track} linkProps={{ className: 'rlk' }} />
+/** An album's name, a link to its page. */
+export const AlbumName = ({ album }: { album: Album | undefined }) =>
+  album ? (
+    <span className="mm-1">
+      <a href={albumHref(album.id)} className="rlk" draggable={false}>
+        {album.title}
+      </a>
+    </span>
+  ) : null
 
 export interface Grip {
   label: string

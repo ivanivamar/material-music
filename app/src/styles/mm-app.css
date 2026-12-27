@@ -129,7 +129,11 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 .mm-cell { z-index: 1; display: grid; place-items: center; min-width: 0; }
 .srow .mm-noimg { width: 48px; height: 48px; border-radius: 12px; }
 .srow > .rq { min-width: 0; }
-.srow a { pointer-events: none; }
+/* names in a row that open a page: over the row's own press; the row stops saying "play" while the mouse is on one */
+.rlk { position: relative; z-index: 1; border-radius: 4px; color: inherit; transition: color .2s; }
+.rlk:hover, .rlk:focus-visible { color: var(--blue); }
+.srow:has(.rlk:hover) .tri { display: none; }
+.srow:has(.rlk:hover) .num { display: inline; }
 .mm-disc { margin: 28px 0 8px; font-size: 20px; font-weight: 450; }
 .mm-disc:first-of-type { margin-top: 8px; }
 .mm-who { display: flex; flex-wrap: wrap; gap: 0 28px; }

@@ -17,7 +17,7 @@ import { Card, Chip, Picture, cx, sx, TextButton } from './kit'
 import { usePageHead } from './pageHead'
 import { BigCover, Blank, HeadIb, MoreButton, PlayRound, ShuffleChip, useCoverGlow } from './pageParts'
 import { artPic, coverPic } from './pics'
-import { RowHead, SongRow, agoText, lengthText, qualityWord, releasedText, songsN } from './rows'
+import { ArtistNames, RowHead, SongRow, agoText, lengthText, qualityWord, releasedText, songsN } from './rows'
 
 /** "Heard 10:06, 27 min left", while the album plays. */
 function Heard({ songs, at }: { songs: ListSong[]; at: number }) {
@@ -146,7 +146,7 @@ export function AlbumPage({ id }: { id: string }) {
                 n={t.track ?? i + 1}
                 track={t}
                 title={t.title}
-                sub={t.artist !== a.artist ? t.artist : undefined}
+                sub={t.artist !== a.artist ? <ArtistNames track={t} /> : undefined}
                 phoneSub={[t.artist !== a.artist ? t.artist : null, t.duration ? formatTime(t.duration) : null].filter(Boolean).join(', ')}
                 cols={[(counts.get(t.id) ?? 0).toLocaleString('en-US')]}
                 current={i === at}
