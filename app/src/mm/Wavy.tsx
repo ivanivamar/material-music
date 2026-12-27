@@ -1,5 +1,6 @@
 /**
- * Material's wavy progress, as a line or as a ring around a 44px button. The wave travels while something
+ * Material's wavy progress, as a line, as a ring around a 44px button, or as the phone player's seek line (`seek`: it is
+ * exactly where the finger or the song is, and waves from the first second to the last). The wave travels while something
  * runs, and goes flat when it is paused, near either end, or motion is reduced.
  */
 import { useEffect, useRef } from 'react'
@@ -7,11 +8,13 @@ import { still } from './fx'
 
 const TURN = Math.PI * 2
 
-export function Wavy({ pct, run, ring, plain }: { pct: number; run: boolean; ring?: boolean; plain?: boolean }) {
+export function Wavy({ pct, run, ring, plain, seek }: { pct: number; run: boolean; ring?: boolean; plain?: boolean; seek?: boolean }) {
   const ref = useRef<SVGSVGElement>(null)
   const want = useRef({ p: pct / 100, run })
+  const wake = useRef<() => void>(undefined)
   useEffect(() => {
     want.current = { p: Math.max(0, Math.min(1, pct / 100)), run }
+    wake.current?.()
   }, [pct, run])
   useEffect(() => {
     const el = ref.current
@@ -24,14 +27,17 @@ export function Wavy({ pct, run, ring, plain }: { pct: number; run: boolean; rin
     let phase = 0
     let drawn = ''
     const draw = (now: number) => {
-      raf = requestAnimationFrame(draw)
       const w = want.current
       const dt = Math.min(50, now - (was || now)) / 1000
       was = now
       const k = Math.min(1, dt * 5)
       const live = w.run && !still()
-      q += (w.p - q) * k
-      amp += ((live && q > 0.04 && q < 0.96 ? 1 : 0) - amp) * k
+      q = seek ? w.p : q + (w.p - q) * k
+      amp += ((live && (seek || (q > 0.04 && q < 0.96)) ? 1 : 0) - amp) * k
+      // flat and in place: nothing to draw until something changes
+      const idle = !live && amp < 0.002 && Math.abs(w.p - q) < 0.0005
+      if (idle) amp = 0
+      raf = idle ? 0 : requestAnimationFrame(draw)
       if (live) phase += dt
       let d = ''
       let rest = ''
@@ -59,11 +65,22 @@ export function Wavy({ pct, run, ring, plain }: { pct: number; run: boolean; rin
       line.setAttribute('d', d)
       track.setAttribute('d', rest)
     }
-    raf = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(raf)
-  }, [ring])
+    wake.current = () => {
+      if (raf) return
+      was = 0
+      raf = requestAnimationFrame(draw)
+    }
+    wake.current()
+    const size = new ResizeObserver(() => wake.current?.())
+    size.observe(el)
+    return () => {
+      cancelAnimationFrame(raf)
+      size.disconnect()
+      wake.current = undefined
+    }
+  }, [ring, seek])
   return (
-    <svg ref={ref} className={ring ? 'wavy upr' : plain ? 'wavy' : 'wavy ubar'} aria-hidden="true" {...(ring ? { width: 44, height: 44 } : null)} fill="none" strokeLinecap="round" strokeWidth={ring ? 3 : 4}>
+    <svg ref={ref} className={ring ? 'wavy upr' : plain || seek ? 'wavy' : 'wavy ubar'} aria-hidden="true" {...(ring ? { width: 44, height: 44 } : null)} fill="none" strokeLinecap="round" strokeWidth={ring ? 3 : 4}>
       <path stroke="var(--ol)" />
       <path stroke="var(--blue)" />
     </svg>

@@ -1,4 +1,5 @@
 /** What the player shows and does, shared by the desktop player, the phone's mini player and its full player. */
+import { Wavy } from './Wavy'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
 import { setLike } from '../actions/ops'
 import { formatTime, useToast } from '../components/ui'
@@ -10,7 +11,7 @@ import { albumHref, artistHref } from '../shell/routes'
 import { djIntroInfo } from '../state/dj'
 import { useDjView } from '../state/djUi'
 import { useIsLiked } from '../state/likes'
-import { nowPlayingStore } from '../state/nowPlaying'
+import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
 import { isIntroId, playerStore, usePlayerPosition } from '../state/player'
 import { isPreviewId } from '../state/previews'
 import { Ib, Pb, Sym, usePicUrl, useGlow } from './kit'
@@ -128,7 +129,8 @@ export function Seek({ kind }: { kind: 'seek' | 'fseek' }) {
   const frac = useProgress()
   const [drag, setDrag] = useState<number | null>(null)
   const [hov, setHov] = useState(0)
-  const { intro } = useNow()
+  const { p, intro } = useNow()
+  const { open } = useNowPlayingUi()
   const aim = (e: ReactPointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width))
@@ -172,8 +174,14 @@ export function Seek({ kind }: { kind: 'seek' | 'fseek' }) {
       onKeyDown={key}
     >
       {kind === 'seek' && <em style={{ left: `${hov * 100}%` }}>{formatTime(hov * dur)}</em>}
-      <span style={kind === 'seek' ? { width: '100%', background: 'var(--rest)' } : undefined} />
-      <span style={{ width: pct, background: 'var(--blue)' }} />
+      {kind === 'seek' ? (
+        <>
+          <span style={{ width: '100%', background: 'var(--rest)' }} />
+          <span style={{ width: pct, background: 'var(--blue)' }} />
+        </>
+      ) : (
+        <Wavy seek pct={v * 100} run={open && p.playing && !p.buffering && drag == null && !intro} />
+      )}
       <i style={{ left: pct }} />
     </button>
   )

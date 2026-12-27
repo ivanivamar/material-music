@@ -926,9 +926,9 @@ to{transform:translateX(5%)}}
 .fpm .djw small{font-size:15px;margin-bottom:4px}
 .fpk{margin-top:14px;flex:none;transition:opacity .3s}
 .fseek{position:relative;display:block;width:100%;height:36px;padding:0;background:none;touch-action:none;cursor:pointer}
-.fseek span{position:absolute;left:0;top:16px;width:100%;height:4px;border-radius:2px;background:var(--rest);transition:height .2s,top .2s}
+.fseek .wavy{position:absolute;left:0;top:11px;width:100%;height:14px;overflow:visible;pointer-events:none}.fseek path{transition:stroke-width .2s}
 .fseek i{position:absolute;top:10px;width:16px;height:16px;margin-left:-8px;border-radius:8px;background:var(--blue);transition:transform .2s}
-.fseek:active span{height:8px;top:14px;border-radius:4px}
+.fseek:active path{stroke-width:6px}
 .fseek:active i{transform:scale(1.35)}
 .fpx{display:flex;justify-content:space-between;color:var(--q);font-size:14px;font-variant-numeric:tabular-nums}
 .fpc{display:flex;align-items:center;justify-content:space-between;margin:10px -8px 0;flex:none}
