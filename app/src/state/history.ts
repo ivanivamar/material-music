@@ -22,6 +22,7 @@ import { isNative } from '../native/bridge'
 import { cloudFailed, migrateOnce, onCloud, whenCloud, withTimeout } from '../sync/cloud'
 import type { SyncBackend } from '../sync/firebase'
 import { readRootJson } from '../sync/legacyDrive'
+import { keptCopy, libraryStore } from './library'
 import { onAccountReset, sessionStore } from './session'
 
 export interface Play {
@@ -111,8 +112,14 @@ let byKey = new Map<string, Play>()
 let pending = new Set<string>()
 let generation = 0
 
+/** A play of a copy that went as a duplicate counts for the copy that was kept; what is stored stays as it was. */
 function publish(extra: Partial<HistoryState> = {}) {
-  set({ plays: [...byKey.values()].sort((a, b) => a.at - b.at), pending: pending.size, ...extra })
+  const c = libraryStore.get().data
+  const plays = [...byKey.values()].map((p) => {
+    const id = keptCopy(c, p.trackId)
+    return id === p.trackId ? p : { ...p, trackId: id }
+  })
+  set({ plays: plays.sort((a, b) => a.at - b.at), pending: pending.size, ...extra })
 }
 
 let persistTimer = 0
@@ -122,7 +129,7 @@ function persist() {
     if (!state.loaded) return
     void idbSet('kv', CACHE_KEY, {
       email: sessionStore.get().account?.email ?? null,
-      plays: state.plays.map(toRow),
+      plays: [...byKey.values()].sort((a, b) => a.at - b.at).map(toRow),
       pending: [...pending],
       syncedAt: state.syncedAt,
     } satisfies CacheRecord)
@@ -299,6 +306,19 @@ export const historyStore = {
   /** Boot: read the local copy; sync when the session allows, on reconnect and when leaving. */
   init() {
     void historyStore.load()
+    let merged = ''
+    let seen: unknown = null
+    const follow = () => {
+      const c = libraryStore.get().data
+      if (!c || c === seen) return
+      seen = c
+      const now = Object.entries(c.removed?.tracks ?? {}).flatMap(([id, r]) => (r.into && !c.tracks[id] ? [`${id}>${r.into}`] : [])).sort().join()
+      if (now === merged) return
+      merged = now
+      if (state.loaded) publish()
+    }
+    libraryStore.subscribe(follow)
+    follow()
     onCloud((b) => {
       const off = listen(b)
       if (pending.size || !state.syncedAt) scheduleSync(1_500)

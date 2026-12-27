@@ -160,13 +160,20 @@ export function splitLyrics(h: Health, misses: Record<string, number>): Health {
   return { ...h, lyrics: all.filter((t) => !misses[t.id]), lyricsNotFound: all.filter((t) => !!misses[t.id]) }
 }
 
+/** Low quality songs, an album at a time (the page's rows and its count). */
+export function lowGroups(list: LowBitrate[]): LowBitrate[][] {
+  const m = new Map<string, LowBitrate[]>()
+  for (const b of list) (m.get(b.track.albumId) ?? m.set(b.track.albumId, []).get(b.track.albumId)!).push(b)
+  return [...m.values()].map((g) => g.sort((a, b) => a.track.disc - b.track.disc || (a.track.track ?? 999) - (b.track.track ?? 999)))
+}
+
 export const issueCount = (h: Health): Record<IssueKind, number> => ({
   cover: h.covers.length,
   lyrics: h.lyrics.length,
   genre: h.genres.length,
   year: h.years.length,
   duplicate: h.duplicates.length,
-  bitrate: h.bitrate.length,
+  bitrate: lowGroups(h.bitrate).length,
 })
 
 /* ── Local state: ignored items, songs LRCLIB didn't know ── */
@@ -199,6 +206,8 @@ export interface LyricsJob {
   failed: number
   offline: boolean
   error: string | null
+  /** Stop was pressed: only the songs in hand are finished */
+  stopping?: boolean
 }
 const IDLE_JOB: LyricsJob = { running: false, total: 0, done: 0, saved: 0, found: 0, missed: 0, failed: 0, offline: false, error: null }
 export interface HealthState extends Local {
@@ -289,9 +298,16 @@ export interface LyricsEvent {
   /** songs looked up */
   tried: number
   auto: boolean
+  /** not on LRCLIB */
+  missed: number
+  /** the title, when it was one song */
+  only?: string
+  stopped: boolean
+  offline: boolean
+  error: string | null
 }
 const lyricListeners = new Set<(e: LyricsEvent) => void>()
-/** A lyrics run finished (the app shell toasts the automatic ones). */
+/** A lyrics run finished (the app shell says what came of it). */
 export function onLyricsRun(l: (e: LyricsEvent) => void) {
   lyricListeners.add(l)
   return () => {
@@ -304,6 +320,8 @@ let runPromise: Promise<void> | null = null
 let runAuto = true
 let runTried = 0
 let runSaved = 0
+let runStopped = false
+let runFirst = ''
 const CONCURRENCY = 3
 const BATCH = 12
 /** ms: found lyrics are written at least this often during a long run */
@@ -358,6 +376,8 @@ export function fetchLyrics(trackIds: string[], opts: { auto?: boolean; force?: 
     runAuto = opts.auto ?? false
     runTried = 0
     runSaved = 0
+    runStopped = false
+    runFirst = c.tracks[fresh[0]].title
     runPromise = runJobs().finally(() => {
       runPromise = null
     })
@@ -443,7 +463,8 @@ async function runJobs(): Promise<void> {
   await writing
   if (stop) jobQueue.length = 0
   set({ job: { ...state.job, running: false } })
-  if (runTried) lyricListeners.forEach((l) => l({ saved: runSaved, tried: runTried, auto: runAuto }))
+  const { missed, total, offline, error } = state.job
+  if (runTried || !runAuto) lyricListeners.forEach((l) => l({ saved: runSaved, tried: runTried, auto: runAuto, missed, only: total === 1 ? runFirst : undefined, stopped: runStopped, offline, error }))
 }
 
 /** Songs that just arrived (Upload): look their lyrics up in the background, if the setting is on. */
@@ -454,7 +475,11 @@ export function autoFetchLyrics(trackIds: string[]) {
 
 /** Stop a running "fetch all" (what is already found still gets saved). */
 export function cancelLyrics() {
+  if (!state.job.running) return
   jobQueue.length = 0
+  runStopped = true
+  runAuto = false
+  set({ job: { ...state.job, stopping: true } })
 }
 
 /* ── Year ───────────────────────────────────────────── */
@@ -593,6 +618,17 @@ async function fetchImage(urls: string[]): Promise<Blob> {
     }
   }
   throw new Error(last ? 'The image could not be downloaded (blocked or offline) — try another, or choose a file.' : 'That image is no longer available — try another.')
+}
+
+/** Undo of a new cover: the album has none again. */
+export async function clearAlbumCover(albumId: string): Promise<void> {
+  const w = await updateCatalogue(
+    (c) => {
+      if (c.albums[albumId]) c.albums[albumId].cover = null
+    },
+    () => ({ data: libraryStore.get().data, version: libraryStore.get().fileVersion }),
+  )
+  libraryStore.adopt(w.data, w.fileId, w.version)
 }
 
 /** Save a cover for an album: Drive `covers/<albumId>.jpg` + `album.cover` in library.json. */

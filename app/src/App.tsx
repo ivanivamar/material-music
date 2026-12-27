@@ -54,7 +54,7 @@ const load = {
   Concerts: () => import('./mm/Concerts'),
   Downloads: () => import('./pages/downloads/Downloads'),
   Settings: () => import('./mm/Settings'),
-  Health: () => import('./pages/health/Health'),
+  Health: () => import('./mm/Health'),
 }
 const Library = lazy(() => load.Library().then((m) => ({ default: m.Library })))
 const AlbumPage = lazy(() => load.AlbumPage().then((m) => ({ default: m.AlbumPage })))

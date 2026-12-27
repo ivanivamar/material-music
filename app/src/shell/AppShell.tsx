@@ -128,7 +128,25 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   useEffect(
     () =>
       onLyricsRun((e) => {
-        if (!e.auto || !e.saved) return
+        if (!e.auto) {
+          const songs = plural(e.saved, 'song', 'songs')
+          const text = e.error
+            ? `The lyrics couldn’t be saved. ${e.error}`
+            : e.offline || (e.only && !e.saved && !e.missed && !e.stopped)
+              ? 'LRCLIB isn’t answering. Try again in a moment'
+              : e.stopped
+                ? 'Stopped. What was found is saved'
+                : e.only
+                  ? e.saved
+                    ? `Lyrics added to ${e.only}`
+                    : `LRCLIB doesn’t have ${e.only}`
+                  : e.saved
+                    ? `Lyrics added to ${songs}${e.missed ? `, ${e.missed.toLocaleString('en')} not found` : ''}`
+                    : 'Still not on LRCLIB'
+          toast.show({ icon: 'lyrics', text, tone: e.error || e.offline ? 'danger' : 'default' })
+          return
+        }
+        if (!e.saved) return
         toast.show({ icon: 'lyrics', text: `Lyrics saved for ${plural(e.saved, 'song', 'songs')}.`, meta: e.tried > e.saved ? `${e.tried - e.saved} not on LRCLIB` : 'From LRCLIB', action: { label: 'Health', onClick: () => go(href('health')) } })
       }),
     [toast],
@@ -449,7 +467,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const nav = navKeyOf(route)
   const badges = { new: newReleases, concerts: newConcerts }
   // pages in the new design bring their own spacing; the rest stand in .mm-old
-  const page = key === 'home' || key === 'search' || key === 'upload' || key === 'library' || key === 'album' || key === 'artist' || key === 'playlist' || key === 'mix' || key === 'settings' || key === 'new' || key === 'concerts'
+  const page = key === 'home' || key === 'search' || key === 'upload' || key === 'library' || key === 'album' || key === 'artist' || key === 'playlist' || key === 'mix' || key === 'settings' || key === 'health' || key === 'new' || key === 'concerts'
   const head = useHead()
   const aura = head && <div className="aura" style={{ color: head.col, opacity: scrolled ? 0 : theme === 'dark' ? 0.55 : 0.26 }} />
 

@@ -230,11 +230,13 @@ function removalName(t: RemoveTarget): string {
  * Remove from the library (after the confirm dialog): library.json first, then the files to the
  * Drive trash. Leaves the album / artist page if that's what went. Undo in the toast.
  */
-export async function removeFromLibraryOp(toast: Toast, target: RemoveTarget) {
-  const name = removalName(target)
-  const id = toast.show({ icon: 'refresh', mutedIcon: true, text: `Removing ${name}…`, duration: 0 })
+/** `kept`: these go as duplicates of this copy, which takes their plays and likes. */
+export async function removeFromLibraryOp(toast: Toast, target: RemoveTarget, kept?: { id: string; from: string }) {
+  const name = kept ? 'the copy' : removalName(target)
+  const many = target.kind === 'track' && target.trackIds.length > 1
+  const id = toast.show({ icon: 'refresh', mutedIcon: true, text: kept ? 'Keeping that copy…' : `Removing ${name}…`, duration: 0 })
   try {
-    const r = await removeFromLibrary(target)
+    const r = await removeFromLibrary(target, kept?.id)
     const c = libraryStore.get().data
     const hash = window.location.hash
     const leftAlbum = r.ids.albumIds.find((a) => hash === albumHref(a))
@@ -249,20 +251,20 @@ export async function removeFromLibraryOp(toast: Toast, target: RemoveTarget) {
     toast.update(id, {
       icon: 'check',
       mutedIcon: false,
-      text: `Removed ${name} from your library.`,
-      meta: r.trashFailed ? `${plural(r.trashFailed, 'FILE')} COULDN’T BE TRASHED — DELETE BY HAND` : parts.join(' · '),
+      text: kept ? `Kept the copy from ${kept.from}. The other${many ? 's are' : ' is'} in Drive’s trash` : `Removed ${name} from your library.`,
+      meta: kept && !r.trashFailed ? undefined : r.trashFailed ? `${plural(r.trashFailed, 'FILE')} COULDN’T BE TRASHED — DELETE BY HAND` : parts.join(' · '),
       tone: r.trashFailed ? 'danger' : 'default',
       duration: 8000,
       action: {
         label: 'Undo',
         onClick: () => {
-          const u = toast.show({ icon: 'refresh', mutedIcon: true, text: `Putting ${name} back…`, duration: 0 })
+          const u = toast.show({ icon: 'refresh', mutedIcon: true, text: kept ? 'Putting it back…' : `Putting ${name} back…`, duration: 0 })
           undoRemoval(r.ids)
             .then((b) =>
               toast.update(u, {
                 icon: 'check',
                 mutedIcon: false,
-                text: `${name} is back in your library.`,
+                text: kept ? `${many ? 'All the' : 'Both'} copies are back in your library` : `${name} is back in your library.`,
                 meta: b.untrashFailed ? `${plural(b.untrashFailed, 'FILE')} STILL IN DRIVE TRASH` : undefined,
                 duration: 4500,
               }),

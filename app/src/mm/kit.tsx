@@ -207,19 +207,19 @@ export function Picture({ pic, r, className, style }: { pic: Pic; r: string; cla
 }
 
 /** A small cover sized by the stylesheet (queue, search and DJ rows). `now`: drawn with its row, never a moment later. */
-export function Thumb({ pic, style, now }: { pic: Pic; style?: CSSProperties; now?: boolean }) {
+export function Thumb({ pic, style, now, className }: { pic: Pic; className?: string; style?: CSSProperties; now?: boolean }) {
   const one = pic.fileId ?? pic.mosaic?.[0]
   const [ref, lazy] = useLazyCover<HTMLSpanElement>(pic.src || pic.node ? null : one, pic.fileId ? pic.v : undefined)
   const url = pic.src ?? lazy
   if (pic.node)
     return (
-      <span className="mm-noimg" style={style}>
+      <span className={cx('mm-noimg', className)} style={style}>
         {pic.node}
       </span>
     )
-  if (url) return <img src={url} alt="" decoding={now ? 'sync' : 'async'} draggable={false} style={style} />
+  if (url) return <img className={className} src={url} alt="" decoding={now ? 'sync' : 'async'} draggable={false} style={style} />
   return (
-    <span ref={ref} className="mm-noimg" style={style}>
+    <span ref={ref} className={cx('mm-noimg', className)} style={style}>
       <Sym name={pic.icon ?? 'music_note'} size={22} />
     </span>
   )

@@ -106,13 +106,6 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 /* Upload: the page column, the stacked layout below 980px, the tag form in the inspector */
 
 /* Library health: an error line in a fix, the cover match image */
-.sn-lh-fix-head.is-error { color: var(--danger); }
-.sn-lh-fix-head > span { display: inline-flex; align-items: center; gap: 6px; }
-.sn-lh-cover .sn-art { aspect-ratio: 1; overflow: hidden; }
-.sn-lh-cover .sn-art img { width: 100%; height: 100%; object-fit: cover; }
-.sn-lh-cover:disabled, .sn-lh-year:disabled { opacity: .5; cursor: default; }
-.sn-lh-row-text b a { color: inherit; text-decoration: none; }
-.sn-lh-row-text b a:hover { text-decoration: underline; }
 
 /* Releases: matching veil, swipe rows (phone) */
 

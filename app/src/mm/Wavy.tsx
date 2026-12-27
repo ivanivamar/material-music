@@ -7,7 +7,7 @@ import { still } from './fx'
 
 const TURN = Math.PI * 2
 
-export function Wavy({ pct, run, ring }: { pct: number; run: boolean; ring?: boolean }) {
+export function Wavy({ pct, run, ring, plain }: { pct: number; run: boolean; ring?: boolean; plain?: boolean }) {
   const ref = useRef<SVGSVGElement>(null)
   const want = useRef({ p: pct / 100, run })
   useEffect(() => {
@@ -63,7 +63,7 @@ export function Wavy({ pct, run, ring }: { pct: number; run: boolean; ring?: boo
     return () => cancelAnimationFrame(raf)
   }, [ring])
   return (
-    <svg ref={ref} className={ring ? 'wavy upr' : 'wavy ubar'} aria-hidden="true" {...(ring ? { width: 44, height: 44 } : null)} fill="none" strokeLinecap="round" strokeWidth={ring ? 3 : 4}>
+    <svg ref={ref} className={ring ? 'wavy upr' : plain ? 'wavy' : 'wavy ubar'} aria-hidden="true" {...(ring ? { width: 44, height: 44 } : null)} fill="none" strokeLinecap="round" strokeWidth={ring ? 3 : 4}>
       <path stroke="var(--ol)" />
       <path stroke="var(--blue)" />
     </svg>

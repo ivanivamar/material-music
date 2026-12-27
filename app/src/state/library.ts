@@ -106,9 +106,20 @@ export interface Track {
  * clears the entry when the same track is dropped again.
  */
 export interface Removed {
-  tracks: Record<string, { at: string; track: Track }>
+  /** `into`: the copy that was kept, when it went as a duplicate (its plays and likes count for that one) */
+  tracks: Record<string, { at: string; track: Track; into?: string }>
   albums: Record<string, { at: string; album: Album }>
   artists: Record<string, { at: string; artist: Artist }>
+}
+/** The copy that stands for this song now: itself, or the one kept when it was removed as a duplicate. */
+export function keptCopy(c: Catalogue | null, id: string): string {
+  let at = id
+  for (let i = 0; c && i < 10 && !c.tracks[at]; i++) {
+    const next = c.removed?.tracks?.[at]?.into
+    if (!next) break
+    at = next
+  }
+  return at
 }
 export interface Catalogue {
   version: number

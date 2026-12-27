@@ -71,7 +71,7 @@ interface Applied {
  * go only when nothing is left in them (another device may have added songs meanwhile); the same
  * for artists and their albums.
  */
-function apply(c: Catalogue, ids: Ids, at: string): Applied {
+function apply(c: Catalogue, ids: Ids, at: string, into?: string): Applied {
   const removed: Removed = (c.removed ??= { tracks: {}, albums: {}, artists: {} })
   removed.tracks ??= {}
   removed.albums ??= {}
@@ -82,7 +82,7 @@ function apply(c: Catalogue, ids: Ids, at: string): Applied {
     const t = c.tracks[id]
     if (!t) continue
     albumIds.add(t.albumId)
-    removed.tracks[id] = { at, track: t }
+    removed.tracks[id] = into && into !== id && c.tracks[into] ? { at, track: t, into } : { at, track: t }
     delete c.tracks[id]
     out.tracks.push(t)
   }
@@ -212,8 +212,8 @@ export interface RemovalResult {
   trashFailed: number
 }
 
-/** Remove from the catalogue, then move the files to the Drive trash. Throws if the catalogue couldn't be written. */
-export async function removeFromLibrary(t: RemoveTarget): Promise<RemovalResult> {
+/** `into`: the copy that stays, when these go as its duplicates. Remove from the catalogue, then move the files to the Drive trash. Throws if the catalogue couldn't be written. */
+export async function removeFromLibrary(t: RemoveTarget, into?: string): Promise<RemovalResult> {
   const lib = libraryStore.get()
   if (!lib.data) throw new Error('The library isn’t loaded.')
   const ids = idsOf(lib.data, t)
@@ -221,7 +221,7 @@ export async function removeFromLibrary(t: RemoveTarget): Promise<RemovalResult>
   const at = new Date().toISOString()
   // may run more than once (another device wrote meanwhile): the last run is what was written
   const w = await updateCatalogue((c) => {
-    done = apply(c, ids, at)
+    done = apply(c, ids, at, into)
   })
   dropFromQueue(w.data)
   const files = filesOf(done)

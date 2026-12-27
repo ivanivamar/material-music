@@ -8,7 +8,7 @@
  */
 import { genresStore, type GenresDoc } from './genres'
 import { historyStore, type Play } from './history'
-import { tracksByAlbum, type Catalogue, type Track } from './library'
+import { keptCopy, tracksByAlbum, type Catalogue, type Track } from './library'
 import { liveEntries, type Entry, type Playlist } from './playlists'
 import { evaluateSmart } from './smart'
 
@@ -62,6 +62,8 @@ function indexOf(c: Catalogue) {
 export function resolveEntry(c: Catalogue, e: Entry): { track: Track | null; relinked: boolean } {
   const direct = c.tracks[e.trackId]
   if (direct) return { track: direct, relinked: false }
+  const kept = c.tracks[keptCopy(c, e.trackId)]
+  if (kept) return { track: kept, relinked: true }
   const ix = indexOf(c)
   const t = (e.isrc && ix.isrc.get(e.isrc)) || ix.key.get(`${fold(e.artist)}|${fold(e.title)}`) || null
   return { track: t, relinked: !!t }

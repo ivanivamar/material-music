@@ -243,3 +243,6 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .sav img { width: 100%; height: 100%; object-fit: cover; }
 button.srb:disabled { cursor: default; }
 button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
+
+/* The chosen section stays blue under the mouse (Settings, Library health). */
+.app:not(.phone) .snv .nv.on:hover { background: var(--circle) !important; }
