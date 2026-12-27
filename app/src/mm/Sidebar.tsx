@@ -28,7 +28,7 @@ export const PLACES: { key: RouteKey; label: string; icon: string }[] = [
   { key: 'concerts', label: 'Concerts', icon: 'confirmation_number' },
 ]
 
-/** The blue pill of the place you're in: it grows out of the icon and goes back into it (styles/mm-app.css, .nva). */
+/** The blue of the place you're in, washed in from the icon's side (styles/mm-app.css, .nva). */
 const Here = () => <span className="nva" aria-hidden="true" />
 
 const Row = ({ icon, children, end, onClick, title, current }: { icon: string; children: ReactNode; end?: ReactNode; onClick: () => void; title?: string; current?: boolean }) => (
