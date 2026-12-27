@@ -40,6 +40,7 @@ import { mixSet, playMix } from '../state/mixes'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { isFollowing, releasesStore, useReleases } from '../state/releases'
 import { PSheet } from '../mm/PSheet'
+import { hint } from '../mm/hints'
 import { itemPic, itemSub, removeDownload } from '../mm/downloadParts'
 import { Picture, type Pic } from '../mm/kit'
 import { mixText } from '../mm/mixCards'
@@ -106,7 +107,10 @@ function describe(
     const edit: Item = { icon: 'edit', label: 'Edit song info', run: () => actions.editInfo({ kind: 'track', trackId: tr.id }) }
     const head = { title: tr.title, sub: `${tr.artist} · ${album?.title ?? ''}`, art: { fileId: album?.cover } }
     const isLiked = liked.has(tr.id)
-    const likeItem: Item = { icon: 'favorite', label: isLiked ? 'Liked' : 'Like', on: isLiked, run: () => setLike(toast, tr.id, !isLiked) }
+    const likeItem: Item = { icon: 'favorite', label: isLiked ? 'Liked' : 'Like', on: isLiked, run: () => {
+      setLike(toast, tr.id, !isLiked)
+      if (phone && !isLiked && t.kind === 'track') hint(toast, 'swipe')
+    } }
     if (t.kind === 'player') {
       const radio: Item = { icon: 'graphic_eq', label: 'Start a radio from this song', run: () => startRadio(toast, { type: 'song', id: tr.id }) }
       const add: Item = { icon: 'playlist_add', label: 'Add to playlist', picker: true }

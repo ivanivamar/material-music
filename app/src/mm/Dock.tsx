@@ -9,6 +9,7 @@ import { playerStore, usePlayerPosition } from '../state/player'
 import { isPreviewId } from '../state/previews'
 import { Ib, Sym, cx, sx, Chip } from './kit'
 import { PlayerPanels, deviceIcon, startDj } from './panels'
+import { hint, learned } from './hints'
 import { DjBars, DjWords, Heart, NowLinks, PlayBig, REPEAT, Seek, useHold, type Now } from './playing'
 import { useSync } from '../sync/playerSync'
 
@@ -27,9 +28,12 @@ export function DjButton({ now, phone }: { now: Now; phone?: boolean }) {
   const { panel } = useNowPlayingUi()
   const toast = useToast()
   const live = now.dj.on
-  const hold = useHold(() => nowPlayingStore.togglePanel('dj'))
+  const hold = useHold(() => {
+    learned('dj-hold', 'dj-right')
+    nowPlayingStore.togglePanel('dj')
+  })
   const label = live ? 'Your DJ, skip this session' : 'Your DJ'
-  const press = () => (live ? djStore.skip() : void startDj('any', toast))
+  const press = () => (live ? djStore.skip() : void startDj('any', toast).then((ok) => ok && hint(toast, phone ? 'dj-hold' : 'dj-right')))
   return (
     <span className={cx('dja', live && 'live', live && !now.on && 'still')}>
       {phone ? (

@@ -418,6 +418,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   // Scrolling also blurs the top bar and marks the sticky bars that are stuck (sticky.ts).
   const scrolls = useRef(new Map<string, number>())
   const pathRef = useRef(route.path)
+  const pageRef = useRef('')
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
     const main = mainRef.current
@@ -438,6 +439,12 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     main.scrollTo({ top: y })
     if (y) requestAnimationFrame(() => main.scrollTo({ top: y }))
   }, [route.path])
+  // a new page fades in; a tab of the same page doesn't
+  const page = route.kind === 'app' ? `${route.key} ${'id' in route ? route.id : ''}` : ''
+  useLayoutEffect(() => {
+    if (pageRef.current && pageRef.current !== page) anim(phone ? mainRef.current : mainRef.current?.firstElementChild, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: 'ease-out' })
+    pageRef.current = page
+  }, [page, phone])
 
   const key = route.kind === 'app' ? route.key : null
   const now = useNow()

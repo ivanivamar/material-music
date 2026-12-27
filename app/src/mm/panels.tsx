@@ -462,6 +462,7 @@ const PICKS: [DjPick, string, string][] = [
 export async function startDj(pick: DjPick, toast: ReturnType<typeof useToast>) {
   const ok = await djStore.start(pick === 'any' ? {} : { type: pick })
   if (!ok) toast.show({ text: pick === 'any' ? 'The DJ needs some music in your library first' : 'Not enough songs for that yet' })
+  return ok
 }
 
 /** The DJ's popup opens on its genres (from the search popup). */

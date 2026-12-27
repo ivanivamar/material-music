@@ -89,6 +89,8 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .mm-toasts { position: fixed; z-index: 1200; left: 0; right: 0; bottom: 132px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; line-height: 1.4; font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
 .mm-toasts.toasts-shell { left: 288px; }
 .mm-toasts .snx { padding-right: 12px; }
+/* the filled heart of a liked song says enough: no circle behind it in lists */
+.lk[aria-pressed=true]:not(:hover), .qr .qa .ib[aria-pressed=true]:not(:hover) { background: none !important; }
 .mm-toasts .is-leaving { opacity: 0; transition: opacity .3s; }
 
 
@@ -104,6 +106,7 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
   .phone > .psea { padding-top: var(--sat); padding-bottom: var(--sab); }
   .pnav button { -webkit-user-select: none; user-select: none; }
   .mm-toasts, .mm-toasts.toasts-shell { left: 0; bottom: calc(166px + var(--sab)); padding: 0 14px; }
+  .mm-toasts .snack:not(:last-child) { display: none; }
   .mm-toasts .snack { max-width: 100%; font-size: 15px !important; }
   html:has(.fp.on) .mm-toasts { top: calc(70px + var(--sat)); bottom: auto; }
   .mm-menu-list .nv { white-space: normal !important; }

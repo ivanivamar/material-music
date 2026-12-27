@@ -10,6 +10,7 @@ import { useIsLiked } from '../state/likes'
 import { fmtClock } from '../state/releaseViews'
 import { usePreview, togglePreview } from '../state/preview'
 import { useIsPhone } from '../state/viewport'
+import { learned } from './hints'
 import { Eq3, Pb, Sym, Thumb, cx, sx, type Pic, Ib, Chip } from './kit'
 import { useOutside } from './outside'
 
@@ -180,7 +181,12 @@ function PhoneRow(p: SongRowProps) {
     enabled: !p.gone,
     exclude: '.grip, .pb',
     onHold: () => p.target && actions.menu(p.target),
-    onLike: t ? () => setLike(toast, t.id, !liked) : undefined,
+    onLike: t
+      ? () => {
+          learned('swipe')
+          setLike(toast, t.id, !liked)
+        }
+      : undefined,
     onRemove: p.onRemove,
   })
   return (

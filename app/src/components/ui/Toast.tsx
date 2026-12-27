@@ -10,6 +10,7 @@
 import { px } from '../../design/scale'
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../../design/icons'
+import { useIsPhone } from '../../state/viewport'
 import { gsap } from '../../lib/gsap'
 import { drag as dragTo, grab, release, Velocity } from '../../lib/drag'
 
@@ -67,6 +68,7 @@ export function ToastProvider({
   className?: string
 }) {
   const [items, setItems] = useState<ToastItem[]>([])
+  const phone = useIsPhone()
   const seq = useRef(0)
   const timers = useRef(new Map<number, number>())
 
@@ -98,14 +100,15 @@ export function ToastProvider({
     (t: ToastInput) => {
       const id = ++seq.current
       setItems((xs) => {
-        const next = [...xs, { ...t, id, leaving: false }]
+        // on the phone one shows at a time: a new one replaces the passing ones; those that stay wait under it
+        const next = [...(phone ? xs.filter((x) => x.duration === 0) : xs), { ...t, id, leaving: false }]
         // drop the oldest beyond MAX (immediately — they're replaced)
         return next.slice(-MAX)
       })
       arm(id, t.duration ?? 4500)
       return id
     },
-    [arm],
+    [arm, phone],
   )
 
   const update = useCallback(
