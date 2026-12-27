@@ -1,7 +1,7 @@
 /**
  * The phone's gestures, on the app root (listeners live once; they read the page as it is):
  * - every `.sheet` follows the finger: down to close, up to make a scrolling one taller;
- * - the mini player pulls up into the full player, the full player pulls down into it, its cover swipes to the
+ * - the mini player swipes sideways to the next or previous song and pulls up into the full player, the full player pulls down into it, its cover swipes to the
  *   next or previous song, and a pull up on it brings Up next (or the DJ) with the finger.
  * A sheet is always preceded by its scrim: the scrim fades with the drag, and pressing it closes the sheet.
  */
@@ -157,7 +157,7 @@ export function installSheets(el: HTMLElement): () => void {
   const fp = () => el.querySelector<HTMLElement>('.fp')
   const open = () => nowPlayingStore.get().open
   const intro = () => !!el.querySelector('.fpo')
-  interface F { x: number; y: number; mini: boolean; cov: boolean; k: '' | 'open' | 'close' | 'swipe' | 'queue'; v: number; at: number; l: number }
+  interface F { x: number; y: number; mini: boolean; cov: boolean; k: '' | 'open' | 'close' | 'swipe' | 'mini' | 'queue'; v: number; at: number; l: number }
   let f: F | null = null
   const span = () => el.clientHeight - 152
   const setT = (t: number) => {
@@ -179,6 +179,49 @@ export function installSheets(el: HTMLElement): () => void {
     return true
   }
   const strip = () => el.querySelector<HTMLElement>('.fpt')
+  /** nothing to go to on that side */
+  const atEnd = (dx: number) => {
+    const p = playerStore.get()
+    return dx < 0 ? p.index >= p.queue.length - 1 && p.repeat === 'off' : p.index === 0
+  }
+  /** One song on (1) or back (-1); false when there is none. */
+  const step = (go: number) => {
+    const p = playerStore.get()
+    const to = p.index + go
+    if (go && to >= 0 && to < p.queue.length) playerStore.jump(to)
+    else if (go > 0 && p.repeat === 'all') playerStore.next()
+    else return false
+    return true
+  }
+  const side = (v: number, l: number, w: number) => (v < -0.3 || (v < 0.3 && l < -w * 0.35) ? 1 : v > 0.3 || (v > -0.3 && l > w * 0.35) ? -1 : 0)
+
+  /* the mini player: its title and artist follow the finger sideways, and the next song's come in behind them */
+  const words = () => [...el.querySelectorAll<HTMLElement>('.pmini .np-t > *')]
+  const room = () => el.querySelector<HTMLElement>('.pmini .np-t')?.offsetWidth ?? 1
+  const slide = (x: number, ms = 0) => {
+    for (const w of words()) {
+      w.style.transition = ms ? `transform ${ms}ms cubic-bezier(.2,.8,.2,1), opacity ${ms}ms` : 'none'
+      w.style.transform = x ? `translateX(${x}px)` : ''
+      w.style.opacity = x ? String(Math.max(0, 1 - Math.abs(x) / (room() * 0.8))) : ''
+    }
+  }
+  const turn = (go: number) => {
+    const w = room() * 0.8
+    const quick = still()
+    slide(-go * w, quick ? 0 : 110)
+    window.setTimeout(
+      () => {
+        step(go)
+        // the new title is in place: from the other side to the middle
+        requestAnimationFrame(() => {
+          slide(quick ? 0 : go * w * 0.6)
+          words()[0]?.getBoundingClientRect()
+          slide(0, quick ? 0 : 240)
+        })
+      },
+      quick ? 0 : 110,
+    )
+  }
   const fMove: Move = (x, y, e) => {
     if (!f) return
     const dx = x - f.x
@@ -186,7 +229,7 @@ export function installSheets(el: HTMLElement): () => void {
     if (!f.k) {
       if (Math.hypot(dx, dy) < 7) return
       const h = Math.abs(dx) > Math.abs(dy)
-      f.k = f.mini ? (!h && dy < 0 ? 'open' : '') : h ? (f.cov && !intro() ? 'swipe' : '') : dy > 0 ? 'close' : 'queue'
+      f.k = f.mini ? (h ? (el.querySelector('.pmini .np-t') ? 'mini' : '') : dy < 0 ? 'open' : '') : h ? (f.cov && !intro() ? 'swipe' : '') : dy > 0 ? 'close' : 'queue'
       if (!f.k) return void (f = null)
       if (h) f.x += Math.sign(dx) * 7
       else f.y += Math.sign(dy) * 7
@@ -197,17 +240,17 @@ export function installSheets(el: HTMLElement): () => void {
       return fMove(x, y, e)
     }
     if (e.cancelable) e.preventDefault()
-    const q = f.k === 'swipe' ? dx : dy
+    const q = f.k === 'swipe' || f.k === 'mini' ? dx : dy
     const n = performance.now()
     f.v = f.v * 0.5 + ((q - f.l) / Math.max(1, n - f.at)) * 0.5
     f.at = n
     f.l = q
     if (f.k === 'open') setT(-dy / span())
     else if (f.k === 'close') setT(1 - dy / span())
+    else if (f.k === 'mini') slide(atEnd(dx) ? dx * 0.28 : dx)
     else if (f.k === 'swipe') {
       const r = strip()
-      const p = playerStore.get()
-      const end = dx < 0 ? p.index >= p.queue.length - 1 && p.repeat === 'off' : p.index === 0
+      const end = atEnd(dx)
       if (r) {
         r.style.transition = 'none'
         r.style.setProperty('--x', `${end ? dx * 0.28 : dx}px`)
@@ -233,13 +276,13 @@ export function installSheets(el: HTMLElement): () => void {
     const v = performance.now() - q.at > 90 ? 0 : q.v
     if (q.k === 'open') return let_(v < -0.35 || (v < 0.35 && -q.l / span() > 0.3))
     if (q.k === 'close') return let_(!(v > 0.35 || (v > -0.35 && q.l / span() > 0.28)))
+    if (q.k === 'mini') {
+      const go = side(v, q.l, room())
+      return go && !atEnd(-go) ? turn(go) : slide(0, 260)
+    }
     if (q.k === 'swipe') {
       const w = el.querySelector<HTMLElement>('.fpw')?.offsetWidth ?? 1
-      const go = v < -0.3 || (v < 0.3 && q.l < -w * 0.35) ? 1 : v > 0.3 || (v > -0.3 && q.l > w * 0.35) ? -1 : 0
-      const p = playerStore.get()
-      const to = p.index + go
-      if (go && to >= 0 && to < p.queue.length) return playerStore.jump(to)
-      if (go > 0 && p.repeat === 'all') return playerStore.next()
+      if (step(side(v, q.l, w))) return
       const r = strip()
       if (r) {
         r.style.transition = 'transform .3s cubic-bezier(.2,.85,.25,1)'

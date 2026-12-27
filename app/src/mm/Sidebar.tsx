@@ -166,7 +166,7 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
   return (
     <button
       type="button"
-      className={cx('nv', over && 'mm-drop', mark && `mm-mark-${mark}`)}
+      className={cx('nv', !p.smart && 'mm-take', over && 'mm-drop', mark && `mm-mark-${mark}`)}
       aria-label={`${p.name}, playlist`}
       aria-current={on ? 'page' : undefined}
       onClick={() => go(playlistHref(p.id))}
@@ -209,6 +209,7 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
     >
       <Here />
       <Sym name={(liked ? 'favorite' : p.smart ? 'wand_stars' : 'queue_music') + (on ? '-fill' : '')} />
+      {!p.smart && <Sym name="playlist_add" className="mm-add" />}
       <span style={sx('flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis')}>{p.name}</span>
       <span className="x nvc">
         {count.toLocaleString('en-US')}

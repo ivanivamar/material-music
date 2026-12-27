@@ -110,6 +110,21 @@ function UpNext() {
     setSettle(true)
     window.setTimeout(() => setSettle(false), 60)
   }
+  /** Out of the queue, with a way back while it's still the same queue. */
+  const remove = (abs: number) => {
+    const id = p.queue[abs]
+    const from = p.context
+    playerStore.remove(abs)
+    toast.show({
+      text: `Removed ${trackOf(data, id)?.title ?? 'the song'} from the queue.`,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          if (playerStore.get().context === from) playerStore.insert(abs, id)
+        },
+      },
+    })
+  }
   const move = (e: ReactPointerEvent) => {
     if (!drag || held.current === null) return
     const dy = px(e.clientY - held.current)
@@ -176,13 +191,14 @@ function UpNext() {
               }}
               move={move}
               drop={drop}
+              remove={() => remove(abs)}
               onKey={(e) => {
                 if (abs === p.index) return
                 if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                   e.preventDefault()
                   shift(abs, abs + (e.key === 'ArrowUp' ? -1 : 1))
                 }
-                if (e.key === 'Delete') playerStore.remove(abs)
+                if (e.key === 'Delete') remove(abs)
               }}
             />
           )
@@ -193,7 +209,7 @@ function UpNext() {
   )
 }
 
-function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, onKey }: { id: string; abs: number; state: 'cur' | 'old' | ''; held: boolean; tf: string; phone: boolean; grab: (e: ReactPointerEvent<HTMLButtonElement>) => void; move: (e: ReactPointerEvent) => void; drop: () => void; onKey: (e: KeyboardEvent) => void }) {
+function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, remove, onKey }: { id: string; abs: number; state: 'cur' | 'old' | ''; held: boolean; tf: string; phone: boolean; grab: (e: ReactPointerEvent<HTMLButtonElement>) => void; move: (e: ReactPointerEvent) => void; drop: () => void; remove: () => void; onKey: (e: KeyboardEvent) => void }) {
   const { data } = useLibrary()
   const p = usePlayer()
   const liked = useIsLiked(id)
@@ -223,7 +239,7 @@ function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, onKey }: 
       <span className="qt">{t.duration ? formatTime(t.duration) : ''}</span>
       <span className="qa">
         {!isPreviewId(id) && <Ib label={`Like ${t.title}`} icon={liked ? 'favorite-fill' : 'favorite'} size={22} fx="heart" on={liked} onClick={() => setLike(toast, id, !liked, { quiet: true })} />}
-        {!cur && <Ib label={`Remove ${t.title}`} icon="close" size={22} onClick={() => playerStore.remove(abs)} />}
+        {!cur && <Ib label={`Remove ${t.title}`} icon="close" size={22} onClick={remove} />}
       </span>
       {!cur && (
         <button type="button" className="grip" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} aria-label={`Move ${t.title}, use Alt and the arrow keys`}>
