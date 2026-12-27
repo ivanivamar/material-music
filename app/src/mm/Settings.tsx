@@ -31,7 +31,8 @@ import { syncStore, useSync } from '../sync/playerSync'
 import { MIXED, toggleType } from './djPick'
 import { PillField } from './Field'
 import { Chip, Group, Ib, Range, Sw, Sym, cx, sx } from './kit'
-import { albumsN, atText, songsN } from './rows'
+import { albumsN, and, atText, songsN } from './rows'
+import { StorageBar } from './StorageBar'
 import { Where } from './Where'
 
 /* ── A row ──────────────────────────────────────────── */
@@ -141,14 +142,14 @@ function RowView({ r, open, setOpen }: { r: Row; open: string; setOpen: (id: str
 
 /* ── The page ───────────────────────────────────────── */
 
-const wantsCity = () => /[?&]city\b/.test(window.location.hash)
+const wants = (what: 'city' | 'downloads') => new RegExp(`[?&]${what}\\b`).test(window.location.hash)
 
 export function Settings() {
   const phone = useIsPhone()
   const motion = useMotion()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState('')
-  const [where, setWhere] = useState(wantsCity)
+  const [where, setWhere] = useState(() => wants('city'))
   const all = useSections(() => setWhere(true))
   const { data } = useLibrary()
 
@@ -184,10 +185,11 @@ export function Settings() {
     setAt(id)
     main.scrollTo({ top: main.scrollTop + boxOf(el).top - boxOf(main).top - 100, behavior: smooth ? 'smooth' : 'auto' })
   }
-  // #/settings?city: straight to the city
+  // #/settings?city, #/settings?downloads: straight there
   useEffect(() => {
-    if (!wantsCity()) return
-    const t = window.setTimeout(() => jump('gig', false), 60)
+    const to = wants('city') ? 'gig' : wants('downloads') ? 'down' : ''
+    if (!to) return
+    const t = window.setTimeout(() => jump(to, false), 60)
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -285,7 +287,6 @@ function City({ onClose }: { onClose: () => void }) {
 
 /* ── What is on it ──────────────────────────────────── */
 
-const and = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : (a[0] ?? ''))
 const n = (x: number) => x.toLocaleString('en-US')
 const MOVED: CloudStoreName[] = ['history', 'recent', 'dj', 'playlists', 'concerts']
 const DEVICE = isNative ? 'phone' : 'computer'
@@ -340,8 +341,6 @@ function useSections(openCity: () => void): Section[] {
   const pins = dl.prefs.pins
   const pinned = (k: string) => pins.filter((p) => p.kind === k).length
   const has = pins.length > 0 || used > 0
-  const share = (b: number) => (phone?.total ? `${Math.min(100, (b / phone.total) * 100)}%` : '0%')
-  const rest = phone ? Math.max(0, phone.total - phone.free - used) : 0
   const stored = [pinned('album') ? albumsN(pinned('album')) : '', pinned('playlist') ? `${n(pinned('playlist'))} ${pinned('playlist') === 1 ? 'playlist' : 'playlists'}` : ''].filter(Boolean)
   const holds = stored.length ? and(stored) : 'all downloads'
 
@@ -499,28 +498,7 @@ function useSections(openCity: () => void): Section[] {
                 title: 'Storage',
                 find: 'space free offline',
                 wide: true,
-                control: (
-                  <span className="sba">
-                    <span className="sbr" aria-hidden="true">
-                      <i style={{ width: share(used) }} />
-                      <b style={{ width: share(rest) }} />
-                    </span>
-                    <span className="sbl">
-                      <span>
-                        <i />
-                        Material Music<small>{used ? fmtBytes(used) : 'Nothing'}</small>
-                      </span>
-                      <span>
-                        <b />
-                        Other apps<small>{fmtBytes(rest)}</small>
-                      </span>
-                      <span>
-                        <u />
-                        Free<small>{fmtBytes(phone.free)}</small>
-                      </span>
-                    </span>
-                  </span>
-                ),
+                control: <StorageBar used={used} free={phone.free} total={phone.total} />,
               },
               { id: 'man', title: 'Manage downloads', text: stored.length ? `${and(stored)} on this phone` : used ? `${fmtBytes(used)} on this phone` : 'Nothing on this phone', find: 'offline', onClick: () => go(href('downloads')) },
               has && {

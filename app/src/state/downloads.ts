@@ -114,7 +114,7 @@ function buildPlan(c: Catalogue, prefs: Prefs, stored: Map<string, number>): Pla
       const tracks = pin.kind === 'playlist' ? playlistTracks(c, pin.id) : c.tracks[pin.id] ? [c.tracks[pin.id]] : []
       for (const t of tracks) {
         const album = c.albums[t.albumId]
-        if (!album || excluded.has(t.albumId)) continue
+        if (!album) continue // (albums left out of an artist / library pin still give a playlist its songs)
         let ap = plan.byAlbum.get(t.albumId)
         if (ap && !ap.partial) continue // the whole album is wanted anyway
         if (!ap) {
@@ -187,6 +187,8 @@ export interface DownloadsState {
   /** Drive file id → bytes, complete files on the phone */
   stored: Map<string, number>
   native: Omit<NativeDownloadState, 'stored' | 'current'> | null
+  /** "Use mobile data this time": Wi-Fi only is lifted until what is waiting has arrived */
+  mobileOnce: boolean
   /** the last sync failed (message) */
   syncError: string | null
 }
@@ -197,6 +199,7 @@ let state: DownloadsState = {
   plan: EMPTY_PLAN,
   stored: new Map(),
   native: null,
+  mobileOnce: false,
   syncError: null,
 }
 /** separate, frequent: the file downloading right now */
@@ -211,6 +214,7 @@ type AlbumDoneListener = (albumId: string) => void
 const albumDoneListeners = new Set<AlbumDoneListener>()
 type TrackDoneListener = (trackId: string) => void
 const trackDoneListeners = new Set<TrackDoneListener>()
+const playlistDoneListeners = new Set<(playlistId: string) => void>()
 
 function set(patch: Partial<DownloadsState>) {
   state = { ...state, ...patch }
@@ -229,6 +233,7 @@ function savePrefs(prefs: Prefs) {
 const seenIncomplete = new Set<string>()
 /** Same for songs pinned on their own (not part of a whole album being downloaded). */
 const seenIncompleteTracks = new Set<string>()
+const seenIncompleteLists = new Set<string>()
 
 /** Drive file wanted for a song pinned on its own, unless its whole album is downloaded anyway. */
 function pinnedTrackFile(plan: Plan, trackId: string): string | null {
@@ -258,6 +263,18 @@ function applyNative(s: NativeDownloadState) {
     else if (seenIncompleteTracks.delete(pin.id) && !first) tracksDone.push(pin.id)
   }
   set({ stored, native: rest })
+  const listsDone: string[] = []
+  for (const pin of state.prefs.pins) {
+    const p = pin.kind === 'playlist' ? playlistsStore.get().byId.get(pin.id) : undefined
+    if (!p || !catalogue) continue
+    if (!playlistOffline(state, catalogue, p).complete) seenIncompleteLists.add(p.id)
+    else if (seenIncompleteLists.delete(p.id) && !first) listsDone.push(p.id)
+  }
+  for (const id of listsDone) playlistDoneListeners.forEach((l) => l(id))
+  if (state.mobileOnce && s.pending === 0) {
+    set({ mobileOnce: false })
+    schedulePush(1000)
+  }
   for (const id of done) albumDoneListeners.forEach((l) => l(id))
   for (const id of tracksDone) trackDoneListeners.forEach((l) => l(id))
   if (first && pushWaiting) schedulePush()
@@ -307,7 +324,7 @@ function schedulePush(delay = 300) {
   if (syncTimer !== null) window.clearTimeout(syncTimer)
   syncTimer = window.setTimeout(() => {
     syncTimer = null
-    void MaterialMusicDownloads.sync({ items: state.plan.items, wifiOnly: state.prefs.wifiOnly })
+    void MaterialMusicDownloads.sync({ items: state.plan.items, wifiOnly: state.prefs.wifiOnly && !state.mobileOnce })
       .then((s) => {
         applyNative(s)
         if (state.syncError) set({ syncError: null })
@@ -402,6 +419,13 @@ export const downloadsStore = {
       trackDoneListeners.delete(l)
     }
   },
+  /** A downloaded playlist has all its songs on the phone (for a toast). */
+  onPlaylistDone(l: (playlistId: string) => void) {
+    playlistDoneListeners.add(l)
+    return () => {
+      playlistDoneListeners.delete(l)
+    }
+  },
   init: start,
 
   pin(kind: PinKind | 'all', id: string) {
@@ -434,7 +458,7 @@ export const downloadsStore = {
   removeAlbum(albumId: string) {
     updatePrefs((p) => {
       const pins = p.pins.filter((x) => !(x.kind === 'album' && x.id === albumId) && !(x.kind === 'track' && catalogue?.tracks[x.id]?.albumId === albumId))
-      const stillCovered = catalogue && pins.some((x) => x.kind !== 'album' && albumsOf(catalogue!, x).includes(albumId))
+      const stillCovered = catalogue && pins.some((x) => (x.kind === 'artist' || x.kind === 'all') && albumsOf(catalogue!, x).includes(albumId))
       return { ...p, pins, excluded: stillCovered && !p.excluded.includes(albumId) ? [...p.excluded, albumId] : p.excluded }
     }, UNDO_MS)
   },
@@ -464,28 +488,44 @@ export const downloadsStore = {
     updatePrefs((p) => ({ ...p, pins: p.pins.filter((x) => !(x.kind === 'track' && x.id === trackId)) }), UNDO_MS)
   },
 
+  /** Stop downloading the whole library. The albums already here stay, as albums of their own. */
+  stopLibrary() {
+    updatePrefs((p) => {
+      const pins = p.pins.filter((x) => x.kind !== 'all')
+      const have = new Set(pins.filter((x) => x.kind === 'album').map((x) => x.id))
+      for (const ap of state.plan.albums) if (!ap.partial && !have.has(ap.albumId) && albumOffline(state, ap.albumId).complete) pins.push({ kind: 'album', id: ap.albumId, at: ap.at })
+      return { ...p, pins }
+    }, UNDO_MS)
+  },
+
   removeAll() {
     updatePrefs((p) => ({ ...p, pins: [], excluded: [] }), UNDO_MS)
   },
 
   /** Put back what removeAlbum / removeArtist / removeAll took away (Undo). */
   restore(prefs: Prefs) {
-    updatePrefs((p) => ({ ...p, pins: prefs.pins, excluded: prefs.excluded }))
+    updatePrefs((p) => ({ ...p, pins: prefs.pins, excluded: prefs.excluded, albumQuality: prefs.albumQuality }))
   },
 
   setQuality(quality: DownloadQuality) {
     updatePrefs((p) => ({ ...p, quality }))
   },
-  /** One album's quality (the album page's Opus / FLAC switch); the global quality clears the override. */
-  setAlbumQuality(albumId: string, quality: DownloadQuality) {
+  /** The quality of some albums (Downloads, Switch to…); the global quality clears the override. */
+  setAlbumQuality(albumIds: string[], quality: DownloadQuality) {
     updatePrefs((p) => {
       const albumQuality = { ...p.albumQuality }
-      if (quality === p.quality) delete albumQuality[albumId]
-      else albumQuality[albumId] = quality
+      for (const id of albumIds)
+        if (quality === p.quality) delete albumQuality[id]
+        else albumQuality[id] = quality
       return { ...p, albumQuality }
     })
   },
+  useMobileOnce() {
+    set({ mobileOnce: true })
+    schedulePush(0)
+  },
   setWifiOnly(wifiOnly: boolean) {
+    set({ mobileOnce: false })
     updatePrefs((p) => ({ ...p, wifiOnly }))
   },
   setPaused(paused: boolean) {
@@ -497,6 +537,18 @@ export const downloadsStore = {
 }
 
 /* ── Queries ───────────────────────────────────────── */
+
+/** Why the downloads aren't moving (null: they are, or there is nothing left to get). */
+export function waitingFor(s: DownloadsState): 'space' | 'signin' | 'paused' | 'connection' | 'wifi' | null {
+  const n = s.native
+  if (!n || n.pending === 0) return null
+  if (n.error === 'storage') return 'space'
+  if (n.error === 'auth') return 'signin'
+  if (n.paused) return 'paused'
+  if (n.network === 'none') return 'connection'
+  if (n.wifiOnly && n.network !== 'wifi') return 'wifi'
+  return null
+}
 
 export interface AlbumOffline {
   /** in the plan (pinned directly, or through its artist / the whole library) — not just some playlist tracks */

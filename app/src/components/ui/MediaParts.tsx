@@ -68,25 +68,6 @@ export function artistArt(a: { image?: { id: string; v?: number } } | null | und
   return { fileId: a?.image?.id, v: a?.image?.v, round: true, placeholder: 'person' }
 }
 
-/**
- * StickyTitle: a slim bar that slides in under the top bar once the page's own title (the first h1 after it)
- * has scrolled away. Put it first in the page.
- */
-export function StickyTitle({ title, sub, art, children }: { title: ReactNode; sub?: ReactNode; art?: ArtProps; children?: ReactNode }) {
-  return (
-    <div className="sn-stitle">
-      <div className="sn-stitle-in">
-        {art && <Art {...art} />}
-        <div className="sn-stitle-text">
-          <b>{title}</b>
-          {sub != null && <span>{sub}</span>}
-        </div>
-        {children && <div className="sn-stitle-actions">{children}</div>}
-      </div>
-    </div>
-  )
-}
-
 /** Facts: label / value pairs (album details, release info). */
 export function Facts({ items, layout = 'stack' }: { items: [string, ReactNode][]; layout?: 'stack' | 'rows' | 'line' }) {
   if (layout === 'rows')
@@ -123,16 +104,3 @@ export function Facts({ items, layout = 'stack' }: { items: [string, ReactNode][
   )
 }
 
-/** An empty state: icon, title, a line, actions. */
-export function Empty({ icon, title, body, actions }: { icon: IconName; title: ReactNode; body?: ReactNode; actions?: ReactNode }) {
-  return (
-    <div className="sn-empty">
-      <span className="sn-empty-ic">
-        <Icon name={icon} />
-      </span>
-      <h2 className="sn-t-title">{title}</h2>
-      {body != null && <p className="sn-t-body sn-t-muted">{body}</p>}
-      {actions && <div className="sn-empty-actions">{actions}</div>}
-    </div>
-  )
-}

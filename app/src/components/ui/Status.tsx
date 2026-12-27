@@ -17,19 +17,6 @@ export function qualityLabel(codec: 'flac' | 'opus', opts: { bitDepth?: number; 
   return `FLAC ${opts.bitDepth ?? 16}/${Number.isInteger(sr) ? sr : sr.toFixed(1)}`
 }
 
-const Q_LABEL: Record<QualityKind, string> = { flac24: 'Hi-Res', flac16: 'Lossless', opus: 'Opus' }
-
-/** Material Music quality badge: Hi-Res / Lossless / Opus in the quality colours; the exact format (FLAC 24/96) is its tooltip. */
-export function QualityBadge({ kind, children }: { kind: QualityKind; children?: ReactNode }) {
-  return (
-    <span className={`sn-badge sn-badge--${kind}`} title={typeof children === 'string' ? children : undefined}>
-      {Q_LABEL[kind]}
-    </span>
-  )
-}
-
-export type ReleaseType = 'ALBUM' | 'EP' | 'SINGLE' | 'LIVE' | 'REISSUE'
-
 /* ── Equaliser (playing indicator) ──────────────────── */
 
 export function Eq({ playing = true }: { playing?: boolean }) {
@@ -44,38 +31,9 @@ export function Eq({ playing = true }: { playing?: boolean }) {
   )
 }
 
-/* ── Download state ─────────────────────────────────── */
-
-export function ProgressRing({ progress, size = 17 }: { progress: number; size?: number }) {
-  const c = 2 * Math.PI * 8.5
-  const on = Math.max(0, Math.min(1, progress)) * c
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden style={{ display: 'block', flex: 'none' }}>
-      <circle cx="12" cy="12" r="8.5" fill="none" stroke="var(--track-rail)" strokeWidth="2.5" />
-      <circle
-        cx="12" cy="12" r="8.5" fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeLinecap="round"
-        strokeDasharray={`${Math.max(on, 2)} ${c}`} transform="rotate(-90 12 12)"
-        style={{ transition: 'stroke-dasharray var(--dur-slow) var(--ease-std)' }}
-      />
-    </svg>
-  )
-}
-
-export type DownloadState = { kind: 'none' } | { kind: 'downloading'; progress: number } | { kind: 'done' }
-
 /** Shimmering placeholder block. No `width` = fills the row. */
 export function Skeleton({ width, height, radius = 6, style, className }: { width?: number | string; height: number | string; radius?: number | string; style?: CSSProperties; className?: string }) {
   return <span className={`sn-skel ${className ?? ''}`} style={{ width, height, borderRadius: radius, ...style }} aria-hidden />
-}
-
-/** A group title with a count: "Side A · 6 songs". */
-export function Rule({ left, right }: { left?: ReactNode; right?: ReactNode }) {
-  return (
-    <div className="sn-list-sec">
-      {left != null && <span className="sn-list-sec-l">{left}</span>}
-      {right != null && <span className="sn-list-sec-r">{right}</span>}
-    </div>
-  )
 }
 
 interface EmptyStateProps {

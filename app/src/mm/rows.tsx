@@ -15,6 +15,8 @@ import { useOutside } from './outside'
 
 export const songsN = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'song' : 'songs'}`
 export const albumsN = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'album' : 'albums'}`
+/** one, two and three */
+export const and = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : (a[0] ?? ''))
 export const isHiRes = (bitDepth?: number, sampleRate?: number) => (bitDepth ?? 16) > 16 || (sampleRate ?? 44100) > 48000
 export const qualityWord = (bitDepth?: number, sampleRate?: number) => (isHiRes(bitDepth, sampleRate) ? 'Hi-Res' : 'Lossless')
 /** "46 min" · "1 hr 55 min" · "5 days" */

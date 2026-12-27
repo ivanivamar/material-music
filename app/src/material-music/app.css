@@ -37,9 +37,7 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 /* ---------- Type: the one set of text styles (tokens.css scale). Pages use these, never their own sizes. ---------- */
 .sn-t-title { font: 700 20px/26px var(--font-sans); letter-spacing: -0.01em; }
 .sn-t-body { font: 400 14px/20px var(--font-sans); }
-.sn-t-caption { font: 400 12px/16px var(--font-sans); }
 .sn-t-muted { color: var(--ink-secondary); }
-.sn-t-num { font-variant-numeric: tabular-nums; }
 
 /* Dialogs render in a portal on <body>: the scrim covers the window */
 
@@ -67,17 +65,12 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 .sn-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); margin-top: var(--space-2); }
 
 /* Song lists (components/list/SongRow.tsx) */
-.sn-list-sec { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-6) var(--space-2) var(--space-2); }
-.sn-list-sec-l { font: 700 16px/22px var(--font-sans); color: var(--ink); }
-.sn-list-sec-r { margin-left: auto; font: 400 13px/18px var(--font-sans); color: var(--ink-tertiary); font-variant-numeric: tabular-nums; }
-.sn-list-sec.is-phone { padding: var(--space-4) 0 var(--space-1); }
 .sn-listwin { position: relative; }
 .sn-listwin-item { position: absolute; left: 0; right: 0; }
 
 /* Sidebar (shell/Sidebar.tsx) */
 
 /* Shell (shell/AppShell.tsx, PlayerBar, PhoneBars, nowplaying/*) */
-.sn-phone-page { position: relative; display: flex; flex-direction: column; gap: var(--space-8); padding: var(--space-2) var(--space-4) var(--space-6); }
 
 /* Status parts (components/ui/Status.tsx, Material.tsx, Badge.tsx) */
 .sn-skel { display: block; background: linear-gradient(100deg, var(--surface-1) 30%, var(--surface-2) 50%, var(--surface-1) 70%) 0 0 / 300% 100%; animation: sn-shimmer 1.4s linear infinite; }
@@ -85,7 +78,6 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 .sn-busy { display: inline-grid; place-items: center; color: var(--ink-secondary); }
 .sn-spin { animation: sn-spin 1s linear infinite; }
 @keyframes sn-spin { to { transform: rotate(360deg); } }
-.sn-badge .sn-icon { font-size: 14px; margin-right: 3px; }
 
 /* Artist page (pages/library/ArtistPage.tsx): the hero bleeds to the card edges, under the top bar */
 /* desktop: room for three buttons, so the first one lines up in every row; the duration stays on hover */
@@ -94,8 +86,6 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 /* Log in and first run (screens/) */
 
 /* Settings (pages/settings/Settings.tsx) */
-.sn-dl-foot { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.sn-dl-row.is-done { cursor: pointer; }
 
 /* Concerts: the location sheet body, the city / artist match list (keyboard selection) */
 /* Add a show: the artists on the bill, matches from Deezer, "with …" on a card */
@@ -125,7 +115,6 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 /* Top bar: back / forward left, search in the middle, Upload and the account pinned to the right edge */
 /* Library: the sticky toolbar (tabs, chips, sort) stands off the grid by the page gap
    (its -10px margin only cancels the padding that holds the stuck shadow) */
-.sn-lib-sticky { margin-bottom: calc(var(--space-6) - 10px); }
 /* the dropdown popover is fixed: no right edge from .sn-dd-menu, its left comes from Dropdown */
 
 /* Kit row inputs (Fields.tsx InputBox / NumberBox): the DS rule-value box, no browser spinner */
@@ -146,8 +135,6 @@ html[data-motion='reduced'] .sn-eq i { animation: none !important; }
 
 /* Pages: --page-gap matches the gap, so the sticky title's negative margin cancels exactly
    (it was 0, which pushed full-bleed heroes 40px down and showed a dark band under the top bar) */
-.sn-page { --page-gap: var(--space-10); gap: var(--page-gap); }
-.sn-phone-page { --page-gap: var(--space-8); gap: var(--page-gap); }
 /* Artist hero without a photo: the newest album's cover, blurred and darkened, same fade */
 
 /* Phone sheets on the kit Sheet (components/ui/Sheet.tsx): menus and pickers sit flush in the card */

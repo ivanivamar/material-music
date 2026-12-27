@@ -91,9 +91,6 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .mm-toasts .snx { padding-right: 12px; }
 .mm-toasts .is-leaving { opacity: 0; transition: opacity .3s; }
 
-/* ── older screens inside the new shell ── */
-.mm-old { padding: 12px 0 0 !important; max-width: none; background: none; }
-.mm-old .sn-lib-sticky, .mm-old .sn-stitle, .mm-old .sn-rl-tools, .mm-old .sn-rl-sec-head { --stick-top: 0px; --stick-base: 0px; }
 
 @media (max-width: 767px) {
   .app.phone { height: 100dvh; min-height: 0; padding: 0; }
@@ -110,8 +107,7 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
   .mm-toasts .snack { max-width: 100%; font-size: 15px !important; }
   html:has(.fp.on) .mm-toasts { top: calc(70px + var(--sat)); bottom: auto; }
   .mm-menu-list .nv { white-space: normal !important; }
-  .mm-old.sn-phone-page { padding: 4px 16px 0 !important; }
-  .phone .card .ctt { -webkit-line-clamp: 1; }
+    .phone .card .ctt { -webkit-line-clamp: 1; }
   .stp > .mm-noimg { width: 72px; height: 72px; }
   .sr > .mm-noimg { width: 48px; height: 48px; }
 }
@@ -253,3 +249,44 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 
 /* a narrow window has no room for the time next to the player's buttons */
 @media (min-width: 768px) and (max-width: 1040px) { .dock .dtm { display: none; } }
+
+/* ── Downloads ── */
+.dw .psec { margin-top: 36px; }
+.dwb { margin: 4px 0 0; }
+.dwq .stx { min-width: 0; }
+.dwq .stx small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dwl { display: grid; place-items: center; background: var(--sel); color: var(--q); }
+.dwp { color: var(--blue); font-size: 16px; font-variant-numeric: tabular-nums; }
+.off .dwp { color: var(--q); }
+.dww { padding: 0 14px 14px; }
+.dww svg { display: block; width: 100%; height: 14px; overflow: visible; }
+.off .dww path:last-child { stroke: var(--q); }
+.dwi { width: 56px; display: grid; place-items: center; flex: none; color: var(--warn); }
+.dwa { padding: 0 14px 16px 84px; }
+.dwz { flex: none; color: var(--q); font-size: 15px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dwz b { display: block; color: var(--blue); font-size: 14px; font-weight: 400; }
+.dwe { display: flex; justify-content: center; margin-top: 22px; }
+.dwe .chip { gap: 10px; padding: 0 22px 0 18px; white-space: nowrap; }
+.dw .gem_ > div { flex-wrap: wrap; gap: 12px; }
+@media (max-width: 767px) {
+  .phone .dwq .srb { gap: 14px; padding: 12px 8px 12px 14px; min-height: 80px; }
+  .phone .dwn .srb { gap: 14px; padding: 14px; }
+  .phone .dwq .hib { margin-left: -8px; }
+  .phone .dwq .dwa { margin-top: -4px; }
+  .phone .dwq .dwa .chip { min-height: 40px; border-radius: 20px; }
+}
+.dw-wide { max-width: 860px; margin: 0 auto; padding-top: 28px; }
+.dw-wide .phd, .dw-wide .psh { display: flex; align-items: center; gap: 12px; }
+.dw-wide .phd h1 { margin: 0; font-size: 48px; line-height: 1.15; font-weight: 400; letter-spacing: -.02em; }
+.dw-wide .phd p { margin: 10px 0 18px; color: var(--q); font-size: 18px; }
+.dw-wide .psh { margin-bottom: 14px; }
+.dw-wide .psh h2 { flex: 1; margin: 0; font-size: 24px; font-weight: 450; }
+.dw-wide .pb { width: 48px; height: 48px; padding: 0; border-radius: 24px; background: none; display: grid; place-items: center; flex: none; }
+.dw-wide .plk { min-height: 44px; padding: 0 12px; border-radius: 22px; background: none; color: var(--blue); font-size: 16px; }
+.dw-wide .psr { position: relative; display: flex; align-items: center; gap: 14px; min-height: 66px; padding: 0 0 0 10px; }
+.dw-wide .psr .sgo { position: absolute; inset: 0; background: none; border-radius: inherit; }
+.dw-wide .psr .pb { position: relative; }
+.dw-wide .pcv { position: relative; width: 50px; height: 50px; flex: none; }
+.dw-wide .pcv > i { position: absolute; inset: 0; border-radius: 13px; background: rgba(0, 0, 0, .55); display: grid; place-items: center; }
+.dw-wide .ptx { flex: 1; min-width: 0; font-size: 17px; }
+.dw-wide .ptx .ss { color: var(--q); font-size: 15px; }

@@ -13,13 +13,13 @@ import { sessionStore, useSession } from '../state/session'
 import { useIsPhone } from '../state/viewport'
 import { appUpdate, usePwa } from '../lib/pwa'
 import { nativeUpdates, useNativeUpdates } from '../native/updates'
-import { markStuck } from './sticky'
 import { ActionHost } from '../actions/ActionHost'
 import { ArtistPickerHost } from '../components/ArtistPicker'
 import { djStore } from '../state/dj'
-import { albumHref, go, href, navKeyOf, releaseHref, replace, type Route } from './routes'
-import { albumOffline, downloadsStore, qualityOf, trackOffline } from '../state/downloads'
-import { fmtBytes, plural } from '../state/views'
+import { albumHref, go, href, navKeyOf, playlistHref, releaseHref, replace, type Route } from './routes'
+import { downloadsStore } from '../state/downloads'
+import { playlistsStore } from '../state/playlists'
+import { plural } from '../state/views'
 import { onAlbumAdded } from '../state/upload'
 import { onLyricsRun } from '../state/health'
 import { onReleasesEvent, releasesStore, useReleases } from '../state/releases'
@@ -77,14 +77,13 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   useEffect(
     () =>
       downloadsStore.onAlbumDone((albumId) => {
-        const s = downloadsStore.get()
+        // the whole library: not a message for each album
+        if (downloadsStore.get().prefs.pins.some((p) => p.kind === 'all')) return
         const album = libraryStore.get().data?.albums[albumId]
-        const off = albumOffline(s, albumId)
         if (!album) return
         toast.show({
           icon: 'check',
-          text: `${album.title} downloaded`,
-          meta: `${fmtBytes(off.bytesDone)} · ${s.prefs.quality === 'flac' ? 'FLAC' : 'Opus 160'}`,
+          text: `${album.title} is on this phone`,
           action: { label: 'View', onClick: () => go(albumHref(albumId)) },
         })
       }),
@@ -95,16 +94,22 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   useEffect(
     () =>
       downloadsStore.onTrackDone((trackId) => {
-        const s = downloadsStore.get()
         const t = libraryStore.get().data?.tracks[trackId]
         if (!t) return
-        const off = trackOffline(s, t)
         toast.show({
           icon: 'check',
-          text: `${t.title} downloaded`,
-          meta: `${fmtBytes(off.bytes)} · ${qualityOf(s.prefs, t.albumId) === 'flac' || !t.mobile?.id ? 'FLAC' : 'Opus 160'}`,
+          text: `${t.title} is on this phone`,
           action: { label: 'View', onClick: () => go(albumHref(t.albumId)) },
         })
+      }),
+    [toast],
+  )
+
+  useEffect(
+    () =>
+      downloadsStore.onPlaylistDone((id) => {
+        const p = playlistsStore.get().byId.get(id)
+        if (p) toast.show({ icon: 'check', text: `${p.name} is on this phone`, action: { label: 'View', onClick: () => go(playlistHref(id)) } })
       }),
     [toast],
   )
@@ -419,7 +424,6 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     const onScroll = () => {
       scrolls.current.set(pathRef.current, main.scrollTop)
       setScrolled(main.scrollTop > (main.querySelector('.acov') ? 300 : 24))
-      markStuck(main)
     }
     onScroll()
     main.addEventListener('scroll', onScroll, { passive: true })
@@ -432,7 +436,6 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     const y = scrolls.current.get(route.path) ?? 0
     main.scrollTo({ top: y })
     if (y) requestAnimationFrame(() => main.scrollTo({ top: y }))
-    requestAnimationFrame(() => markStuck(main))
   }, [route.path])
 
   const key = route.kind === 'app' ? route.key : null
@@ -466,14 +469,12 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
 
   const nav = navKeyOf(route)
   const badges = { new: newReleases, concerts: newConcerts }
-  // pages in the new design bring their own spacing; the rest stand in .mm-old
-  const page = key === 'home' || key === 'search' || key === 'upload' || key === 'library' || key === 'album' || key === 'artist' || key === 'playlist' || key === 'mix' || key === 'settings' || key === 'health' || key === 'new' || key === 'concerts'
   const head = useHead()
   const aura = head && <div className="aura" style={{ color: head.col, opacity: scrolled ? 0 : theme === 'dark' ? 0.55 : 0.26 }} />
 
   if (phone) {
     const main = key === 'home' || key === 'search' || key === 'library' || key === 'new' || key === 'concerts'
-    const title = !scrolled ? '' : key === 'settings' ? 'Settings' : key === 'health' ? 'Library health' : undefined
+    const title = !scrolled ? '' : key === 'settings' ? 'Settings' : key === 'health' ? 'Library health' : key === 'downloads' ? 'Downloads' : undefined
     return (
       <div className={cx(theme, 'app phone')} ref={root}>
         <div className="glow" />
@@ -481,7 +482,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <Voice on={now.intro} />
         <PhoneTop main={main} title={title} solid={scrolled} onSearch={() => setSearching(true)} />
         <main className={cx('scr pscr', !now.track && !now.intro && 'mm-noplayer')} ref={mainRef} id="main" tabIndex={-1}>
-          {page ? children : <div className="mm-old sn-app sn-phone-page">{children}</div>}
+          {children}
         </main>
         <PhoneMini now={now} />
         <PhoneNav active={nav} badges={badges} />
@@ -504,7 +505,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <div className="tint" style={{ color: now.col }} />
         <TopBar deep={scrolled} />
         <div className="scr fade" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 56px 190px' }}>
-          <div style={{ maxWidth: 1500, margin: '0 auto' }}>{page ? children : <div className="mm-old sn-app sn-page">{children}</div>}</div>
+          <div style={{ maxWidth: 1500, margin: '0 auto' }}>{children}</div>
         </div>
         <Dock now={now} />
       </main>

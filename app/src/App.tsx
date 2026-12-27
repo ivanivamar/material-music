@@ -52,7 +52,7 @@ const load = {
   MixPage: () => import('./mm/Mix'),
   NewReleases: () => import('./mm/Releases'),
   Concerts: () => import('./mm/Concerts'),
-  Downloads: () => import('./pages/downloads/Downloads'),
+  Downloads: () => import('./mm/Downloads'),
   Settings: () => import('./mm/Settings'),
   Health: () => import('./mm/Health'),
 }

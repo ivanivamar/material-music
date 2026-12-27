@@ -18,8 +18,9 @@ import { Art, Button, Facts, Skeleton, qualityLabel, useToast, type ArtProps } f
 import { Icon, type IconName } from '../design/icons'
 import { registerBack } from '../native/backButton'
 import { albumTrackIds, artistTrackIds, playList } from '../pages/library/playback'
-import { albumHref, artistHref, go, href } from '../shell/routes'
-import { downloadsStore, playlistOffline, qualityOf, trackOffline, useDownloads } from '../state/downloads'
+import { albumHref, artistHref, go, href, playlistHref } from '../shell/routes'
+import { downloadItems } from '../state/downloadItems'
+import { downloadsStore, playlistOffline, trackOffline, useDownloads } from '../state/downloads'
 import { useLibrary, type Artist, type Catalogue } from '../state/library'
 import { downloadM3u, playlistInfo, playlistsWith } from '../state/playlistViews'
 import { LIKED_ID, usePlaylists, type Playlist } from '../state/playlists'
@@ -44,6 +45,8 @@ import { artistBio } from '../state/artistBio'
 import { useLoad } from '../state/artistExtras'
 import { openExternal } from '../pages/releases/parts'
 import { PSheet } from '../mm/PSheet'
+import { itemPic, itemSub, removeDownload } from '../mm/downloadParts'
+import { Picture, type Pic } from '../mm/kit'
 import { mixText } from '../mm/mixCards'
 import { notForMe, toggleFollow } from '../mm/previewFeedback'
 import { withMadeForYou } from '../state/madeForYou'
@@ -70,7 +73,7 @@ interface Item {
 type Row = Item | '-'
 
 interface Spec {
-  head: { title: string; sub: string; art: ArtProps; round?: boolean }
+  head: { title: string; sub: string; art: ArtProps; round?: boolean; /** in place of `art` */ pic?: Pic }
   quick: Item[]
   items: Row[]
   /** the tracks this target stands for (Add to playlist) */
@@ -221,27 +224,31 @@ function describe(
     }
   }
   if (t.kind === 'download') {
-    const album = c.albums[t.albumId]
-    if (!album) return null
-    const ids = () => albumTrackIds(c, album.id)
-    const ctx = { kind: 'album' as const, id: album.id, label: album.title }
-    const q = qualityOf(dl.prefs, album.id)
+    const it = downloadItems(dl, c).find((x) => x.key === t.key)
+    if (!it) return null
+    const to = it.original ? 'opus' : 'flac'
+    const open: Item | null =
+      it.kind === 'playlist' ? { icon: 'queue_music', label: 'Open playlist', run: () => go(playlistHref(it.id)) } : it.kind === 'artist' ? { icon: 'person', label: 'Open artist', run: () => go(artistHref(it.id)) } : { icon: 'album', label: 'Open album', run: () => go(albumHref(it.kind === 'track' ? c.tracks[it.id].albumId : it.id)) }
     return {
-      head: { title: album.title, sub: `${album.artist} · on this phone`, art: { fileId: album.cover } },
-      trackIds: ids,
-      quick: [
-        { icon: 'play_arrow', label: 'Play', run: () => playList(ids(), ctx) },
-        { icon: 'shuffle', label: 'Shuffle', run: () => playList(ids(), ctx, { shuffle: true }) },
-        { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
-      ],
+      head: { title: it.title, sub: `${itemSub(it)}, ${fmtBytes(it.bytesDone)}`, art: {}, pic: itemPic(c, it) },
+      trackIds: () => it.tracks,
+      quick: [{ icon: 'play_arrow', on: true, label: 'Play', run: () => (it.kind === 'playlist' ? playPlaylist(it.id) : playList(it.tracks, it.kind === 'album' ? { kind: 'album', id: it.id, label: it.title } : { kind: 'library', id: `on-phone-${it.key}`, label: it.title })) }],
       items: [
-        { icon: 'album', label: 'Go to album', run: () => go(albumHref(album.id)) },
-        { icon: 'person', label: 'Go to artist', run: () => go(artistHref(album.artistId)) },
-        '-',
-        { icon: q === 'flac' ? 'check' : 'high_quality', label: 'Same as the original (FLAC)', run: () => downloadsStore.setAlbumQuality(album.id, 'flac') },
-        { icon: q === 'opus' ? 'check' : 'data_saver_on', label: 'Smaller (Opus 160)', run: () => downloadsStore.setAlbumQuality(album.id, 'opus') },
-        '-',
-        { icon: 'delete', label: 'Remove download', danger: true, run: () => downloadsStore.removeAlbum(album.id) },
+        open,
+        ...(it.canSwitch
+          ? [
+              {
+                icon: 'high_quality' as const,
+                label: to === 'flac' ? 'Switch to Original' : 'Switch to Opus 160',
+                run: () => {
+                  const before = dl.prefs
+                  downloadsStore.setAlbumQuality(it.own, to)
+                  toast.show({ text: `${it.title} changes to ${to === 'flac' ? 'Original' : 'Opus 160'}`, action: { label: 'Undo', onClick: () => downloadsStore.restore(before) } })
+                },
+              },
+            ]
+          : []),
+        { icon: 'delete', label: 'Remove from this phone', run: () => removeDownload(toast, it) },
       ],
     }
   }
@@ -434,7 +441,13 @@ function MenuBody({ spec, target, phone, sub, setSub, flip }: { spec: Spec; targ
     ) : (
       <>
         <div className="pwho">
-          <Art {...spec.head.art} round={spec.head.round} size={48} />
+          {spec.head.pic ? (
+            <span style={{ width: 48, height: 48, flex: 'none' }}>
+              <Picture pic={spec.head.pic} r={spec.head.pic.round ? '50%' : '12px'} />
+            </span>
+          ) : (
+            <Art {...spec.head.art} round={spec.head.round} size={48} />
+          )}
           <span style={{ minWidth: 0 }}>
             <span className="el">{spec.head.title}</span>
             <span className="el ss">{spec.head.sub}</span>

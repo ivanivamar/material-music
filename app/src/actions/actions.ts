@@ -29,8 +29,8 @@ export type ActionTarget =
   | { kind: 'mix'; mixId: string; /** its own page already has Shuffle and Save */ page?: boolean }
   /** a Discovery preview, not in the library */
   | { kind: 'preview'; dz: number }
-  /** an album stored on the phone (Downloads) */
-  | { kind: 'download'; albumId: string }
+  /** something on the phone (Downloads): state/downloadItems.ts, `key` */
+  | { kind: 'download'; key: string }
 
 export interface MenuAt {
   x: number
