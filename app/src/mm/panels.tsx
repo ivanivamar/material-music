@@ -62,6 +62,9 @@ export function PlayerPanels() {
 /** rows drawn around the current song (a whole library can be queued) */
 const BEFORE = 30
 const AFTER = 200
+/** a row with the gap under it, and the current song's (styles/mm-app.css, .qr) */
+const ROW = 64
+const ROW_NOW = 80
 
 function UpNext() {
   const p = usePlayer()
@@ -98,7 +101,7 @@ function UpNext() {
     first.current = false
   }, [p.index, p.queue.length])
 
-  const height = (abs: number) => (abs === p.index ? 80 : 60)
+  const height = (abs: number) => (abs === p.index ? ROW_NOW : ROW)
   const shift = (a: number, b: number) => {
     if (a !== b && b >= 0 && b < p.queue.length) playerStore.move(a, b)
     setDrag(null)
@@ -151,8 +154,8 @@ function UpNext() {
           let tf = 'none'
           if (drag) {
             if (abs === drag.i) tf = `translateY(${drag.dy}px)`
-            else if (drag.i < drag.to && abs > drag.i && abs <= drag.to) tf = 'translateY(-60px)'
-            else if (drag.to < drag.i && abs >= drag.to && abs < drag.i) tf = 'translateY(60px)'
+            else if (drag.i < drag.to && abs > drag.i && abs <= drag.to) tf = `translateY(${-ROW}px)`
+            else if (drag.to < drag.i && abs >= drag.to && abs < drag.i) tf = `translateY(${ROW}px)`
           }
           return (
             <QueueRow
@@ -198,13 +201,15 @@ function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, onKey }: 
   const cur = state === 'cur'
   return (
     <div className={cx('qr', state, held && 'held')} data-i={abs} onKeyDown={onKey} style={{ transform: tf }} onContextMenu={(e) => (phone ? e.preventDefault() : actions.menu({ kind: 'track', trackId: id }, e))}>
-      {!cur && (
-        <button type="button" className="grip" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} aria-label={`Move ${t.title}, use Alt and the arrow keys`}>
-          <Sym name="drag_indicator" size={22} />
-        </button>
-      )}
       <button type="button" className="qm" onClick={() => (cur ? playerStore.toggle() : playerStore.jump(abs))} aria-label={`Play ${t.title}`} aria-current={cur || undefined}>
-        <Thumb now pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
+        <span className="qc">
+          <Thumb now pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
+          {!cur && (
+            <i>
+              <Sym name="play_arrow-fill" size={24} />
+            </i>
+          )}
+        </span>
         <span className="qx">
           <span className="el">{t.title}</span>
           <span className="el q2">
@@ -218,6 +223,11 @@ function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, onKey }: 
         {!isPreviewId(id) && <Ib label={`Like ${t.title}`} icon={liked ? 'favorite-fill' : 'favorite'} size={22} fx="heart" on={liked} onClick={() => setLike(toast, id, !liked, { quiet: true })} />}
         {!cur && <Ib label={`Remove ${t.title}`} icon="close" size={22} onClick={() => playerStore.remove(abs)} />}
       </span>
+      {!cur && (
+        <button type="button" className="grip" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} aria-label={`Move ${t.title}, use Alt and the arrow keys`}>
+          <Sym name="drag_indicator" size={22} />
+        </button>
+      )}
     </div>
   )
 }

@@ -49,8 +49,8 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 
 /* no cover yet */
 .mm-noimg { display: grid; place-items: center; background: var(--sel); color: var(--q); overflow: hidden; }
-.qm > .mm-noimg { width: 44px; height: 44px; border-radius: 12px; flex: none; }
-.cur .qm > .mm-noimg { width: 56px; height: 56px; border-radius: 28px; background: rgba(255, 255, 255, .14); color: inherit; }
+.qc > .mm-noimg { width: 44px; height: 44px; border-radius: 12px; flex: none; }
+.cur .qc > .mm-noimg { width: 56px; height: 56px; border-radius: 28px; background: rgba(255, 255, 255, .14); color: inherit; }
 .sr > .mm-noimg { width: 42px; height: 42px; flex: none; }
 .stp > .mm-noimg { width: 92px; height: 92px; flex: none; }
 .dsong > .mm-noimg { width: 44px; height: 44px; border-radius: 11px; flex: none; }
@@ -316,3 +316,23 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 .phone .dtf{padding:10px 20px 20px}
 .phone .dtf .chip{flex:1;justify-content:center}
 }
+
+/* ── Up next: the songs around the current one. Covers and titles stand under its cover and title ── */
+.qr:not(.cur) { height: 60px; padding: 0 6px 0 16px; border-radius: 22px; }
+.qr:not(.cur) .qm { height: 60px; gap: 22px; }
+.qc { position: relative; display: block; flex: none; line-height: 0; }
+.qc > i { position: absolute; inset: 0; border-radius: 12px; background: rgba(0, 0, 0, .5); color: #fff; display: grid; place-items: center; opacity: 0; transition: opacity .15s; }
+.qr .qt { padding-right: 14px; }
+.qr.old .qt { opacity: .7; }
+.qr:not(.cur) .qa { gap: 0; }
+.qr:not(.cur) .qa .ib { width: 40px !important; height: 40px !important; border-radius: 20px !important; color: var(--q); }
+.qr:not(.cur) .qa .ib[aria-pressed=true] { color: var(--blue); }
+.qr .grip { width: 32px; height: 44px; color: var(--q); display: none; }
+@media (min-width: 768px) {
+  .qr:not(.busy2 *):hover .qc > i, .qm:focus-visible .qc > i { opacity: 1; }
+  .qr:not(.cur) .qa .ib:hover, .qr .grip:hover { color: var(--ink); }
+  .qr:hover .grip, .qr:focus-within .grip, .qr.held .grip { display: grid; }
+}
+.phone .qr .grip { display: grid; width: 40px; height: 48px; }
+.phone .qr:not(.cur) .qa .ib { width: 44px !important; height: 44px !important; }
+.phone .qr .qa .ib svg { width: 20px; height: 20px; }
