@@ -826,6 +826,8 @@ to{transform:translateX(5%)}}
 .phone .sheet{left:0!important;right:0!important;top:auto!important;bottom:0!important;width:100%!important;max-width:none!important;margin:0!important;max-height:86%!important;border-radius:32px 32px 0 0!important;z-index:12!important;animation:psh .38s cubic-bezier(.2,.9,.25,1)}
 @keyframes psh{from{transform:translateY(60%);opacity:.4}}
 .phone .dscrim{z-index:11}
+/* a long sheet opens to a bit more than the middle of the screen (mm/sheets.ts measures them) */
+.phone .sheet[data-half]{max-height:58%!important}
 .phone .sheet>header{padding-left:22px!important}
 .phone .ddb{z-index:40}
 .phone section.sheet[role=menu]{padding:14px 10px 18px;display:flex;flex-direction:column;gap:4px}

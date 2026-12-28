@@ -1,6 +1,7 @@
 /**
  * The phone's gestures, on the app root (listeners live once; they read the page as it is):
- * - every `.sheet` follows the finger: down to close, up to make a scrolling one taller;
+ * - every `.sheet` follows the finger: down to close, up to make a scrolling one taller. A long one opens to a bit more
+ *   than the middle of the screen (`data-half`); pulled up, by its list too, or typed in, it opens whole (`data-tall`);
  * - the mini player swipes sideways to the next or previous song and pulls up into the full player, the full player pulls down into it, its cover swipes to the
  *   next or previous song, and a pull up on it brings Up next (or the DJ) with the finger.
  * A sheet is always preceded by its scrim: the scrim fades with the drag, and pressing it closes the sheet.
@@ -78,6 +79,21 @@ export function installSheets(el: HTMLElement): () => void {
   }
 
   /* sheets */
+  const TALL = 'calc(100% - 28px)'
+  /** what its scrolling parts hide */
+  const hidden = (s: HTMLElement) => [...s.querySelectorAll('*')].reduce((a, q) => (scrolls(q) ? a + q.scrollHeight - q.clientHeight : a), 0)
+  /** one that fits in two thirds of the screen shows all of it */
+  const fit = () => {
+    for (const s of el.querySelectorAll<HTMLElement>('.sheet:not([data-half]):not([data-tall])')) if (s.offsetHeight + hidden(s) > el.clientHeight * 0.66) s.dataset.half = '1'
+  }
+  const typing = (e: Event) => {
+    const t = e.target as Element
+    const s = t.matches('input:not([type=range]):not([type=checkbox]), textarea') ? t.closest<HTMLElement>('.sheet[data-half]:not([data-tall])') : null
+    if (!s) return
+    s.dataset.tall = '1'
+    s.style.transition = `max-height ${still() ? 1 : 320}ms ${EASE}`
+    s.style.setProperty('max-height', TALL, 'important')
+  }
   interface S { s: HTMLElement; sc: Element | null; x: number; y: number; on: boolean; h: number; H: number; dy: number; v: number; at: number; ly: number; tall: boolean; more: boolean }
   let d: S | null = null
   const sDown = (x: number, y: number, t: Element) => {
@@ -101,7 +117,7 @@ export function installSheets(el: HTMLElement): () => void {
     const dx = x - d.x
     if (!d.on) {
       if (Math.hypot(dx, dy) < 7) return
-      if (Math.abs(dx) > Math.abs(dy) || (d.sc && (dy < 0 || d.sc.scrollTop > 0))) return void (d = null)
+      if (Math.abs(dx) > Math.abs(dy) || (d.sc && (dy < 0 ? d.tall || !d.s.dataset.half || !hidden(d.s) : d.sc.scrollTop > 0))) return void (d = null)
       d.on = true
       d.y += Math.sign(dy) * 7
       d.s.classList.add('drag')
@@ -110,7 +126,7 @@ export function installSheets(el: HTMLElement): () => void {
         o.style.animation = 'none'
         o.style.transition = 'none'
       }
-      d.more = !d.tall && [...d.s.querySelectorAll('*')].some(scrolls)
+      d.more = !d.tall && hidden(d.s) > 0
       return sMove(x, y, e)
     }
     if (e.cancelable) e.preventDefault()
@@ -137,13 +153,15 @@ export function installSheets(el: HTMLElement): () => void {
     const v = performance.now() - q.at > 90 ? 0 : q.v
     eat = performance.now()
     s.classList.remove('drag')
-    if (q.dy > 0 && (v > 0.4 || q.dy > q.h * 0.33) && o) return shut(s, o, Math.max(130, Math.min(260, (q.h - q.dy) / Math.max(v, 1.4))))
+    // from the whole screen it goes back to the middle first
+    const mid = q.tall && !!s.dataset.half
+    if (q.dy > 0 && (mid ? q.dy > q.h * 0.6 : v > 0.4 || q.dy > q.h * 0.33) && o) return shut(s, o, Math.max(130, Math.min(260, (q.h - q.dy) / Math.max(v, 1.4))))
     if (q.more) {
       const t = q.dy < -60 || v < -0.4
-      s.style.setProperty('max-height', `${t ? q.H - 28 : q.h}px`, 'important')
+      s.style.setProperty('max-height', t ? TALL : s.dataset.half ? '58%' : `${q.h}px`, 'important')
       if (t) s.dataset.tall = '1'
-    } else if (q.tall && q.dy > 50) {
-      s.style.setProperty('max-height', '86%', 'important')
+    } else if (q.tall && (q.dy > 50 || v > 0.4)) {
+      s.style.setProperty('max-height', mid ? '58%' : '86%', 'important')
       delete s.dataset.tall
     }
     put(s, 0, 320)
@@ -324,6 +342,11 @@ export function installSheets(el: HTMLElement): () => void {
   const noDrag = (e: DragEvent) => (e.target as Element).closest?.('.sheet,.fp') && e.preventDefault()
   el.addEventListener('click', click, true)
   el.addEventListener('dragstart', noDrag)
+  const typed = ['focusin', 'click', 'input']
+  for (const k of typed) el.addEventListener(k, typing)
+  const grown = new MutationObserver(fit)
+  grown.observe(el, { childList: true, subtree: true })
+  fit()
 
   /** The cover's size. */
   const measure = () => {
@@ -351,5 +374,7 @@ export function installSheets(el: HTMLElement): () => void {
     mo.disconnect()
     el.removeEventListener('click', click, true)
     el.removeEventListener('dragstart', noDrag)
+    for (const k of typed) el.removeEventListener(k, typing)
+    grown.disconnect()
   }
 }

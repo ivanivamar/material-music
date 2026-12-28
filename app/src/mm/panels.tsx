@@ -3,7 +3,7 @@
  * phone: the same sections as sheets (mm/PhoneShell.tsx puts a scrim before them and makes them draggable).
  */
 import { px } from '../design/scale'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react'
 import { createPlaylist, setLike } from '../actions/ops'
 import { formatTime, useToast } from '../components/ui'
 import { lineAt, parseLyrics } from '../lib/lrc'
@@ -296,6 +296,21 @@ const PlayIb = () => {
 /** How far the wheel or a finger pushes the sung line away before it comes back (ms). */
 const FREE = 4000
 
+/** Runs `then` each time the box changes height. */
+function useResize(box: RefObject<HTMLDivElement | null>, then: (b: HTMLDivElement) => void) {
+  const f = useRef(then)
+  useEffect(() => {
+    f.current = then
+  })
+  useEffect(() => {
+    const b = box.current
+    if (!b) return
+    const o = new ResizeObserver(() => f.current(b))
+    o.observe(b)
+    return () => o.disconnect()
+  }, [box])
+}
+
 function Lines({ lines, synced }: { lines: { time: number; text: string }[]; synced: boolean }) {
   const pos = usePlayerPosition()
   const p = usePlayer()
@@ -346,6 +361,8 @@ function Lines({ lines, synced }: { lines: { time: number; text: string }[]; syn
   const browse = () => {
     free.current = Date.now() + FREE
   }
+  // the phone's sheet has two heights: the line keeps its place in both
+  useResize(box, () => Date.now() >= free.current && see(true))
   return (
     <>
       <div className={cx('ly', synced ? 'sync' : 'plain')} ref={box} onWheel={browse} onPointerDown={browse}>
@@ -516,6 +533,7 @@ function DjPanel() {
     const b = log.current
     if (b) b.scrollTop = b.scrollHeight
   }, [p.index, live, at])
+  useResize(log, (b) => (b.scrollTop = b.scrollHeight))
 
   if (at === 'set') return <DjSettings back={() => setAt('main')} />
   if (at === 'genres') return <DjGenres live={live} now={picked} back={() => setAt('main')} />
