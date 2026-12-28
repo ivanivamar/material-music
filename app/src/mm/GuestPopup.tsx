@@ -12,7 +12,7 @@ import { openExternal } from '../pages/releases/parts'
 import { artistHref } from '../shell/routes'
 import { useLoad } from '../state/artistExtras'
 import { useOnline } from '../state/downloads'
-import { isWished, useDiscovery } from '../state/discovery'
+import { isAlbumWished, isWished, useDiscovery } from '../state/discovery'
 import { albumOf, byName, discography, guest, popular, similar, songKey, useGuest, type GuestPage } from '../state/guest'
 import { useLibrary, type Catalogue } from '../state/library'
 import { nowPlayingStore } from '../state/nowPlaying'
@@ -23,13 +23,13 @@ import { Carousel } from './Carousel'
 import { FORM_AT } from './Form'
 import { Chip, Eq3, Ib, Picture, Sym, cx } from './kit'
 import { Popup } from './Popup'
-import { toggleWish } from './previewFeedback'
+import { isWanted, toggleAlbumWish, toggleWish } from './previewFeedback'
 import { artPic } from './pics'
 
 const KIND = { album: 'Album', ep: 'EP', single: 'Single', compile: 'Compilation' } as const
 
 /** Deezer's picture, or the first letter. */
-function Pic({ src, name, round }: { src?: string | null; name: string; round?: boolean }) {
+export function Pic({ src, name, round }: { src?: string | null; name: string; round?: boolean }) {
   const [bad, setBad] = useState('')
   return src && src !== bad ? (
     <img className={cx('otl', round && 'rnd')} src={src} alt="" decoding="async" draggable={false} onError={() => setBad(src)} />
@@ -60,6 +60,8 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
   const pv = usePreview()
   const fol = useFollowToggle()
   const { doc } = useReleases()
+  const toast = useToast()
+  useDiscovery()
 
   const who = useLoad(page.artist.id || !online ? null : `who:${page.artist.name}:${again}`, () => byName(page.artist.name))
   const id = page.artist.id ?? (who.state === 'ok' ? who.value.id : 0)
@@ -101,6 +103,13 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
   const failed = !online || nobody || (!wait && !songs.length)
   const f = full.state === 'ok' ? full.value : null
   const facts = f ? [KIND[f.type] ?? 'Album', f.date.slice(0, 4), `${f.tracks.length} ${f.tracks.length === 1 ? 'song' : 'songs'}`, `${Math.round(f.tracks.reduce((s, t) => s + (t.d ?? 0), 0) / 60)} min`].filter(Boolean).join(', ') : ''
+  // a release of one song is that song
+  const only = f?.tracks.length === 1 ? infoOf(f.tracks[0]) : null
+  const wanted = !!album && (isAlbumWished(album.id) || (!!only && isWished(only.dz)))
+  const want = () => {
+    if (only && !isAlbumWished(only.albumDz)) toggleWish(toast, only)
+    else if (f) toggleAlbumWish(toast, { dz: f.id, title: f.t, artist: name, artistDz: id, cover: f.cover, tracks: f.tracks.map((t) => t.t), link: f.link })
+  }
   const buttons = (
     <>
       <Chip lead disabled={!line.length} onClick={lead}>
@@ -112,9 +121,21 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
           {followed ? 'Following' : 'Follow'}
         </Chip>
       )}
+      {album && (
+        <Chip data-fx="pop" disabled={!f} onClick={want} aria-pressed={wanted} aria-label={`${wanted ? 'Remove from your wishlist, ' : 'Want it, '}${album.t}`}>
+          <Sym name={wanted ? 'bookmark_added-fill' : 'bookmark_add'} size={22} />
+          {wanted ? 'Wanted' : 'Want it'}
+        </Chip>
+      )}
     </>
   )
-  const toArtist = () => (before && !before.album && (before.artist.id === id || before.artist.name === name) ? guest.back() : guest.open({ id, name, picture }))
+  const toArtist = () => {
+    const own = libraryArtistOf(c, { id, name })
+    if (!own) return toPage()
+    guest.close()
+    nowPlayingStore.closeAndGo(artistHref(own))
+  }
+  const toPage = () => (before && !before.album && (before.artist.id === id || before.artist.name === name) ? guest.back() : guest.open({ id, name, picture }))
   const shown = album || all ? songs : songs.slice(0, 5)
   const near = like.state === 'ok' ? like.value.slice(0, 12) : []
 
@@ -163,7 +184,7 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
             )}
             <div className="orw" aria-busy={wait || undefined}>
               {shown.map((t, i) => (
-                <Song key={t.id} t={t} n={i + 1} cover={!album} cur={pv.key === songKey(t)} playing={pv.key === songKey(t) && !pv.paused} at={pv.progress} onPlay={() => press(t)} onAlbum={() => guest.openAlbum({ id, name, picture }, { id: t.al.id, t: t.al.t, cover: t.al.c })} />
+                <Song key={t.id} t={t} n={i + 1} cover={!album} keep={!album || !wanted} cur={pv.key === songKey(t)} playing={pv.key === songKey(t) && !pv.paused} at={pv.progress} onPlay={() => press(t)} onAlbum={() => guest.openAlbum({ id, name, picture }, { id: t.al.id, t: t.al.t, cover: t.al.c })} />
               ))}
               {wait && Array.from({ length: Math.max(0, 5 - shown.length) }, (_, i) => <div key={i} className="orow owt" aria-hidden="true" />)}
             </div>
@@ -218,11 +239,14 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
   )
 }
 
-function Song({ t, n, cover, cur, playing, at, onPlay, onAlbum }: { t: DzTopTrack; n: number; cover: boolean; cur: boolean; playing: boolean; at: number; onPlay: () => void; onAlbum: () => void }) {
+const infoOf = (t: DzTopTrack): PreviewInfo => ({ dz: t.id, title: t.t, artist: t.ar.n, artistDz: t.ar.id, album: t.al.t, albumDz: t.al.id, cover: t.al.c, url: t.p, urlAt: 0, kind: 'new', because: [], link: t.link, duration: 30 })
+
+/** `keep`: with its own bookmark (not on the page of a wanted album) */
+function Song({ t, n, cover, keep, cur, playing, at, onPlay, onAlbum }: { t: DzTopTrack; n: number; cover: boolean; keep: boolean; cur: boolean; playing: boolean; at: number; onPlay: () => void; onAlbum: () => void }) {
   const toast = useToast()
   useDiscovery()
-  const want = isWished(t.id)
-  const info: PreviewInfo = { dz: t.id, title: t.t, artist: t.ar.n, artistDz: t.ar.id, album: t.al.t, albumDz: t.al.id, cover: t.al.c, url: t.p, urlAt: 0, kind: 'new', because: [], link: t.link, duration: 30 }
+  const info = infoOf(t)
+  const want = isWanted(info)
   const wish = want ? `Remove from your wishlist, ${t.t}` : `Want it, ${t.t}`
   return (
     <div className={cx('srow orow', cur && 'cur', !t.p && 'gone')}>
@@ -257,9 +281,11 @@ function Song({ t, n, cover, cur, playing, at, onPlay, onAlbum }: { t: DzTopTrac
           </span>
         )}
       </span>
-      <Ib bare className="obm" fx="pop" label={wish} on={want} onClick={() => toggleWish(toast, info)} style={{ color: want ? 'var(--blue)' : undefined }}>
-        <Sym name={want ? 'bookmark_added-fill' : 'bookmark_add'} size={22} />
-      </Ib>
+      {keep && (
+        <Ib bare className="obm" fx="pop" label={wish} on={want} onClick={() => toggleWish(toast, info)} style={{ color: want ? 'var(--blue)' : undefined }}>
+          <Sym name={want ? 'bookmark_added-fill' : 'bookmark_add'} size={22} />
+        </Ib>
+      )}
       <span className="oln">{cur ? formatTime(at * 30) : t.d ? formatTime(t.d) : ''}</span>
     </div>
   )

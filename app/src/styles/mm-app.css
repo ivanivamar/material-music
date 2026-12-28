@@ -301,15 +301,14 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 .srow.lrw .rq { white-space: nowrap; }
 .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 28px; align-items: start; }
 .srow.mdr { grid-template-columns: 28px 48px minmax(0, 1.3fr) minmax(0, 1fr) 138px 128px 44px 52px; min-height: 68px; }
-.srow.mdr.mwr { grid-template-columns: 28px 48px minmax(0, 1.3fr) minmax(0, 1fr) 44px; }
 .mz { position: relative; z-index: 1; display: grid; justify-items: start; }
 .mz .chip.mwt { min-height: 44px; padding: 0 18px; border-radius: 22px; white-space: nowrap; font-size: 16px; gap: 8px; }
 .mz .chip.mwt:has(svg) { padding: 0 16px 0 12px; }
 .mfl { display: flex; gap: 10px; margin: 40px 0 0; }
 .mfl .chip { gap: 8px; white-space: nowrap; }
 @media (max-width: 1275px) {
-  .srow.mdr:not(.mwr) { grid-template-columns: 28px 48px minmax(0, 1.2fr) minmax(0, .8fr) 138px 128px 44px; gap: 14px; }
-  .srow.mdr:not(.mwr) > .rq:last-child { display: none; }
+  .srow.mdr { grid-template-columns: 28px 48px minmax(0, 1.2fr) minmax(0, .8fr) 138px 128px 44px; gap: 14px; }
+  .srow.mdr > .rq:last-child { display: none; }
 }
 
 /* ── Settings ── */
@@ -538,3 +537,32 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 @keyframes owt{to{opacity:.25}}
 .ono{padding:56px 0 40px;text-align:center;font-size:20px}.ono p{margin:0 0 18px}.ono .chip{margin:0 auto}
 .otb .chip[disabled]{opacity:.5}
+
+/* ── the wishlist (Releases): albums as covers, songs as rows ── */
+.oac .chip[aria-pressed=true],.oab .chip[aria-pressed=true]{color:var(--blue)}
+.wls{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin;padding:12px 14px 14px}
+.wh3{margin:0;padding:14px 10px 10px;font-size:18px;line-height:1.3;font-weight:450}.wh3:first-child{padding-top:2px}
+.oal.wal{margin:0 -14px;padding:0 24px 4px;scroll-padding:24px;gap:16px}
+.wish .cara{background:var(--sel)}.wish .cara.left{left:-6px}.wish .cara.right{right:-6px}
+.wac{position:relative;width:140px;flex:none;scroll-snap-align:start;line-height:1.3}.wac .ss{font-size:15px}
+.wag{display:block;width:100%;padding:0;background:none;color:inherit;font:inherit;font-size:16px;line-height:1.3;text-align:left}
+.wag .otl{width:140px;height:140px;border-radius:24px;font-size:52px;margin-bottom:10px}
+.wab{position:absolute;left:24px;right:24px;top:138px;height:2px;border-radius:1px;background:rgba(255,255,255,.35)}.wab b{display:block;height:100%;border-radius:1px;background:#fff;transition:width .25s linear}
+.wap,.wax{position:absolute;right:8px;display:grid;place-items:center;padding:0;border-radius:50%;opacity:0;transition:opacity .2s}
+.wap{top:88px;width:44px;height:44px;background:var(--circle);color:var(--on)}.wax{top:8px;width:36px;height:36px;background:rgba(0,0,0,.5);color:#fff}
+.wac:hover :is(.wap,.wax),.wac:has(:focus-visible) :is(.wap,.wax),.wac.cur .wap,.wap[aria-busy=true]{opacity:1}
+.srow.wrow{margin:0 0 2px;padding:0 6px 0 8px}
+.wcv{width:48px;height:48px;flex:none;display:grid}.wcv>*{grid-area:1/1}
+.wpm{display:grid;place-items:center;border-radius:12px;background:rgba(0,0,0,.5);color:#fff;opacity:0;transition:opacity .2s}.wrow:hover .wpm,.wrow.cur .wpm{opacity:1}
+.wrow .wib{z-index:1;display:none;width:44px;height:44px;padding:0;border-radius:22px;background:none;color:var(--q);place-items:center;flex:none;pointer-events:auto}.wib:hover{color:var(--ink)}
+.wrow .oln{width:48px;padding-right:8px}
+.app:not(.phone) .wrow:is(:hover,:has(:focus-visible)) .wib{display:grid}.app:not(.phone) .wrow:is(:hover,:has(:focus-visible)) .oln{display:none}
+.wft{margin:14px 12px 4px;color:var(--q);font-size:15px;line-height:1.4}
+.wish .ono{padding:40px 24px}.wish .ono>p:first-child{margin:0 0 8px}.wish .ono .wft{margin:0;padding:0 24px 18px}
+.wnum{min-width:24px;height:24px;margin:0 -6px 0 2px;padding:0 7px;border-radius:12px;background:var(--now);font-size:14px;display:inline-grid;place-items:center}
+.wbt{position:relative}.wbt i{position:absolute;right:2px;top:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--circle);color:var(--on);font-size:12px;font-style:normal;line-height:18px;text-align:center}
+.phone .wls{padding:8px 12px 24px}.phone .wh3{padding-left:8px}
+.phone .oal.wal{margin:0 -12px;padding:0 20px 4px;scroll-padding:20px;gap:14px}
+.phone .wax{opacity:1}.phone .wax::before{content:'';position:absolute;inset:-6px}.phone .wac:not(.cur) .wap{display:none}
+.phone .srow.wrow{margin:0 0 2px;padding:0 0 0 8px;gap:16px}.phone .wrow .oln{width:40px;margin-left:0}.phone .wrow .wib:last-child{display:grid}
+.phone .wish .rlk{pointer-events:none}

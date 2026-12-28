@@ -60,7 +60,7 @@ export function Followed({ c, onClose }: { c: Catalogue; onClose: () => void }) 
   }
 
   return (
-    <Popup label="Followed artists" onClose={onClose} style={{ zIndex: 4, top: 206, right: 'max(56px, calc(50% - 750px))', bottom: 'auto', width: 480, height: 'auto', maxHeight: 'min(720px, calc(100% - 340px))', transformOrigin: '80% 0' }}>
+    <Popup label="Followed artists" onClose={onClose} style={{ zIndex: 4, top: 206, right: 'max(56px, calc(50% - 874px))', bottom: 'auto', width: 480, height: 'auto', maxHeight: 'min(720px, calc(100% - 340px))', transformOrigin: '80% 0' }}>
       <header style={sx('display: flex; align-items: center; padding: 14px 14px 0 26px')}>
         <div style={{ flex: 1, minWidth: 0 }}>
           <h2 style={sx('margin: 0; font-size: 22px; font-weight: 400')}>Followed artists</h2>

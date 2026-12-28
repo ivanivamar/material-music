@@ -15,7 +15,7 @@
  * The first device to open Home after the refresh builds it and writes it to Firestore
  * `state/discovery`; the other device reads that, so both have the same 30 songs. The Wishlist
  * ("Want it") is `state/wishlist`, merged per song by time; a song leaves it on its own once a
- * song with the same artist + title shows up in the library.
+ * song with the same artist + title shows up in the library. Whole albums are in it too (key `al:<id>`).
  *
  * Plays of previews never count (state/previews.ts).
  */
@@ -77,9 +77,25 @@ interface DiscDoc {
 }
 
 type WishEntry = Omit<PreviewInfo, 'url' | 'urlAt'> & { at: number }
+/** A whole album: one entry, its songs are part of it. */
+export interface WishAlbum {
+  kind: 'album'
+  /** Deezer album id */
+  dz: number
+  title: string
+  artist: string
+  artistDz: number
+  cover: string | null
+  /** titles of its songs, to know when it is in the library */
+  tracks: string[]
+  link?: string | null
+  at: number
+}
+type Wish = WishEntry | WishAlbum
+type WishItems = Record<string, [Wish | null, number]>
 interface WishDoc {
-  /** Deezer track id → [entry | null (removed), stamp ms] */
-  items: Record<string, [WishEntry | null, number]>
+  /** Deezer track id, or `al:` + album id → [entry | null (removed), stamp ms] */
+  items: WishItems
 }
 
 export interface DiscoveryState {
@@ -184,7 +200,7 @@ function attach() {
   })
 }
 
-async function saveWish(changed: Record<string, [WishEntry | null, number]>) {
+async function saveWish(changed: WishItems) {
   void idbSet('kv', WISH_CACHE, state.wish)
   const b = await whenCloud()
   if (!b) return
@@ -289,7 +305,7 @@ export async function buildWeek(c: Catalogue, week: DiscWeek, prev: DiscDoc | nu
   const wished = new Set(wishList().map((w) => w.dz))
   const owned = ownedTitles(c)
   const haveSong = (artist: string, title: string) => owned.get(foldName(artist))?.has(foldTitle(title)) ?? false
-  const usable = (t: DzTopTrack) => !!t.p && !VERSION.test(t.t) && !recentlyShown(t.id) && !wished.has(t.id) && !haveSong(t.ar.n, t.t)
+  const usable = (t: DzTopTrack) => !!t.p && !VERSION.test(t.t) && !recentlyShown(t.id) && !wished.has(t.id) && !isAlbumWished(t.al.id) && !haveSong(t.ar.n, t.t)
 
   const top = artistWeights(c, week.start)
   const nGap = Math.round(DISC_SIZE * GAP_SHARE)
@@ -470,13 +486,23 @@ export async function playDiscovery(m: DiscoveryMix, opts: { shuffle?: boolean; 
 
 /* ── Wishlist / feedback ────────────────────────────── */
 
-export function wishList(): WishEntry[] {
-  return Object.values(state.wish.items)
+const wishes = () =>
+  Object.values(state.wish.items)
     .map(([e]) => e)
-    .filter((e): e is WishEntry => !!e)
+    .filter((e): e is Wish => !!e)
     .sort((a, b) => b.at - a.at)
-}
+/** The songs wanted on their own; those of a wanted album are in the album. */
+export const wishList = () => wishes().filter((e): e is WishEntry => e.kind !== 'album' && !isAlbumWished(e.albumDz))
+export const wishAlbums = () => wishes().filter((e): e is WishAlbum => e.kind === 'album')
 export const isWished = (dz: number) => !!state.wish.items[String(dz)]?.[0]
+export const isAlbumWished = (dz: number) => !!state.wish.items[`al:${dz}`]?.[0]
+
+export function setAlbumWished(a: Omit<WishAlbum, 'at' | 'kind'>, on: boolean) {
+  const now = Date.now()
+  const changed: WishItems = { [`al:${a.dz}`]: [on ? { ...a, kind: 'album', at: now } : null, now] }
+  set({ wish: { items: { ...state.wish.items, ...changed } } })
+  void saveWish(changed)
+}
 
 export function setWished(p: PreviewInfo, on: boolean) {
   const now = Date.now()
@@ -486,11 +512,17 @@ export function setWished(p: PreviewInfo, on: boolean) {
   void saveWish({ [String(p.dz)]: entry })
 }
 
-/** A wished song that is now in the library leaves the list by itself. */
+/** A wished song or album that is now in the library leaves the list by itself. */
 export function pruneWishlist(c: Catalogue) {
   const owned = ownedTitles(c)
-  const changed: Record<string, [WishEntry | null, number]> = {}
-  for (const w of wishList()) if (owned.get(foldName(w.artist))?.has(foldTitle(w.title))) changed[String(w.dz)] = [null, Date.now()]
+  const changed: WishItems = {}
+  for (const w of wishes()) {
+    const has = owned.get(foldName(w.artist))
+    if (!has) continue
+    if (w.kind !== 'album') {
+      if (has.has(foldTitle(w.title))) changed[String(w.dz)] = [null, Date.now()]
+    } else if (w.tracks.length && w.tracks.every((t) => has.has(foldTitle(t)))) changed[`al:${w.dz}`] = [null, Date.now()]
+  }
   if (!Object.keys(changed).length) return
   set({ wish: { items: { ...state.wish.items, ...changed } } })
   void saveWish(changed)

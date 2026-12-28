@@ -34,8 +34,9 @@ export const guest = {
   open(artist: GuestArtist) {
     set([...pages, { artist }])
   },
-  openAlbum(artist: GuestArtist, album: NonNullable<GuestPage['album']>) {
-    set([...(pages.length ? pages : [{ artist }]), { artist, album }])
+  /** `alone`: no artist page to go back to (its artist is in the library) */
+  openAlbum(artist: GuestArtist, album: NonNullable<GuestPage['album']>, alone?: boolean) {
+    set([...(pages.length || alone ? pages : [{ artist }]), { artist, album }])
   },
   /** its artist, with its preview on */
   openSong(t: DzTopTrack) {

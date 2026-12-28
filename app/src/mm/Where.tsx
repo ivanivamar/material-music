@@ -53,7 +53,7 @@ export function Where({ home, radius, shows, scrim, onClose }: { home: City | nu
   }
 
   return (
-    <Popup label="Where" scrim={scrim} onClose={onClose} style={{ zIndex: 4, top: 206, right: 'max(56px, calc(50% - 750px))', bottom: 'auto', width: 440, height: 'auto', maxHeight: 'min(640px, calc(100% - 340px))', transformOrigin: '80% 0' }}>
+    <Popup label="Where" scrim={scrim} onClose={onClose} style={{ zIndex: 4, top: 206, right: 'max(56px, calc(50% - 874px))', bottom: 'auto', width: 440, height: 'auto', maxHeight: 'min(640px, calc(100% - 340px))', transformOrigin: '80% 0' }}>
       <header style={sx('display: flex; align-items: center; padding: 14px 14px 0 26px')}>
         <h2 style={sx('flex: 1; margin: 0; font-size: 22px; font-weight: 400')}>Where</h2>
         <Ib label="Close" icon="close" onClick={onClose} />

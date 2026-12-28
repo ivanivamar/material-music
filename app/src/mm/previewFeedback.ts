@@ -1,14 +1,23 @@
 /** What you can say about a Discovery song: want it, follow its artist, not for me. Each tells you and can be undone. */
 import type { useToast } from '../components/ui'
-import { isFollowed, isWished, setFollowed, setNotForMe, setWished } from '../state/discovery'
+import { isAlbumWished, isFollowed, isWished, setAlbumWished, setFollowed, setNotForMe, setWished, type WishAlbum } from '../state/discovery'
 import type { PreviewInfo } from '../state/previews'
 
 type Toast = ReturnType<typeof useToast>
 
+/** On the wishlist, alone or with its album. */
+export const isWanted = (t: PreviewInfo) => isWished(t.dz) || isAlbumWished(t.albumDz)
+
 export function toggleWish(toast: Toast, t: PreviewInfo) {
+  if (isAlbumWished(t.albumDz)) return void toast.show({ text: `${t.title} is on your wishlist with its album` })
   const on = !isWished(t.dz)
   setWished(t, on)
-  toast.show({ text: on ? `${t.title} is on your wishlist` : `${t.title} is off your wishlist`, action: { label: 'Undo', onClick: () => setWished(t, !on) } })
+  toast.show({ text: on ? `${t.title} is on your wishlist, in Releases` : `${t.title} is off your wishlist`, action: { label: 'Undo', onClick: () => setWished(t, !on) } })
+}
+export function toggleAlbumWish(toast: Toast, a: Omit<WishAlbum, 'at' | 'kind'>) {
+  const on = !isAlbumWished(a.dz)
+  setAlbumWished(a, on)
+  toast.show({ text: on ? `${a.title} is on your wishlist, in Releases` : `${a.title} is off your wishlist`, action: { label: 'Undo', onClick: () => setAlbumWished(a, !on) } })
 }
 export function toggleFollow(toast: Toast, t: PreviewInfo) {
   const on = !isFollowed(t.artistDz)

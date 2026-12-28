@@ -15,6 +15,8 @@ import { buildFeed, countdown, isOwned, type FeedItem } from '../state/releaseVi
 import { useIsPhone } from '../state/viewport'
 import { Chip, Ib, MenuRow, Pb, Picture, Sym, cx, sx } from './kit'
 import { Followed } from './Followed'
+import { Wishlist } from './Wishlist'
+import { useDiscovery, wishAlbums, wishList } from '../state/discovery'
 import { Details } from './ReleaseDetails'
 import { relFactsText, relPic, relSay, whenText } from './release'
 import { atText, midnight, usePreviewOf } from './rows'
@@ -27,7 +29,7 @@ const H2 = sx('margin: 0 0 16px; font-size: 28px; line-height: 1.2; font-weight:
 
 /** Seen by the user (a release that's partly in the library follows its stored mark). */
 const isSeen = (it: FeedItem) => it.status === 'seen' || (isOwned(it.status) && it.mark === 'seen')
-type Open = { rel: string } | 'artists' | null
+type Open = { rel: string } | 'artists' | 'wish' | null
 function fromHash(): Open {
   const h = window.location.hash
   if (h.includes('?artists')) return 'artists'
@@ -86,7 +88,7 @@ function Page({ c }: { c: Catalogue }) {
     }
   }, [menu])
 
-  const act = useReleaseActions({ onDismissed: (id) => (setMenu(null), setOpen((o) => (o && o !== 'artists' && o.rel === id ? null : o))) })
+  const act = useReleaseActions({ onDismissed: (id) => (setMenu(null), setOpen((o) => (o && typeof o === 'object' && o.rel === id ? null : o))) })
 
   const view = useMemo(() => {
     const live = feed.all.filter((it) => it.visible && (kind === 'all' || (kind === 'album') === (it.rel.type !== 'ep' && it.rel.type !== 'single')))
@@ -108,6 +110,8 @@ function Page({ c }: { c: Catalogue }) {
     }
   }, [feed, kind, old])
 
+  useDiscovery()
+  const wants = wishList().length + wishAlbums().length
   const sw = rs.sweeping
   const at = rs.doc.sweep.at
   const n = artists.toLocaleString('en-US')
@@ -118,7 +122,7 @@ function Page({ c }: { c: Catalogue }) {
   const nothing = !view.groups.length && !sw
   const none = nothing && kind !== 'all' && view.any
   const clear = nothing && !none && !first
-  const item = open && open !== 'artists' ? feed.byId.get(open.rel) : undefined
+  const item = typeof open === 'object' && open ? feed.byId.get(open.rel) : undefined
   const show = (it: FeedItem) => (setMenu(null), setOpen({ rel: it.rel.id }))
 
   const alert = (icon: string, head: string, text: string, end?: ReactNode) => (
@@ -165,6 +169,7 @@ function Page({ c }: { c: Catalogue }) {
   )
   const popups = (
     <>
+      {open === 'wish' && <Wishlist c={c} onClose={() => setOpen(null)} />}
       {open === 'artists' && <Followed c={c} onClose={() => setOpen(null)} />}
       {item && <Details key={item.rel.id} item={item} c={c} act={act} onClose={() => setOpen(null)} />}
     </>
@@ -182,6 +187,10 @@ function Page({ c }: { c: Catalogue }) {
             <span className={sw ? 'spin' : undefined} style={{ display: 'flex' }}>
               <Sym name="sync" />
             </span>
+          </Pb>
+          <Pb label="Wishlist" className="wbt" aria-label={wants ? `Wishlist, ${wants}` : 'Wishlist'} onClick={() => setOpen('wish')}>
+            <Sym name="bookmark" />
+            {wants > 0 && <i aria-hidden="true">{wants}</i>}
           </Pb>
           <Pb label="Followed artists" icon="group" onClick={() => setOpen('artists')} />
         </header>
@@ -236,6 +245,11 @@ function Page({ c }: { c: Catalogue }) {
           <b aria-hidden="true" style={{ width: sw?.total ? `${(sw.done / sw.total) * 100}%` : 0 }} />
           <Sym name="sync" />
           Check now
+        </Chip>
+        <Chip data-popup="Wishlist" onClick={() => setOpen(open === 'wish' ? null : 'wish')} aria-pressed={open === 'wish'} style={sx('white-space: nowrap; flex: none')}>
+          <Sym name="bookmark" />
+          Wishlist
+          {wants > 0 && <span className="wnum">{wants}</span>}
         </Chip>
         <Chip data-popup="Followed artists" onClick={() => setOpen(open === 'artists' ? null : 'artists')} aria-pressed={open === 'artists'} style={sx('white-space: nowrap; flex: none')}>
           <Sym name="group" />
