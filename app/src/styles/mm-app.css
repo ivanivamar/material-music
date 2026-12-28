@@ -193,6 +193,9 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 .phone .gpc.many button > span { padding-right: 0 !important; }
 .gtx h3 .gns, .phone .gn2 .gns { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.25; }
 
+/* the sidebar's playlists scroll without a bar */
+.side .list { scrollbar-width: none; }
+
 /* a row that scrolls sideways: its arrows, for a mouse only */
 .car { position: relative; min-width: 0; }
 .cara { display: none; }

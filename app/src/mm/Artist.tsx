@@ -215,7 +215,7 @@ export function ArtistPage({ id }: { id: string }) {
             </section>
           )}
         </div>
-        <div style={{ display: 'grid', gap: 48 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 48 }}>
           <Latest c={data} id={id} />
           <Tour id={id} />
         </div>
@@ -272,7 +272,7 @@ function Latest({ c, id }: { c: Catalogue; id: string }) {
   return (
     <Side>
       <h2 style={{ ...H2, marginBottom: 18 }}>Latest release</h2>
-      <div style={{ display: 'grid', gap: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 18 }}>
         {latest &&
           row(
             latest,
@@ -463,7 +463,7 @@ function Fan({ cand, like }: { cand: RelatedCand; like: string }) {
         </Chip>
         <Ib label={`Not interested in ${cand.name}`} icon="close" size={22} onClick={() => fol.mute(cand)} style={{ marginLeft: -8 }} />
       </div>
-      <div style={sx('display: grid; gap: 2px; margin-top: 10px')}>
+      <div style={sx('display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-top: 10px')}>
         {songs.map((t) => (
           <Mini key={t.id} id={`dz:${t.id}`} url={t.p!} title={t.t} />
         ))}
