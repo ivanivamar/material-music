@@ -947,6 +947,8 @@ to{transform:translateX(5%)}}
 .fpb.fpb{width:100%;min-height:52px;padding:0 10px;border-radius:26px;display:flex;align-items:center;justify-content:center;gap:9px;font-size:16px;white-space:nowrap}
 .fpr .dja{width:auto;height:52px}
 .fpr .dja::before,.fpr .dja::after{border-radius:26px!important}
+/* The button is a pill here, so the ring can't use the circle mask */
+.fpr .dja.live::after{padding:3px;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .fpr .dja.live .djb{box-shadow:none}
 .pull .sheet{animation:none!important;transform:translateY(100%)}
 .pull .dscrim{animation:none!important;opacity:0}
