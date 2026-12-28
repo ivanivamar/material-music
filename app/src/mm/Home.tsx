@@ -26,6 +26,7 @@ import { usePlaylists } from '../state/playlists'
 import { recentStore, useRecent } from '../state/recent'
 import { isOwned, type FeedItem } from '../state/releaseViews'
 import { useIsPhone } from '../state/viewport'
+import { Carousel } from './Carousel'
 import { ArtistRadio, BigMix, JumpRow, WideMix } from './homeParts'
 import { Card, cx, sx, type CardProps, type Pic, TextButton } from './kit'
 import { mixText } from './mixCards'
@@ -48,13 +49,13 @@ function Section({ title, sub, link, to, cols = 7, gap = 24, w = 148, children }
   if (!children.length) return null
   if (phone) {
     const row = (
-      <div className="phs">
+      <Carousel>
         {children.map((c, i) => (
           <div key={i} style={{ width: w }}>
             {c}
           </div>
         ))}
-      </div>
+      </Carousel>
     )
     return (
       <section className="psec">
@@ -247,7 +248,7 @@ export function Home() {
           ) : (
             <Head title="Made for you" sub={mixes ? 'Updated today' : 'Mixing'} />
           )}
-          <div className={phone ? 'phs hmade' : 'hmade'}>{madeRow}</div>
+          {phone ? <Carousel className="phs hmade">{madeRow}</Carousel> : <div className="hmade">{madeRow}</div>}
         </section>
       )}
       <Section title="Your artists" sub={artists.byPlays ? 'Most played in 90 days' : 'Most albums in your library'} gap={36} w={124}>

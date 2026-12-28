@@ -10,6 +10,7 @@ import { guest } from '../state/guest'
 import { useLibrary, type Catalogue } from '../state/library'
 import { useReleases } from '../state/releases'
 import { useIsPhone } from '../state/viewport'
+import { Carousel } from './Carousel'
 import { Chip, Pb, Picture, Sym, Thumb, sx, Ib } from './kit'
 import { ActsPopup } from './ActsPopup'
 import { atText } from './rows'
@@ -207,13 +208,13 @@ function Page({ c }: { c: Catalogue }) {
             <div className="psh">
               <h2>Next on sale</h2>
             </div>
-            <div className="phs">
+            <Carousel>
               {top.map((s) => (
                 <div key={s.key} style={{ width: 312 }}>
                   <Poster s={s} c={c} onActs={() => pics(s)} />
                 </div>
               ))}
-            </div>
+            </Carousel>
           </section>
         )}
         {months.map((g) => (

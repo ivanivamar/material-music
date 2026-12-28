@@ -19,6 +19,7 @@ import { nowPlayingStore } from '../state/nowPlaying'
 import { holdPreview, playPreview, previewList, stopPreview, usePreview } from '../state/preview'
 import type { PreviewInfo } from '../state/previews'
 import { useReleases } from '../state/releases'
+import { Carousel } from './Carousel'
 import { FORM_AT } from './Form'
 import { Chip, Eq3, Ib, Picture, Sym, cx } from './kit'
 import { Popup } from './Popup'
@@ -171,7 +172,7 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
                 <div className="ohd">
                   <h3>{d.albums.some((a) => a.type !== 'album') ? 'Albums and singles' : 'Albums'}</h3>
                 </div>
-                <div className="oal">
+                <Carousel className="oal">
                   {d.albums.map((a) => (
                     <button key={a.id} type="button" className="oa" onClick={() => guest.openAlbum({ id, name, picture }, a)}>
                       <Pic src={a.cover} name={a.t} />
@@ -179,7 +180,7 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
                       <span className="mm-1 ss">{[a.type === 'album' ? '' : KIND[a.type], a.date.slice(0, 4)].filter(Boolean).join(', ')}</span>
                     </button>
                   ))}
-                </div>
+                </Carousel>
               </>
             )}
             {!album && near.length > 0 && (
@@ -187,7 +188,7 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
                 <div className="ohd">
                   <h3>Fans also like</h3>
                 </div>
-                <div className="oal osm">
+                <Carousel className="oal osm">
                   {near.map((a) => {
                     const own = libraryArtistOf(c, a)
                     return (
@@ -207,7 +208,7 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
                       </button>
                     )
                   })}
-                </div>
+                </Carousel>
               </>
             )}
           </>

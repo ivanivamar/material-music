@@ -13,6 +13,7 @@ import { playerStore, usePlayer } from '../state/player'
 import { playlistsStore } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
 import { RELEASE_LABEL, albumInfos, artistInfos, fmtBytes } from '../state/views'
+import { Carousel } from './Carousel'
 import { Card, Chip, Picture, cx, sx, TextButton } from './kit'
 import { usePageHead } from './pageHead'
 import { BigCover, Blank, HeadIb, MoreButton, PlayRound, ShuffleChip, useCoverGlow } from './pageParts'
@@ -203,13 +204,13 @@ export function AlbumPage({ id }: { id: string }) {
                 Artist
               </button>
             </div>
-            <div className="phs">
+            <Carousel>
               {others.map((x) => (
                 <div key={x.id} style={{ width: 148 }}>
                   <AlbumCards c={data} albums={[x]} />
                 </div>
               ))}
-            </div>
+            </Carousel>
           </section>
         )}
       </div>

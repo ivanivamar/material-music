@@ -23,6 +23,7 @@ import { isOwned, type FeedItem } from '../state/releaseViews'
 import { isFollowing, releasesStore, useReleases } from '../state/releases'
 import { useIsPhone } from '../state/viewport'
 import { albumInfos, artistInfos, type ReleaseKind } from '../state/views'
+import { Carousel } from './Carousel'
 import { AlbumCards } from './Album'
 import { Chip, Ib, Picture, Sym, sx, TextButton } from './kit'
 import { usePageHead } from './pageHead'
@@ -165,13 +166,13 @@ export function ArtistPage({ id }: { id: string }) {
               <div className="psh">
                 <h2>{l}</h2>
               </div>
-              <div className="phs">
+              <Carousel>
                 {list.map((x) => (
                   <div key={x.id} style={{ width: 148 }}>
                     <AlbumCards c={data} albums={[x]} />
                   </div>
                 ))}
-              </div>
+              </Carousel>
             </section>
           ) : null,
         )}

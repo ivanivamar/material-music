@@ -14,6 +14,7 @@ import { playMix, playableSet, type MixPlan, type MixSet } from '../state/mixes'
 import { playerStore, usePlayer } from '../state/player'
 import { playlistsStore, usePlaylists } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
+import { Carousel } from './Carousel'
 import { DiscoveryPage } from './Discovery'
 import { Chip, Pb, Sym, sx } from './kit'
 import { MixCard, mixText, useTodayMixes } from './mixCards'
@@ -174,13 +175,13 @@ function Gone({ c, set }: { c: Catalogue; set: MixSet }) {
           <div className="psh">
             <h2>Today’s mixes</h2>
           </div>
-          <div className="phs">
+          <Carousel>
             {set.items.map((m) => (
               <div key={m.id} style={{ width: 148 }}>
                 <MixCard c={c} m={m} />
               </div>
             ))}
-          </div>
+          </Carousel>
         </section>
       </div>
     )
