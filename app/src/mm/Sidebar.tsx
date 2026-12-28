@@ -166,7 +166,7 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
   return (
     <button
       type="button"
-      className={cx('nv', !p.smart && 'mm-take', over && 'mm-drop', mark && `mm-mark-${mark}`)}
+      className={cx('nv', liked && 'nv-liked', !p.smart && 'mm-take', over && 'mm-drop', mark && `mm-mark-${mark}`)}
       aria-label={`${p.name}, playlist`}
       aria-current={on ? 'page' : undefined}
       onClick={() => go(playlistHref(p.id))}

@@ -430,6 +430,11 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 .nvn { color: var(--blue); }
 .nvc { color: var(--q); font-size: 14px; }
 [aria-current] > :is(.nvn, .nvc) { color: inherit; }
+/* Liked songs: blue from the icon's side, fading to nothing on the right; open, it fills like the others */
+.side .nv.nv-liked:not(.mm-drop) { background: linear-gradient(90deg, color-mix(in srgb, var(--lkb) 60%, transparent), color-mix(in srgb, var(--lkb) 38%, transparent) 20%, color-mix(in srgb, var(--lkb) 14%, transparent) 42%, transparent 65%) !important; }
+.app.dark { --lkb: var(--circle); }
+.app.light { --lkb: var(--g1); }
+.side .nv.nv-liked .mm-add { color: inherit !important; }
 @media (prefers-reduced-motion: reduce) { .nva, .side .nv[aria-current] .nva { transition: none; } .side .nv[aria-current] > svg { animation: none; } }
 
 /* a song that is loading: a soft blue light passes along the player's background. Quick loads show nothing. */
