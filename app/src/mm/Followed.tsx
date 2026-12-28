@@ -6,7 +6,7 @@ import { releasesStore, dayOf, useReleases, type FollowedExt } from '../state/re
 import { followedArtists, type FollowedRow } from '../state/releaseViews'
 import { useIsPhone } from '../state/viewport'
 import { byName } from '../state/views'
-import { Ib, Picture, Sym, sx, Chip, Sw } from './kit'
+import { Ib, Picture, SwitchRow, Sym, sx, Chip } from './kit'
 import { artPic } from './pics'
 import { Popup } from './Popup'
 import { agoText } from './rows'
@@ -76,10 +76,11 @@ export function Followed({ c, onClose }: { c: Catalogue; onClose: () => void }) 
         <span className="vh">Filter by name</span>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name" autoComplete="off" />
       </label>
-      <button type="button" className="nv" role="switch" aria-checked={hide} onClick={() => releasesStore.setHideReissues(!hide)} style={sx('flex: none; min-height: 52px; margin: 4px 16px; padding: 0 8px 0 16px; border-radius: 26px; font-size: 16px; text-align: left; display: flex; align-items: center; gap: 16px')}>
-        <span style={{ flex: 1 }}>Hide reissues and deluxe editions</span>
-        <Sw />
-      </button>
+      <div style={{ flex: 'none', margin: '4px 16px' }}>
+        <SwitchRow on={hide} onClick={() => releasesStore.setHideReissues(!hide)}>
+          Hide reissues and deluxe editions
+        </SwitchRow>
+      </div>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 16px 14px 24px' }}>
         {list.map((r) => {
           const u = r.unfollowed

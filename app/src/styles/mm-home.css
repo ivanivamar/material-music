@@ -108,7 +108,6 @@
 .phone .mtx > span:last-child { display: block; white-space: nowrap; text-overflow: ellipsis; }
 
 /* ── light mode is flat (Ivan, 27 Dec 2026): buttons, chips and rows are a soft tint, never white with a shadow. Only what really floats (menus, popups, sheets) is white, with a faint shadow ── */
-.light :is(.dock, .pmini, .pop.pill, .sheet, .spop, .psheet, .dsheet, .ddl, .gsg, .mm-menu) { --pill: #fff; --pillh: #f0f2f8; }
 .light :is(.cov.live, .acov, .fps, .ltabs .tl)::before { opacity: 0 !important; }
 
 /* ── the chosen filter: solid blue, not only blue letters (Ivan, 27 Dec 2026) ── */

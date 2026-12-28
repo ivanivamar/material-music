@@ -190,10 +190,6 @@ to{transform:scale(1.35);opacity:0}}
 @keyframes turn{to{transform:rotate(-360deg)}}
 .trow{width:100%;min-height:60px;padding:0 24px 0 12px;border-radius:30px;font-size:16px;text-align:left;display:grid;grid-template-columns:32px minmax(0,1fr) 160px 64px;align-items:center;gap:20px}
 .frow{min-height:64px;display:flex;align-items:center;gap:10px}
-.sw{width:52px;height:32px;border-radius:16px;background:var(--rest);display:block;padding:4px;transition:background-color .25s}
-.sw i{display:block;width:24px;height:24px;border-radius:12px;background:#fff;transition:transform .4s cubic-bezier(.34,1.45,.5,1)}
-[aria-checked=true] .sw{background:#3f78ff}
-[aria-checked=true] .sw i{transform:translateX(20px)}
 .dscrim{position:absolute;inset:0;z-index:4;background:rgba(0,0,0,.6);animation:fade .25s}
 .light .dscrim{background:rgba(38,48,72,.32)}
 @keyframes fade{from{opacity:0}}
@@ -563,8 +559,6 @@ button.srb:focus-visible{outline:3px solid var(--blue);outline-offset:-3px;borde
 .srb>svg,.srx{color:var(--q);flex:none}
 .srx{display:flex;transition:transform .3s cubic-bezier(.34,1.45,.5,1)}
 .open .srx{transform:rotate(180deg)}
-[role=switch][aria-checked=true] .sw{background:#3f78ff}
-[role=switch][aria-checked=true] .sw i{transform:translateX(20px)}
 .srb .sw{flex:none}
 .sro .chip{min-height:44px;padding:0 20px;border-radius:22px;background:var(--sel);box-shadow:none;font-size:16px;white-space:nowrap;flex:none}
 .app.light .sro .chip{background:#fff}

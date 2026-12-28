@@ -5,7 +5,7 @@
  * uses short class names (ib, chip, card, cov…). What the design writes inline is kept inline here with
  * `sx('…')`, so a component can be read next to the design it comes from.
  */
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { ButtonHTMLAttributes, CSSProperties, MouseEvent, ReactNode, Ref } from 'react'
 import { SYMBOLS } from '../design/symbols'
 import { useArtTint } from '../design/tint'
@@ -94,20 +94,23 @@ export function MenuRow({ icon, children, onClick, danger }: { icon: string; chi
   )
 }
 
-/** The switch itself, drawn inside a row that is the button. */
-export const Sw = () => (
-  <span className="sw" aria-hidden="true">
-    <i />
-  </span>
+/** A switch. Only the switch itself reacts, never the row it sits in: `by` is the id of the words that name it. */
+export const Sw = ({ on, by, onClick, disabled }: { on: boolean; by: string; onClick: () => void; disabled?: boolean }) => (
+  <button type="button" className="sw" role="switch" aria-checked={on} aria-labelledby={by} disabled={disabled} onClick={onClick}>
+    <i>
+      <Sym name="check" size={20} />
+    </i>
+  </button>
 )
 
-/** A switch row (role=switch over the whole row). `small`: only as wide as its words. */
-export function SwitchRow({ children, on, onClick, small, disabled }: { children: ReactNode; on: boolean; onClick: () => void; small?: boolean; disabled?: boolean }) {
+/** Words with their switch. */
+export function SwitchRow({ children, on, onClick, disabled }: { children: ReactNode; on: boolean; onClick: () => void; disabled?: boolean }) {
+  const id = useId()
   return (
-    <button type="button" className="nv" role="switch" aria-checked={on} disabled={disabled} onClick={onClick} style={small ? sx('height: 48px; padding: 0 8px 0 16px; border-radius: 24px; font-size: 17px; display: flex; align-items: center; gap: 14px') : undefined}>
-      <span style={{ flex: 1 }}>{children}</span>
-      <Sw />
-    </button>
+    <div className="swr">
+      <span id={id}>{children}</span>
+      <Sw on={on} by={id} disabled={disabled} onClick={onClick} />
+    </div>
   )
 }
 

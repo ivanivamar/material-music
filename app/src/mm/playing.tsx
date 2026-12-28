@@ -67,21 +67,27 @@ export function NowLinks({ now, away }: { now: Now; away?: string }) {
 }
 
 /** The words the DJ is saying: said ones in ink, the rest in grey. */
-export function DjWords({ id, name }: { id: string; name?: string | null }) {
+export function DjLine({ id }: { id: string }) {
   const live = useIntroLive(id, true)
   const words = useMemo(() => (djIntroInfo(id)?.line ?? '').split(/\s+/).filter(Boolean), [id])
   // no voice: the whole line at once
   const said = live.kind === 'silent' || !live.kind ? words.length : Math.max(0, live.word + 1)
   return (
+    <p>
+      {words.slice(0, said).join(' ')}
+      <i>
+        {said && said < words.length ? ' ' : ''}
+        {words.slice(said).join(' ')}
+      </i>
+    </p>
+  )
+}
+
+export function DjWords({ id, name }: { id: string; name?: string | null }) {
+  return (
     <div className="djw" aria-live="polite">
       {name != null && <small>Your DJ{name ? `, ${name}` : ''}</small>}
-      <p>
-        {words.slice(0, said).join(' ')}
-        <i>
-          {said && said < words.length ? ' ' : ''}
-          {words.slice(said).join(' ')}
-        </i>
-      </p>
+      <DjLine id={id} />
     </div>
   )
 }

@@ -217,7 +217,7 @@ export function EditAlbum({ albumId }: { albumId: string }) {
             }
           />
           {following > 0 && (
-            <SwitchRow small on={retag} onClick={() => setRetag(!retag)}>
+            <SwitchRow on={retag} onClick={() => setRetag(!retag)}>
               Also credit {plural(following, 'song', 'songs')} by {a.artist} to {creditsText(artists) || '…'}
             </SwitchRow>
           )}

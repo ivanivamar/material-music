@@ -1,0 +1,19 @@
+/* Switches (Sw in mm/kit.tsx): only the switch reacts to a press. */
+.sw{position:relative;flex:none;display:block;width:56px;height:34px;padding:0;border:0;border-radius:17px;background:var(--sel);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--q) 65%,transparent);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background-color .25s,box-shadow .25s}
+.sw::after{content:'';position:absolute;inset:-9px -10px}
+.sw i{position:absolute;top:50%;left:9px;width:16px;height:16px;border-radius:15px;background:var(--q);color:#1757c9;display:grid;place-items:center;transform:translateY(-50%);transition:left .4s cubic-bezier(.34,1.45,.5,1),width .4s cubic-bezier(.34,1.45,.5,1),height .4s cubic-bezier(.34,1.45,.5,1),background-color .25s}
+.sw svg{transform:scale(0) rotate(-40deg);transition:transform .35s cubic-bezier(.34,1.45,.5,1)}
+.sw:not(:disabled):hover{background:var(--pillh)}
+.sw:not(:disabled):hover i{left:7px;width:20px;height:20px;background:var(--ink)}
+.sw[aria-checked=true],.sw[aria-checked=true]:not(:disabled):hover{background:#3d6ae0;box-shadow:none}
+.light .sw[aria-checked=true],.light .sw[aria-checked=true]:not(:disabled):hover{background:#1757c9}
+.sw[aria-checked=true] i,.sw[aria-checked=true]:not(:disabled):hover i{left:26px;width:26px;height:26px;background:#fff}
+.sw[aria-checked=true] svg{transform:none;transition-delay:.08s}
+.sw:not(:disabled):active i,.sw:not(:disabled):active:hover i{left:4px;width:30px;height:26px}
+.sw[aria-checked=true]:not(:disabled):active i,.sw[aria-checked=true]:not(:disabled):active:hover i{left:20px;width:32px}
+.sw:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.sw:disabled{opacity:.45;cursor:default}
+.dsw,.dsw:hover,.djp .dsw:hover{background:none;cursor:default}
+.swr{min-height:48px;padding:0 10px 0 16px;font-size:17px;line-height:1.35;display:flex;align-items:center;gap:14px}
+.swr>span{flex:1}
+.srb:has(>.sw:disabled) .stx{opacity:.5}

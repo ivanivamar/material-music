@@ -1,0 +1,28 @@
+/* glass (Ivan, 28 Dec 2026): what floats is frosted, what lies on the page is a clear tint; both with a thin light edge */
+.dark{--pill:rgba(255,255,255,.085);--pillh:rgba(255,255,255,.14);--sel:rgba(255,255,255,.1);--row:rgba(255,255,255,.07);--rowh:rgba(255,255,255,.12);--fl:rgba(52,54,65,.52);--fb:blur(34px) saturate(2) brightness(.58);--fe:rgba(255,255,255,.13);--ce:rgba(255,255,255,.075)}
+.light{--pill:rgba(52,66,130,.085);--pillh:rgba(52,66,130,.14);--sel:rgba(52,66,130,.11);--row:rgba(52,66,130,.06);--rowh:rgba(52,66,130,.1);--fl:rgba(255,255,255,.7);--fb:blur(34px) saturate(1.7);--fe:rgba(255,255,255,.9);--ce:rgba(255,255,255,.7)}
+.app.dark{--row:rgba(255,255,255,.07);--rowh:rgba(255,255,255,.12)}
+.app.light{--row:rgba(52,66,130,.06);--rowh:rgba(52,66,130,.1)}
+.dark .sheet,.dark .pop[role=menu],.dark .spop{--sel:rgba(255,255,255,.11);--pillh:rgba(255,255,255,.17)}
+.light :is(.dock,.pmini,.pop.pill,.sheet,.spop,.psheet,.dsheet,.ddl,.gsg,.mm-menu){--pill:rgba(52,66,130,.085);--pillh:rgba(52,66,130,.14)}
+.pop.pill,.sheet.pill,.pill.spop,.ddl,.ddn,.gsg{background:var(--fl)!important;-webkit-backdrop-filter:var(--fb);backdrop-filter:var(--fb)}
+.pop.pill,.sheet.pill,.pill.spop{box-shadow:inset 0 0 0 1px var(--fe),0 18px 50px rgba(0,0,0,.32)}
+.light .pop.pill,.light .sheet.pill,.light .pill.spop{box-shadow:inset 0 0 0 1px var(--fe),0 8px 30px rgba(40,80,150,.14)}
+/* a list opened inside a dialog can't see through it, so it is nearly solid */
+.sheet .ddl,.ddl,.gsg,.mm-menu-sub{--fl:rgba(38,39,46,.94)}
+.light .ddl,.light .gsg,.light .mm-menu-sub{--fl:rgba(255,255,255,.94)}
+/* the player: the frost is its own layer, so that the popups it holds can frost the page too */
+.dock.pill{background:none}
+.gls{position:absolute;z-index:-2;inset:0;border-radius:inherit;background:var(--fl);box-shadow:inset 0 0 0 1px var(--fe);-webkit-backdrop-filter:var(--fb);backdrop-filter:var(--fb);pointer-events:none}
+.dscrim{background:rgba(0,0,0,.42)}
+.light .dscrim{background:rgba(38,48,72,.2)}
+.jrow.pill,.sro,.djg button{box-shadow:inset 0 0 0 1px var(--ce)}
+.app.dark .sro .chip,.app.dark .sin{background:rgba(255,255,255,.12)}
+.app.light .sro .chip:not([aria-pressed=true]):not(.lead):not(.bad){background:rgba(255,255,255,.75)}
+.fp{--pill:#1c1e28}
+.light .fp{--pill:#fff}
+.djp{background:rgba(13,14,19,.58)!important}
+.light .djp{background:rgba(244,245,252,.62)!important}
+.djl{opacity:.8}
+.cara{background:rgba(52,54,65,.92)!important}
+.light .cara{background:rgba(255,255,255,.94)!important}

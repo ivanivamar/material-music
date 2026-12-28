@@ -7,8 +7,9 @@ import { djStore } from '../state/dj'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
 import { playerStore, usePlayerPosition } from '../state/player'
 import { isPreviewId } from '../state/previews'
-import { Ib, Sym, cx, sx, Chip } from './kit'
-import { PlayerPanels, deviceIcon, startDj } from './panels'
+import { Ib, Sym, cx, sx } from './kit'
+import { startDj } from './DjPopup'
+import { PlayerPanels, deviceIcon } from './panels'
 import { hint, learned } from './hints'
 import { DjBars, DjWords, Heart, NowLinks, PlayBig, REPEAT, Seek, useHold, type Now } from './playing'
 import { useSync } from '../sync/playerSync'
@@ -37,10 +38,9 @@ export function DjButton({ now, phone }: { now: Now; phone?: boolean }) {
   return (
     <span className={cx('dja', live && 'live', live && !now.on && 'still')}>
       {phone ? (
-        <Chip className="fpb djb" data-fx="pop" aria-label={`${label}, hold for options`} aria-pressed={live} onClick={press} {...hold}>
-          <Sym name="graphic_eq" size={22} />
-          <span>DJ</span>
-        </Chip>
+        <button type="button" className="ib pb djb" data-fx="pop" aria-label={`${label}, hold for options`} aria-pressed={live} onClick={press} {...hold}>
+          <Sym name="graphic_eq" size={26} />
+        </button>
       ) : (
         <Ib className="djb" label={label} icon="graphic_eq" data-fx={undefined} title={`${live ? 'Skip this session' : 'Start your DJ'}. Right-click for options`} on={live} aria-haspopup="dialog" onClick={press} {...hold} style={{ color: live || panel === 'dj' ? 'var(--blue)' : 'var(--ink)' }} />
       )}
@@ -60,6 +60,7 @@ export function Dock({ now }: { now: Now }) {
   const remote = p.remote ? sync.devices.find((d) => d.id === p.remote!.id) : null
   return (
     <footer aria-label="Player" className="pill dock" style={sx('position: absolute; z-index: 3; left: 0; right: 0; bottom: 24px; width: 90%; margin: 0 auto; min-height: 88px; padding: 12px 18px 12px 12px; border-radius: 44px; display: flex; align-items: center; gap: 20px')}>
+      <span className="gls" aria-hidden="true" />
       <PlayerPanels />
       {!empty && <Seek kind="seek" />}
       <div style={sx('flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 16px')}>

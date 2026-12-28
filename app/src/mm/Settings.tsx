@@ -73,7 +73,7 @@ interface Section {
 function RowView({ r, open, setOpen }: { r: Row; open: string; setOpen: (id: string) => void }) {
   const text = (
     <span className="stx">
-      <span>{r.title}</span>
+      <span id={`set-${r.id}`}>{r.title}</span>
       {r.text && <small>{r.text}</small>}
     </span>
   )
@@ -82,10 +82,10 @@ function RowView({ r, open, setOpen }: { r: Row; open: string; setOpen: (id: str
   if (r.on !== undefined)
     return (
       <div className="sro">
-        <button type="button" className="srb" role="switch" aria-checked={r.on} disabled={r.off} onClick={r.onClick}>
+        <div className="srb">
           {text}
-          <Sw />
-        </button>
+          <Sw on={r.on} by={`set-${r.id}`} disabled={r.off} onClick={() => r.onClick?.()} />
+        </div>
       </div>
     )
   if (!r.button && !r.control && !r.avatar && press)
@@ -638,7 +638,7 @@ function useSections(openCity: () => void): Section[] {
           find: 'session types never played forgotten new arrivals',
           wide: true,
           multi: true,
-          control: <Group look="sch" label="Anything can include" value={dj.types as DjType[]} options={MIXED.map(([value, , label]) => ({ value: value as DjType, label }))} onChange={toggleType} />,
+          control: <Group look="sch" label="Anything can include" value={dj.types as DjType[]} options={MIXED.map(([value, label]) => ({ value: value as DjType, label }))} onChange={toggleType} />,
         },
         isNative && { id: 'only', title: 'Only downloaded songs on mobile data', text: 'The DJ picks from what’s on this phone', find: 'offline', on: dj.dataSaver, onClick: () => djStore.setPref('dataSaver', !dj.dataSaver) },
         knows

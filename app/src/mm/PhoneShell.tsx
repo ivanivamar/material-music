@@ -100,6 +100,7 @@ export function PhoneMini({ now }: { now: Now }) {
   if (!track && !intro) return null
   return (
     <footer aria-label="Player" className="pill dock pmini">
+      <span className="gls" aria-hidden="true" />
       <MiniLine />
       <button type="button" className="pmt" onClick={() => nowPlayingStore.open()} aria-label={`Open the player, ${now.title}`} />
       {intro && id ? (
@@ -246,6 +247,7 @@ export function PhoneFull({ now }: { now: Now }) {
                       <NowLinks now={now} />
                     </div>
                   </div>
+                  <DjButton now={now} phone />
                   <Heart id={track!.id} phone />
                 </>
               )}
@@ -269,7 +271,6 @@ export function PhoneFull({ now }: { now: Now }) {
                 <Sym name="lyrics" size={22} />
                 <span>Lyrics</span>
               </Chip>
-              <DjButton now={now} phone />
               <Chip className="fpb" data-fx="up" onClick={() => nowPlayingStore.setPanel(live ? 'dj' : 'queue')}>
                 <Sym name="queue_music" size={22} />
                 <span>{live ? 'Session' : 'Up next'}</span>

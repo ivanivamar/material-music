@@ -1,0 +1,193 @@
+/* Your DJ (mm/DjPopup.tsx) and its button in the phone's player. From the design: the light of the sidebar, clear glass, large type, the voice's own bars. */
+.djhero{margin:6px 16px 10px;min-height:92px;padding:12px 16px 12px 22px;border:0;border-radius:28px;background:var(--circle);color:var(--on);font:inherit;font-size:22px;line-height:1.2;text-align:left;display:flex;align-items:center;gap:18px;cursor:pointer;transition:border-radius .35s cubic-bezier(.34,1.45,.5,1),filter .2s}
+.djhero:hover{border-radius:40px;filter:brightness(1.08)}
+.djhero>svg{flex:none}
+.djhero>span:not(.djhp){flex:1;min-width:0}
+.djhero small{display:block;margin-top:3px;font-size:15px;opacity:.86}
+.djhp{width:52px;height:52px;border-radius:26px;background:color-mix(in srgb,currentColor 16%,transparent);display:grid;place-items:center;flex:none}
+.djc.djs3{margin:0 16px}
+.djc.djs3 button{height:116px;gap:0}
+.djc.djs3 span{margin-top:12px}
+.djc.djs3 small{margin-top:2px;color:var(--q);font-size:14px}
+.djgh{margin:10px 16px 2px;padding:0 0 0 10px}
+.dgc{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 20px}
+.dga{flex:1;min-height:0;max-height:340px;overflow-y:auto;scrollbar-width:thin;align-content:flex-start;padding-bottom:12px}
+.dgc small{margin-left:8px;font-size:14px;opacity:.7}
+.dgn{margin:8px 10px;color:var(--q);font-size:17px}
+.dgq{height:52px;margin:4px 16px 14px;padding:0 18px;border-radius:26px;background:var(--sel);display:flex;align-items:center;gap:12px;flex:none}
+.dgq svg{flex:none;color:var(--q)}
+.dgq input{flex:1;min-width:0;border:0;outline:0;background:none;color:inherit;font:inherit;font-size:17px}
+.dgf{align-items:center;gap:8px;min-height:76px}
+.dgf p{flex:1;min-width:0;margin:0 0 0 10px;font-size:16px;line-height:1.3}
+.dgf small{display:block;color:var(--q);font-size:15px}
+.djc.dj6{margin:10px 16px 0;flex:none}
+.djc.dj6 button{height:72px;padding:0 8px;gap:6px;font-size:15px}
+.djc.dj6 button:last-child{grid-column:span 2}
+.djc.dj6 .el{max-width:100%}
+.djc.dj6 button:first-child{border-radius:24px 8px 8px 8px}
+.djc.dj6 button:nth-of-type(3){border-radius:8px 24px 8px 8px}
+.djc.dj6 button:nth-of-type(4){border-radius:8px 8px 8px 24px}
+.djc.dj6 button:last-child{border-radius:8px 8px 24px 8px}
+.djc.dj6 button:active{border-radius:28px}
+.dgc .chip[aria-pressed=true]{background:var(--circle)!important;color:var(--on)!important}
+.dj6 span{white-space:nowrap}
+.dst{padding:6px;border-radius:24px;background:var(--sel)}
+.dsw{width:100%;min-height:68px;padding:8px 12px 8px 14px;border:0;border-radius:18px;background:none;color:inherit;font:inherit;font-size:18px;text-align:left;display:flex;align-items:center;gap:16px;cursor:pointer;transition:background-color .2s}
+.dsw:hover{background:var(--pillh)}
+.dsw>svg,.djn>svg{flex:none;color:var(--blue)}
+.dsw>span:not(.sw){flex:1}
+.dst small{display:block;margin-top:2px;color:var(--q);font-size:15px}
+.djh{min-height:40px;margin-top:14px;padding:0 6px 0 12px;display:flex;align-items:center}
+.djh h3{flex:1;margin:0;color:var(--q);font-size:15px;font-weight:400}
+.djx{height:36px;padding:0 14px;border:0;border-radius:18px;background:none;color:var(--blue);font:inherit;font-size:15px;cursor:pointer;transition:background-color .2s}
+.djx:hover{background:var(--sel)}
+.djc{display:grid;grid-template-columns:repeat(3,1fr);gap:2px}
+.djc button{height:96px;padding:0;border:0;border-radius:8px;background:var(--sel);color:inherit;font:inherit;font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background-color .2s,color .2s,border-radius .35s cubic-bezier(.34,1.45,.5,1)}
+.djc button:first-child{border-radius:24px 8px 8px 24px}
+.djc button:last-child{border-radius:8px 24px 24px 8px}
+.djc svg{color:var(--blue)}
+.djc button:hover{background:var(--pillh)}
+.djc button[aria-pressed=true]{background:var(--circle);color:var(--on)}
+.djc button[aria-pressed=true] svg{color:inherit}
+.djc button:active{border-radius:32px}
+.djn{margin:0;padding:10px 14px;font-size:17px;line-height:1.35;display:flex;align-items:center;gap:16px}
+.djn small:first-child{margin:0 0 1px}
+.djv{display:flex;align-items:center;gap:16px;min-height:48px;padding:0 16px 8px 14px;color:var(--q)}
+.djv svg{flex:none;width:26px}
+.djn>svg{width:26px;height:26px}
+
+/* the DJ in Neural Expressive: light from the top, clear glass, large type, the voice's own bars */
+.djp{--gl:rgba(255,255,255,.1);--ge:rgba(255,255,255,.13);--gh:rgba(255,255,255,.18);background:#121317!important;isolation:isolate;overflow:hidden}
+.djl{position:absolute;z-index:-1;left:-12%;right:-12%;top:-40px;height:420px;pointer-events:none;background:radial-gradient(62% 78% at 12% 0,rgba(48,100,255,.85),transparent),radial-gradient(46% 52% at 84% -4%,rgba(222,78,120,.6),transparent),radial-gradient(56% 62% at 52% 22%,rgba(104,78,232,.42),transparent);animation:djdrift 16s ease-in-out infinite alternate;transition:opacity .6s}
+.djp.on .djl{height:470px}
+@keyframes djdrift{to{transform:translateX(7%) scale(1.06,1.1)}}
+.light .djp{--gl:rgba(255,255,255,.62);--ge:rgba(255,255,255,.95);--gh:rgba(255,255,255,.85);background:#f1f1f8!important}
+.light .djl{background:radial-gradient(62% 78% at 12% 0,rgba(120,178,255,.9),transparent),radial-gradient(46% 52% at 84% -4%,rgba(255,170,188,.8),transparent),radial-gradient(56% 62% at 52% 22%,rgba(186,170,255,.55),transparent)}
+.djp header .ib{transition:background-color .2s}
+.djp header .ib:hover{background:var(--gl)!important}
+.djp .djhero{margin:2px 16px 22px;padding:8px 6px 6px 10px;min-height:0;border-radius:28px;background:none;color:var(--ink);display:grid;grid-template-columns:1fr auto;align-items:end;gap:18px 16px}
+.djp .djhero:hover{filter:none;border-radius:28px}
+.djp .djhero>span:not(.djhp):not(.djb5){font-size:46px;line-height:1.04;letter-spacing:-.025em}
+.djp .djhero.mid>span:not(.djhp):not(.djb5){font-size:34px}
+.djp .djhero.long>span:not(.djhp):not(.djb5){font-size:27px;letter-spacing:-.015em;line-height:1.12}
+.djp .djhero small{margin-top:8px;font-size:17px;line-height:1.3;letter-spacing:0;opacity:.78}
+.djp .djhp{width:76px;height:76px;border-radius:38px;background:var(--circle);color:var(--on);transition:border-radius .4s cubic-bezier(.34,1.45,.5,1),transform .4s cubic-bezier(.34,1.45,.5,1)}
+.djp .djhero:hover .djhp{border-radius:26px}
+.djp .djhero:active .djhp{transform:scale(.94)}
+.djb5{grid-column:1/-1;height:52px;display:flex;align-items:center;gap:7px}
+.djb5 b{width:9px;height:var(--b);border-radius:5px;background:currentColor;transform-origin:50% 50%;animation:djb 2.6s ease-in-out infinite alternate}
+.djb5 b:nth-child(1){--b:34%;animation-delay:-.4s}
+.djb5 b:nth-child(2){--b:70%;animation-delay:-1.5s}
+.djb5 b:nth-child(3){--b:100%;animation-delay:-2.3s}
+.djb5 b:nth-child(4){--b:70%;animation-delay:-.9s}
+.djb5 b:nth-child(5){--b:34%;animation-delay:-1.9s}
+@keyframes djb{from{height:calc(var(--b)*.62)}
+to{height:var(--b)}}
+.djp.talk .djb5 b{animation-duration:.42s;animation-name:djt}
+.djp.talk .djb5 b:nth-child(2n){animation-duration:.31s}
+@keyframes djt{from{height:22%}
+to{height:100%}}
+.light .djp .djhp{background:#1757c9;color:#fff}
+.djp .djc.djs3{gap:8px}
+.djp .djc.djs3 button,.djp .djc.dj6 button{border-radius:26px!important;background:var(--gl);box-shadow:inset 0 0 0 1px var(--ge)}
+.djp .djc.djs3 button{height:112px}
+.djp .djc.djs3 svg,.djp .djc.dj6 svg{color:var(--ink)}
+.djp .djc.djs3 small{opacity:.9;color:inherit;opacity:.66}
+.djp .djc button:hover{background:var(--gh)}
+.djp .djc.djs3 button:active,.djp .djc.dj6 button:active{border-radius:36px!important}
+.djp .djgh{margin-top:16px}
+.djp .djgh h3{font-size:16px;color:var(--ink);opacity:.78}
+.djp .djx{color:var(--ink);opacity:.86}
+.djp .djx:hover{background:var(--gl)}
+.djp .dgc .chip{background:var(--gl)!important;color:var(--ink)!important}
+.djp .dgc .chip:hover{background:var(--gh)!important}
+.djp .dgc .chip[aria-pressed=true],.djp .djc.dj6 button[aria-pressed=true]{background:#fff!important;color:#111!important;box-shadow:none}
+.djp .djc.dj6 button[aria-pressed=true] svg{color:#111}
+.light .djp .dgc .chip[aria-pressed=true],.light .djp .djc.dj6 button[aria-pressed=true]{background:#16171a!important;color:#fff!important}
+.light .djp .djc.dj6 button[aria-pressed=true] svg{color:#fff}
+.djp .dgq{background:var(--gl)}
+.djp .dga{-webkit-mask:linear-gradient(#000 calc(100% - 44px),transparent);mask:linear-gradient(#000 calc(100% - 44px),transparent);padding-bottom:44px}
+.djp .dgf{margin-top:-14px}
+.djp .djf .chip:not(.lead){background:var(--gl)}
+.djp .dst{background:var(--gl);box-shadow:inset 0 0 0 1px var(--ge)}
+.djp .dsw:hover{background:var(--gl)}
+.djp .djs .djc button:not([aria-pressed=true]){background:var(--gl)}
+.djnow{flex:none;padding:8px 26px 16px;display:grid;gap:16px}
+.djnow .djb5{height:40px}
+.djnow .djb5 b{width:7px;border-radius:4px}
+.djnow p{margin:0;font-size:29px;line-height:1.18;letter-spacing:-.015em}
+.djnow i{font-style:normal;opacity:.36}
+.djp .djlog{max-height:236px;padding:8px 26px 20px;-webkit-mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 26px),transparent);mask:linear-gradient(transparent,#000 22px,#000 calc(100% - 26px),transparent)}
+.djp .dsay{opacity:.6}
+.djp .dsong:not(.cur):not(.dnx){opacity:.66}
+.djp .dsong.cur .el:first-child{color:var(--ink);font-weight:500}
+.djp .dsong.cur img{width:56px;height:56px;border-radius:16px}
+.djp .djc.dj6{gap:8px;margin-top:4px}
+@media (prefers-reduced-motion:reduce){.djl,.djb5 b{animation:none}}
+.djoff{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column}
+.djoff>*{flex:none}
+.phone .djp .djhero{margin-bottom:16px;gap:14px 16px}
+.phone .djp .djb5{height:44px}
+.phone .djp .djc.djs3 button{height:102px}
+.phone .djp .djgh{margin-top:10px}
+.phone .djnow{padding-bottom:10px}
+.phone .djnow .djb5{display:none}
+.phone .djnow p{font-size:27px}
+.phone .djp .djc.dj6 button{height:64px}
+/* a session: the songs take the room, the buttons keep their place at the bottom, and what the DJ says goes away once it is said */
+.djp.on{height:min(700px,calc(100vh - 220px))!important;max-height:none!important}
+.phone .djp.on{height:100%!important}
+.djsay{flex:none;display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .5s cubic-bezier(.2,.8,.2,1),opacity .25s}
+.djsay.tk{grid-template-rows:1fr;opacity:1}
+.djsay>.djnow{overflow:hidden;min-height:0;padding-top:0;padding-bottom:0}
+.djsay .djb5{margin-top:8px}
+.djsay p{padding-bottom:14px}
+.djp .djlog{flex:1;max-height:none;padding:22px 26px;gap:14px}
+.djp .djc.dj6 button{height:64px}
+@media (prefers-reduced-motion:reduce){.djsay{transition:none}}
+.djp .dsong{gap:16px;font-size:18px}
+.djp .dsong img,.djp .dsong .orb,.djp .dsong.cur img{width:52px;height:52px;border-radius:14px}
+.phone .djsay p{padding-top:10px}
+.djp .djlog{padding:18px 16px;gap:4px}
+.djp .dsong{padding:5px 10px;border-radius:20px}
+button.dsong{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color .2s,opacity .2s}
+.dcv{position:relative;flex:none;width:52px;height:52px}
+.dcv i{position:absolute;inset:0;border-radius:14px;background:rgba(0,0,0,.5);color:#fff;display:grid;place-items:center;opacity:0;transition:opacity .2s}
+button.dsong:focus-visible{background:var(--gl)}
+.djp button.dsong:focus-visible{opacity:1}
+@media(hover:hover){.djp button.dsong:hover{background:var(--gl);opacity:1}
+button.dsong:hover .dcv i{opacity:1}}
+.djp button.dsong:active{background:var(--gl);opacity:1}
+@media(hover:hover){.djp button.dsong:hover{opacity:1!important}}
+.djp button.dsong:active,.djp button.dsong:focus-visible{opacity:1!important}
+.djp.on .djf{padding:24px 16px 16px}
+.djstop{width:100%;height:56px;border:0;border-radius:28px;background:rgba(255,112,104,.2);color:#ffc2bb;box-shadow:inset 0 0 0 1px rgba(255,150,142,.22);font:inherit;font-size:17px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:background-color .2s,border-radius .35s cubic-bezier(.34,1.45,.5,1)}
+.djstop:hover{background:rgba(255,112,104,.32)}
+.djstop:active{border-radius:18px;background:rgba(255,112,104,.36)}
+.light .djstop{background:rgba(200,40,30,.12);color:#a3211a;box-shadow:inset 0 0 0 1px rgba(200,40,30,.16)}
+.light .djstop:hover{background:rgba(200,40,30,.2)}
+
+/* ── the phone's player ── */
+.phone .fpr{grid-template-columns:1fr 1fr}
+/* the DJ sits beside the heart, both hidden while it talks */
+.phone .fpm{gap:4px}
+.phone .fpm>div{margin-right:8px}
+.phone .fpm .dja{width:48px;height:48px}
+.phone .fpm .djb{width:48px;height:48px;padding:0;border-radius:24px;display:grid;place-items:center;background:none}
+.phone .fpm>.djw{margin-right:0}
+/* long sheets open to a bit more than the middle of the screen (sheet.js measures them) */
+.phone .sheet[data-half]{max-height:65%!important}
+@keyframes fpin{from{opacity:0;transform:scale(.8)}}
+.phone .fpm .dja,.phone .fpm .fph{animation:fpin .3s cubic-bezier(.34,1.45,.5,1)}
+.phone .fpm .dja.live{animation:fpin .3s cubic-bezier(.34,1.45,.5,1),djspin 9s linear infinite}
+@media (prefers-reduced-motion:reduce){.phone .fpm .dja,.phone .fpm .fph,.phone .fpm .dja.live{animation:none}}
+.phone .fpm .dja.live.still{animation-play-state:running,paused}
+/* the DJ is a round button like the pills below; the heart is a text button, just its icon */
+.phone .fpm{gap:4px}
+.phone .fpm .fph{margin-right:-11px}
+.phone .fpm .djb{background:rgba(255,255,255,.15)!important}
+.phone .fpm .djb:active{background:rgba(255,255,255,.25)!important}
+.phone .fpm .dja.live .djb{background:none!important}
+.phone .fpm svg{width:26px;height:26px}
+.light.phone .fpm .djb,.light .phone .fpm .djb{background:rgba(30,50,110,.1)!important}
+.light.phone .fpm .dja.live .djb,.light .phone .fpm .dja.live .djb{background:none!important}

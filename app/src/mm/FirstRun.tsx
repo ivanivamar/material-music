@@ -238,13 +238,13 @@ function CityBox() {
 
 const SwitchLine = ({ title, text, on, onClick }: { title: string; text: string; on: boolean; onClick: () => void }) => (
   <div className="sro">
-    <button type="button" className="srb" role="switch" aria-checked={on} onClick={onClick}>
+    <div className="srb">
       <span className="stx">
-        <span>{title}</span>
+        <span id={title}>{title}</span>
         <small>{text}</small>
       </span>
-      <Sw />
-    </button>
+      <Sw on={on} by={title} onClick={onClick} />
+    </div>
   </div>
 )
 

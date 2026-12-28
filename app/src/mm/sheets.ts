@@ -79,12 +79,12 @@ export function installSheets(el: HTMLElement): () => void {
   }
 
   /* sheets */
-  const TALL = 'calc(100% - 28px)'
+  const TALL = '90%'
   /** what its scrolling parts hide */
   const hidden = (s: HTMLElement) => [...s.querySelectorAll('*')].reduce((a, q) => (scrolls(q) ? a + q.scrollHeight - q.clientHeight : a), 0)
-  /** one that fits in two thirds of the screen shows all of it */
+  /** one that fits in about three quarters of the screen shows all of it */
   const fit = () => {
-    for (const s of el.querySelectorAll<HTMLElement>('.sheet:not([data-half]):not([data-tall])')) if (s.offsetHeight + hidden(s) > el.clientHeight * 0.66) s.dataset.half = '1'
+    for (const s of el.querySelectorAll<HTMLElement>('.sheet:not([data-half]):not([data-tall])')) if (s.offsetHeight + hidden(s) > el.clientHeight * 0.73) s.dataset.half = '1'
   }
   const typing = (e: Event) => {
     const t = e.target as Element
@@ -136,7 +136,7 @@ export function installSheets(el: HTMLElement): () => void {
     d.ly = y
     d.dy = dy
     if (dy < 0 && d.more) {
-      d.s.style.setProperty('max-height', `${Math.min(d.H - 28, d.h - dy)}px`, 'important')
+      d.s.style.setProperty('max-height', `${Math.min(d.H * 0.9, d.h - dy)}px`, 'important')
       put(d.s, 0, 0)
     } else {
       if (d.more) d.s.style.setProperty('max-height', `${d.h}px`, 'important')
@@ -158,10 +158,10 @@ export function installSheets(el: HTMLElement): () => void {
     if (q.dy > 0 && (mid ? q.dy > q.h * 0.6 : v > 0.4 || q.dy > q.h * 0.33) && o) return shut(s, o, Math.max(130, Math.min(260, (q.h - q.dy) / Math.max(v, 1.4))))
     if (q.more) {
       const t = q.dy < -60 || v < -0.4
-      s.style.setProperty('max-height', t ? TALL : s.dataset.half ? '58%' : `${q.h}px`, 'important')
+      s.style.setProperty('max-height', t ? TALL : s.dataset.half ? '65%' : `${q.h}px`, 'important')
       if (t) s.dataset.tall = '1'
     } else if (q.tall && (q.dy > 50 || v > 0.4)) {
-      s.style.setProperty('max-height', mid ? '58%' : '86%', 'important')
+      s.style.setProperty('max-height', mid ? '65%' : '86%', 'important')
       delete s.dataset.tall
     }
     put(s, 0, 320)

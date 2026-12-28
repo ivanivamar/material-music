@@ -95,6 +95,8 @@ export interface DjRun {
   used: string[]
   /** songs skipped early in this run */
   skippedEarly: string[]
+  /** songs that got to play, for the popup's list (absent in runs saved before it) */
+  heard?: string[]
   /** the queue from before the DJ, for Stop DJ */
   before: PlayerSnapshot | null
   /** a session skip in flight: which session and on which row (-1 = intro) */
@@ -367,13 +369,15 @@ function ensureAhead(run: DjRun): DjRun {
   return { ...run, sessions: [...run.sessions, next], count: run.count + 1, used: [...run.used, ...next.songs] }
 }
 
-/** Keep the previous session (Previous still works), drop anything older. */
+/** Sessions kept behind the current one: Previous and the DJ's popup go back to their songs. */
+const KEEP = 6
+/** Drop what is older. */
 function trimOld(run: DjRun): DjRun {
   const p = playerStore.get()
   const curIntro = introIndexAt(p.queue, p.index)
   if (curIntro <= 0) return run
-  const prevIntro = introIndexAt(p.queue, curIntro - 1)
-  const cut = prevIntro > 0 ? prevIntro : 0
+  let cut = curIntro
+  for (let i = 0; i < KEEP && cut > 0; i++) cut = introIndexAt(p.queue, cut - 1)
   if (cut <= 0) return run
   const dropped = new Set(p.queue.slice(0, cut).filter(isIntroId).map(sessionIdOf))
   playerStore.splice(0, cut, [])
@@ -448,6 +452,7 @@ function follow() {
         next = { ...next, tally: { ...next.tally, [sess.id]: t } }
       }
     }
+    if (id && !isIntroId(id) && !next.heard?.includes(id)) next = { ...next, heard: [...(next.heard ?? p.queue.slice(0, p.index).filter((x) => !isIntroId(x))), id].slice(-200) }
     lastId = id
   }
   lastPos = p.position

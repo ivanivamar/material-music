@@ -107,7 +107,7 @@ function RulesForm({ c, p }: { c: Catalogue; p?: Playlist }) {
         <Select label="Order" value={draft.sort.by as string} options={ORDER} onChange={(by) => patch({ sort: by === 'playsIn' ? { by, amount: draft.sort.amount ?? 1, unit: draft.sort.unit ?? 'months' } : { by: by as SortBy } })} style={{ width: 240, flex: 'none' }} />
         {draft.sort.by === 'playsIn' && <Period amount={draft.sort.amount ?? 1} unit={draft.sort.unit ?? 'months'} onChange={(x) => patch({ sort: { ...draft.sort, ...x } })} />}
         <span style={{ flex: 1 }} />
-        <SwitchRow small on={draft.limit !== null} onClick={() => patch({ limit: draft.limit === null ? 50 : null })}>
+        <SwitchRow on={draft.limit !== null} onClick={() => patch({ limit: draft.limit === null ? 50 : null })}>
           Limit
         </SwitchRow>
         {draft.limit !== null && <NumField label="Songs at most" value={draft.limit} min={1} max={5000} onChange={(limit) => patch({ limit })} box={{ width: 160, flex: 'none' }} />}

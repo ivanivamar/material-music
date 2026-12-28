@@ -2,11 +2,11 @@
 import { DJ_TYPES, type DjType } from '../dj/engine'
 import { djStore } from '../state/dj'
 
-/** type, its name in the DJ panel, its short name in Settings */
-export const MIXED: [Exclude<DjType, 'genre'>, string, string][] = [
-  ['never', 'Songs you’ve never played', 'Never played'],
-  ['forgotten', 'Forgotten songs', 'Forgotten'],
-  ['new', 'New arrivals', 'New arrivals'],
+/** type, its name */
+export const MIXED: [Exclude<DjType, 'genre'>, string][] = [
+  ['never', 'Never played'],
+  ['forgotten', 'Forgotten'],
+  ['new', 'New'],
 ]
 
 /** Turn one on or off; the mix by genre is always there. */
