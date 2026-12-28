@@ -2,7 +2,6 @@
 import { actions } from '../actions/actions'
 import { PARTS, partOfHour } from '../lib/daymix'
 import { mixDay } from '../lib/mixing'
-import { leakTint } from '../pages/home/mixArt'
 import { go, mixHref } from '../shell/routes'
 import { PART_HUE } from '../state/daymix'
 import { playDiscovery, type DiscoveryMix } from '../state/discovery'
@@ -13,8 +12,9 @@ import { useLibrary, type Catalogue } from '../state/library'
 import { useMadeForYou } from '../state/madeForYou'
 import { playMix, useMixSet, type MixPlan } from '../state/mixes'
 import { playerStore, usePlayer } from '../state/player'
+import { DISCOVERY_TINT } from './DiscoveryCover'
 import { Card } from './kit'
-import { mixPic, weekKey } from './pics'
+import { mixPic } from './pics'
 
 /** The Day mix goes by its phrase, the Daily Mixes by number with their genre under it. */
 export function mixText(m: MixPlan): [string, string] {
@@ -32,7 +32,7 @@ function until(): string {
 /** The colour of the drawn covers; the others give off their first album's. */
 export function mixTint(m: MixPlan): string | undefined {
   if (m.kind === 'day') return `oklch(.6 .12 ${PART_HUE[partOfHour(new Date().getHours())]})`
-  return m.kind === 'disc' ? leakTint(weekKey()) : undefined
+  return m.kind === 'disc' ? DISCOVERY_TINT : undefined
 }
 
 /** Today's mixes, the Day mix and Discovery first. */
