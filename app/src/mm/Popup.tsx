@@ -13,12 +13,14 @@ import { PSheet } from './PSheet'
 /** open popups, the last one on top */
 const stack: object[] = []
 
-export function Popup({ label, scrim, className, style, onClose, children }: { label: string; scrim?: boolean; className?: string; style: CSSProperties; onClose: () => void; children: ReactNode }) {
+export function Popup({ label, scrim, className, style, onClose, onBack, children }: { label: string; scrim?: boolean; className?: string; style: CSSProperties; onClose: () => void; /** Esc and the back button go to the page before, in a popup with pages */ onBack?: () => void; children: ReactNode }) {
   const phone = useIsPhone()
   const box = useRef<HTMLElement>(null)
   const close = useRef(onClose)
+  const back = useRef(onBack ?? onClose)
   useEffect(() => {
     close.current = onClose
+    back.current = onBack ?? onClose
   })
   useEffect(() => {
     if (phone) return
@@ -30,17 +32,17 @@ export function Popup({ label, scrim, className, style, onClose, children }: { l
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || !onTop()) return
       e.preventDefault()
-      close.current()
+      back.current()
     }
     // a press outside closes it (the veil takes its own click, so nothing under it reacts); its own button toggles it
     const off = addLayer({ inside: (el) => !!box.current?.contains(el) || !!el.closest(`${scrim ? '.dscrim, ' : ''}[data-popup="${CSS.escape(label)}"]`), close: () => close.current(), over: scrim })
     window.addEventListener('keydown', key)
-    const back = registerBack(() => (close.current(), true), 'top')
+    const unback = registerBack(() => (back.current(), true), 'top')
     return () => {
       stack.splice(stack.indexOf(me), 1)
       window.removeEventListener('keydown', key)
       off()
-      back()
+      unback()
       if (opener?.isConnected) opener.focus({ preventScroll: true })
     }
   }, [phone, scrim, label])
@@ -48,7 +50,7 @@ export function Popup({ label, scrim, className, style, onClose, children }: { l
   if (!root) return null
   return createPortal(
     phone ? (
-      <PSheet label={label} onClose={onClose} className={className}>
+      <PSheet label={label} onClose={onClose} onBack={onBack} className={className}>
         {children}
       </PSheet>
     ) : (

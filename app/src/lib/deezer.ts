@@ -267,6 +267,47 @@ export async function fetchDzTop(q: { id?: number; name?: string; titles?: strin
   return { id: j.id, name: j.name ?? '', tracks: Array.isArray(j.tracks) ? j.tracks : [] }
 }
 
+/* ── Artists who aren't in the library (28 Dec 2026) ── */
+
+export type DzKind = 'album' | 'ep' | 'single' | 'compile'
+export interface DzDisc {
+  id: number
+  name: string
+  picture: string | null
+  albums: { id: number; t: string; type: DzKind; date: string; cover: string | null }[]
+}
+export interface DzAlbumFull {
+  id: number
+  t: string
+  type: DzKind
+  date: string
+  cover: string | null
+  artist: { id: number; name: string }
+  link: string | null
+  tracks: DzTopTrack[]
+}
+export interface DzFound {
+  artists: DzArtistHit[]
+  albums: { id: number; t: string; type: DzKind; cover: string | null; ar: { id: number; n: string } }[]
+  tracks: DzTopTrack[]
+}
+async function ask<T>(what: string, q: Record<string, string>, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API_BASE}api/deezer/${what}?${new URLSearchParams(q)}`, { headers: await apiHeaders(), signal })
+  if (!res.ok || !(res.headers.get('content-type') ?? '').includes('application/json')) throw new Error(`proxy ${res.status}`)
+  return (await res.json()) as T
+}
+const found = <T,>(j: T & { found?: boolean }): T | null => (j.found ? j : null)
+export const fetchDzDiscography = (id: number) => ask<DzDisc & { found?: boolean }>('discography', { id: String(id) }).then(found)
+export const fetchDzAlbum = (id: number) => ask<DzAlbumFull & { found?: boolean }>('album', { id: String(id) }).then(found)
+export const fetchDzSimilar = (id: number) => ask<{ artists?: DzArtistHit[] }>('related', { id: String(id), pics: '1' }).then((j) => j.artists ?? [])
+export const findOnDeezer = (q: string, signal?: AbortSignal) => ask<DzFound>('find', { q }, signal)
+
+/** The library's artist for a Deezer one (by Deezer id, else by folded name). */
+export function libraryArtistOf(c: Catalogue, a: { id: number; name: string }): string | null {
+  const m = matcher(c)
+  return m.byDeezer.get(a.id) ?? m.byName.get(foldKey(a.name)) ?? null
+}
+
 /** Fresh preview URLs (they expire) for up to 40 Deezer songs. */
 export async function fetchDzTracks(ids: number[]): Promise<{ id: number; p: string | null }[]> {
   if (!ids.length) return []

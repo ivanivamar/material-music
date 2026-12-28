@@ -1,5 +1,6 @@
 /** This week's 30-second previews of songs you don't have, and the wishlist of the ones you want. */
 import { artistHref } from '../shell/routes'
+import { guest } from '../state/guest'
 import { useState } from 'react'
 import { actions } from '../actions/actions'
 import { useTrackGesture } from '../components/list/useTrackGesture'
@@ -217,7 +218,9 @@ function Row({ t, n, wish, current, playing, onPlay }: { t: PreviewInfo; n: numb
               {t.artist}
             </a>
           ) : (
-            t.artist
+            <button type="button" className="rlk" onClick={() => guest.open({ id: t.artistDz, name: t.artist })}>
+              {t.artist}
+            </button>
           )}
         </span>
       </span>

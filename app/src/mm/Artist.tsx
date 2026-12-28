@@ -5,6 +5,7 @@ import { useToast } from '../components/ui'
 import { useNearViewport } from '../lib/covers'
 import type { DzReleases } from '../lib/deezer'
 import { useArtistShows } from '../pages/concerts/OnTour'
+import { guest } from '../state/guest'
 import { useArtistReleases, useFollowToggle } from '../pages/library/ArtistExtras'
 import { playList, useContextState } from '../pages/library/playback'
 import { canPreview, loadPreviews, openExternal, coverSrc as relCover, playRelease, useReleaseActions } from '../pages/releases/parts'
@@ -441,6 +442,7 @@ function Fan({ cand, like }: { cand: RelatedCand; like: string }) {
   return (
     <div>
       <div style={sx('display: flex; align-items: center; gap: 16px')}>
+        <button type="button" className="fanb" onClick={() => guest.open({ id: cand.id, name: cand.name, picture: r?.picture })} aria-label={`${cand.name}, songs and albums`}>
         {r?.picture ? (
           <Picture pic={{ src: r.picture, icon: 'artist' }} r="36px" style={{ width: 72, height: 72, flex: 'none' }} />
         ) : (
@@ -454,6 +456,7 @@ function Fan({ cand, like }: { cand: RelatedCand; like: string }) {
             Like {like}
           </Ell>
         </span>
+        </button>
         <Chip onClick={() => fol.follow(cand, r?.titles ?? [], !cand.followed)} aria-label={`${cand.followed ? 'Unfollow' : 'Follow'} ${cand.name}`} aria-pressed={cand.followed} style={sx('min-height: 44px; padding: 0 18px; border-radius: 22px')}>
           {cand.followed ? 'Following' : 'Follow'}
         </Chip>

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { setLike } from '../actions/ops'
 import { formatTime, useToast } from '../components/ui'
 import { useIntroLive } from '../dj/live'
-import { artistPicker, useSongArtists } from '../components/ArtistPicker'
+import { ArtistLink } from '../components/ArtistPicker'
 import { useCurrent, useDuration, useProgress, contextLine } from '../nowplaying/player'
 import { usePlayPause } from '../nowplaying/parts'
 import { albumHref, artistHref } from '../shell/routes'
@@ -13,7 +13,8 @@ import { useDjView } from '../state/djUi'
 import { useIsLiked } from '../state/likes'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
 import { isIntroId, playerStore, usePlayerPosition } from '../state/player'
-import { isPreviewId } from '../state/previews'
+import { guest } from '../state/guest'
+import { isPreviewId, previewsStore } from '../state/previews'
 import { Ib, Pb, Sym, usePicUrl, useGlow } from './kit'
 
 export function useNow() {
@@ -26,35 +27,38 @@ export function useNow() {
 }
 export type Now = ReturnType<typeof useNow>
 
-/** Artist and album as links. */
+/** Artist and album as links, like the names in song rows. A plain press closes the player's popups first. */
 export function NowLinks({ now, away }: { now: Now; away?: string }) {
   const { track, album } = now
-  const artists = useSongArtists(track)
   if (!track) return null
   const inLib = !isPreviewId(track.id)
+  const heard = inLib ? undefined : previewsStore.get(track.id)
   return (
     <>
       {inLib ? (
-        <button
-          type="button"
-          className="arl"
-          title={track.artist}
-          aria-label={`Open the artist ${track.artist}`}
-          onClick={(e) => (artists.length > 1 ? artistPicker.open(track.id, e.currentTarget, 'top-start') : nowPlayingStore.closeAndGo(artistHref(track.artistId)))}
-        >
+        <ArtistLink track={track} className="arl rlk" placement="top-start" onNavigate={(to) => nowPlayingStore.closeAndGo(to)}>
+          {track.artist}
+        </ArtistLink>
+      ) : (
+        <button type="button" className="arl rlk" title={track.artist} aria-label={`Open the artist ${track.artist}`} onClick={() => (heard?.libArtistId ? nowPlayingStore.closeAndGo(artistHref(heard.libArtistId)) : guest.open({ id: heard?.artistDz, name: track.artist }))}>
           {track.artist}
         </button>
-      ) : (
-        <span className="el" style={{ flex: '0 0 auto', maxWidth: '60%' }}>
-          {track.artist}
-        </span>
       )}
       {album && inLib && (
         <>
           <span style={{ flex: 'none', whiteSpace: 'pre' }}>, </span>
-          <button type="button" className="npal" title={album.title} aria-label={`Open the album ${album.title}`} onClick={() => nowPlayingStore.closeAndGo(albumHref(album.id))}>
+          <a
+            href={albumHref(album.id)}
+            className="npal rlk"
+            title={album.title}
+            onClick={(e) => {
+              if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+              e.preventDefault()
+              nowPlayingStore.closeAndGo(albumHref(album.id))
+            }}
+          >
             {album.title}
-          </button>
+          </a>
         </>
       )}
       {away && <span style={{ flex: 'none', whiteSpace: 'pre' }}>, {away}</span>}

@@ -36,7 +36,7 @@ export const foldTitle = (s: string) =>
 /* ── Small async cache ───────────────────────────────── */
 
 const memo = new Map<string, { at: number; ttl: number; p: Promise<unknown> }>()
-function cached<T>(key: string, ttl: number, fn: () => Promise<T>): Promise<T> {
+export function cached<T>(key: string, ttl: number, fn: () => Promise<T>): Promise<T> {
   const hit = memo.get(key)
   if (hit && Date.now() - hit.at < hit.ttl) return hit.p as Promise<T>
   const p = fn()

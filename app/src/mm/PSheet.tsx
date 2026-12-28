@@ -3,8 +3,8 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react'
 import { registerBack } from '../native/backButton'
 import { cx } from './kit'
 
-export function PSheet({ label, role = 'dialog', onClose, className, children }: { label: string; role?: 'dialog' | 'menu'; onClose: () => void; className?: string; children: ReactNode }) {
-  useEffect(() => registerBack(() => (onClose(), true), 'top'))
+export function PSheet({ label, role = 'dialog', onClose, onBack, className, children }: { label: string; role?: 'dialog' | 'menu'; onClose: () => void; onBack?: () => void; className?: string; children: ReactNode }) {
+  useEffect(() => registerBack(() => ((onBack ?? onClose)(), true), 'top'))
   // the finger that held a row to open this must not press what appears under it
   const armed = useRef(false)
   const guard = {

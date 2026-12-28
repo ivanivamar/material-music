@@ -15,6 +15,7 @@ import { appUpdate, usePwa } from '../lib/pwa'
 import { updateMessage, useNativeUpdates } from '../native/updates'
 import { ActionHost } from '../actions/ActionHost'
 import { ArtistPickerHost } from '../components/ArtistPicker'
+import { GuestHost } from '../mm/GuestPopup'
 import { djStore } from '../state/dj'
 import { albumHref, go, href, navKeyOf, playlistHref, releaseHref, replace, type Route } from './routes'
 import { downloadsStore } from '../state/downloads'
@@ -503,6 +504,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <PhoneSheets search={searching} closeSearch={closeSearch} />
         <ActionHost />
         <ArtistPickerHost />
+        <GuestHost />
       </div>
     )
   }
@@ -526,6 +528,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       <AccountPop />
       <ActionHost />
       <ArtistPickerHost />
+      <GuestHost />
     </div>
   )
 }

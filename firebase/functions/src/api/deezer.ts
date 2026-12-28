@@ -23,6 +23,14 @@
  *        The artist's most popular songs with their 30 s previews (Discovery mix).
  *   GET /api/deezer/tracks?id=<deezer track id>&id=…   (up to 40)
  *        → { tracks: [{ id, p }] }   fresh preview URLs (they expire) for the Discovery mix.
+ *   GET /api/deezer/discography?id=<deezer artist id>   (the popup of an artist who isn't in the library)
+ *        → { found: true, id, name, picture, albums: [{ id, t, type, date, cover }] } | { found: false }
+ *        Everything they released, albums first, newest first (one entry per title).
+ *   GET /api/deezer/album?id=<deezer album id>
+ *        → { found: true, id, t, type, date, cover, artist: { id, name }, link, tracks: [{ id, t, d, p, ar }] } | { found: false }
+ *   GET /api/deezer/find?q=<text>   (search, "Not in your library")
+ *        → { artists: [{ id, name, picture }], albums: [{ id, t, type, cover, ar }], tracks: [as in top] }   a few of each
+ *   `related` also takes &pics=1: each artist then has its picture.
  *   GET /api/deezer/releases?id=<deezer artist id>&days=<n>   (New Releases → Discover)
  *        → { found: true, id, name, picture, releases: [{ id, t, type, date, cover }], titles: [...] }
  *        The artist's albums / EPs / singles released in the last `days` (default 183, max 400),
@@ -54,6 +62,9 @@ function cors(origin: string | null): Record<string, string> {
     vary: 'Origin',
   }
 }
+
+/** no photo: Deezer's placeholder has an empty hash in the URL */
+const photo = (a: { picture_medium?: string }) => (a.picture_medium && !/\/artist\/\//.test(a.picture_medium) ? a.picture_medium : null)
 
 const jsonFor =
   (origin: string | null) =>
@@ -101,6 +112,16 @@ interface DzTopRow {
   album?: { id: number; title: string; cover_medium?: string; cover_big?: string }
   artist?: { id: number; name: string }
 }
+
+const song = (t: DzTopRow, ar: { id: number; name: string }, al?: { id: number; title: string; cover_medium?: string }) => ({
+  id: t.id,
+  t: t.title,
+  d: t.duration ?? null,
+  p: t.preview || null,
+  al: { id: t.album?.id ?? al?.id ?? 0, t: t.album?.title ?? al?.title ?? '', c: t.album?.cover_medium ?? t.album?.cover_big ?? al?.cover_medium ?? null },
+  ar: { id: t.artist?.id ?? ar.id, n: t.artist?.name ?? ar.name },
+  link: t.link ?? null,
+})
 
 async function lookup(name: string, titles: string[]) {
   const ours = new Set(titles.map(norm))
@@ -331,9 +352,67 @@ export async function onRequest({ request, params }: Ctx): Promise<Response> {
         if (!hit) return json({ found: false }, 200, 'private, max-age=86400')
         id = hit.id
       }
-      const res = await getJson<{ data?: { id: number; name: string }[] }>(`https://api.deezer.com/artist/${id}/related?limit=60`)
-      const artists = (res.data ?? []).map((a) => ({ id: a.id, name: a.name }))
+      const res = await getJson<{ data?: DzArtist[] }>(`https://api.deezer.com/artist/${id}/related?limit=60`)
+      const pics = url.searchParams.get('pics') === '1'
+      const artists = (res.data ?? []).map((a) => ({ id: a.id, name: a.name, ...(pics ? { picture: photo(a) } : null) }))
       return json({ found: true, id, artists }, 200, 'private, max-age=86400')
+    } catch (e) {
+      return json({ error: 'deezer_failed', message: (e as Error).message }, 502)
+    }
+  }
+
+  if (action === 'discography') {
+    const id = Number(url.searchParams.get('id'))
+    if (!Number.isInteger(id) || id <= 0) return json({ error: 'missing_id' }, 400)
+    try {
+      const [artist, res] = await Promise.all([getJson<DzArtist & { error?: unknown }>(`https://api.deezer.com/artist/${id}`), getJson<{ data?: DzAlbum[] }>(`https://api.deezer.com/artist/${id}/albums?limit=200`)])
+      if (!artist || artist.error || !artist.id) return json({ found: false }, 200, 'private, max-age=86400')
+      const rank = (a: DzAlbum) => ({ album: 0, ep: 1, single: 2, compile: 3 })[a.record_type ?? 'album'] ?? 2
+      const seen = new Set<string>()
+      const albums = (res.data ?? [])
+        .sort((a, b) => rank(a) - rank(b) || (b.release_date ?? '').localeCompare(a.release_date ?? ''))
+        .filter((a) => {
+          const k = a.title.normalize('NFKC').toLowerCase().trim()
+          return !seen.has(k) && !!seen.add(k)
+        })
+        .slice(0, 60)
+        .map((a) => ({ id: a.id, t: a.title, type: a.record_type ?? 'album', date: a.release_date ?? '', cover: a.cover_medium ?? null }))
+      return json({ found: true, id: artist.id, name: artist.name, picture: photo(artist), albums }, 200, 'private, max-age=21600')
+    } catch (e) {
+      return json({ error: 'deezer_failed', message: (e as Error).message }, 502)
+    }
+  }
+
+  if (action === 'album') {
+    const id = Number(url.searchParams.get('id'))
+    if (!Number.isInteger(id) || id <= 0) return json({ error: 'missing_id' }, 400)
+    try {
+      const a = await getJson<DzAlbum & { error?: unknown; link?: string; artist?: { id: number; name: string } }>(`https://api.deezer.com/album/${id}`)
+      if (!a || a.error || !a.id) return json({ found: false }, 200, 'private, max-age=86400')
+      const by = a.artist ?? { id: 0, name: '' }
+      const res = await getJson<{ data?: DzTopRow[] }>(`https://api.deezer.com/album/${id}/tracks?limit=200`)
+      const tracks = (res.data ?? []).map((t) => song(t, by, a))
+      return json({ found: true, id: a.id, t: a.title, type: a.record_type ?? 'album', date: a.release_date ?? '', cover: a.cover_medium ?? null, artist: by, link: a.link ?? null, tracks }, 200, 'private, max-age=600')
+    } catch (e) {
+      return json({ error: 'deezer_failed', message: (e as Error).message }, 502)
+    }
+  }
+
+  if (action === 'find') {
+    const q = (url.searchParams.get('q') ?? '').trim().slice(0, 200)
+    if (!q) return json({ error: 'missing_q' }, 400)
+    const look = <T,>(what: string) => getJson<{ data?: T[] }>(`https://api.deezer.com/search/${what}?q=${encodeURIComponent(q)}&limit=8`).then((r) => r.data ?? [])
+    try {
+      const [ar, al, tr] = await Promise.all([look<DzArtist>('artist'), look<DzAlbum & { artist?: { id: number; name: string } }>('album'), look<DzTopRow>('track')])
+      return json(
+        {
+          artists: ar.map((a) => ({ id: a.id, name: a.name, picture: photo(a) })),
+          albums: al.filter((a) => a.artist).map((a) => ({ id: a.id, t: a.title, type: a.record_type ?? 'album', cover: a.cover_medium ?? null, ar: { id: a.artist!.id, n: a.artist!.name } })),
+          tracks: tr.filter((t) => t.preview && t.readable !== false && t.artist).map((t) => song(t, t.artist!)),
+        },
+        200,
+        'private, max-age=600',
+      )
     } catch (e) {
       return json({ error: 'deezer_failed', message: (e as Error).message }, 502)
     }

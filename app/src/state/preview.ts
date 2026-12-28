@@ -16,9 +16,11 @@ export interface PreviewState {
   loading: boolean
   /** 0..1 */
   progress: number
+  /** held: it goes on where it was */
+  paused: boolean
 }
 
-let state: PreviewState = { key: null, loading: false, progress: 0 }
+let state: PreviewState = { key: null, loading: false, progress: 0, paused: false }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<PreviewState>) => {
   state = { ...state, ...patch }
@@ -27,6 +29,13 @@ const set = (patch: Partial<PreviewState>) => {
 
 let audio: HTMLAudioElement | null = null
 let resumeMain = false
+/** what plays after this one (a list of previews) */
+let line: PreviewSong[] = []
+
+export interface PreviewSong {
+  key: string
+  url: string
+}
 
 function el(): HTMLAudioElement {
   if (audio) return audio
@@ -37,7 +46,11 @@ function el(): HTMLAudioElement {
   a.addEventListener('timeupdate', () => {
     if (state.key && a.duration) set({ progress: Math.min(1, a.currentTime / a.duration) })
   })
-  a.addEventListener('ended', () => stopPreview())
+  a.addEventListener('ended', () => {
+    const next = line[line.findIndex((s) => s.key === state.key) + 1]
+    if (next && line.some((s) => s.key === state.key)) start(next)
+    else stopPreview()
+  })
   a.addEventListener('error', () => {
     if (state.key && a.error) stopPreview()
   })
@@ -53,7 +66,23 @@ playerStore.subscribe(() => {
   wasPlaying = p
 })
 
-export function playPreview(key: string, url: string) {
+/** Play a preview, then the ones after it in `list`. */
+export function playPreview(key: string, url: string, list: PreviewSong[] = []) {
+  line = list
+  start({ key, url })
+}
+/** The list the preview that is on belongs to, known a moment later. */
+export function previewList(list: PreviewSong[]) {
+  if (list.some((s) => s.key === state.key)) line = list
+}
+export function holdPreview() {
+  if (!state.key || !audio) return
+  if (state.paused) void audio.play().catch(() => stopPreview())
+  else audio.pause()
+  set({ paused: !state.paused })
+}
+
+function start({ key, url }: PreviewSong) {
   const a = el()
   const ps = playerStore.get()
   if (!state.key) resumeMain = false
@@ -63,7 +92,7 @@ export function playPreview(key: string, url: string) {
   }
   a.src = url
   a.volume = Math.max(0, Math.min(1, ps.volume || 0.8))
-  set({ key, loading: true, progress: 0 })
+  set({ key, loading: true, progress: 0, paused: false })
   a.play().catch(() => {
     if (state.key === key) stopPreview()
   })
@@ -73,7 +102,8 @@ export function playPreview(key: string, url: string) {
 export function stopPreview(resume = true) {
   if (!state.key) return
   audio?.pause()
-  set({ key: null, loading: false, progress: 0 })
+  line = []
+  set({ key: null, loading: false, progress: 0, paused: false })
   const again = resume && resumeMain
   resumeMain = false
   if (again && !playerStore.get().playing) playerStore.toggle()

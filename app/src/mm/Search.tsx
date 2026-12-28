@@ -18,6 +18,7 @@ import { Chip, Pb, Sym, Thumb, cx, sx, type Pic, Ib } from './kit'
 import { openDjGenres, startDj } from './panels'
 import { artPic, playlistPic } from './pics'
 import { useOutside } from './outside'
+import { useOutsideResults } from './outsideResults'
 
 type Kind = 'art' | 'alb' | 'song' | 'pl'
 const NAMES: Record<Kind, string> = { art: 'Artists', alb: 'Albums', song: 'Songs', pl: 'Playlists' }
@@ -96,6 +97,8 @@ export function useSearchBox(focus: () => void, blur: () => void) {
     return { all, totals, top, total: r.total, near: r.total ? null : suggest(data, typed) }
   }, [open, data, typed, playlists])
 
+  const out = useOutsideResults(open ? typed : '', data)
+
   // what the arrow keys walk through
   const flat: { act: () => void }[] = []
   const add = (act: () => void) => flat.push({ act }) - 1
@@ -146,12 +149,12 @@ export function useSearchBox(focus: () => void, blur: () => void) {
         {jumps.map(([l, i, act]) => line(l, i, () => done(act)))}
       </>
     )
-  } else if (found && !found.total) {
+  } else if (found && !found.total && !out.rows.length) {
     live = 'Nothing found'
     if (found.near) add(() => type(found.near!))
     body = (
       <div className="sno">
-        <p>Nothing in your library matches “{q.trim()}”</p>
+        <p>{out.busy ? 'Nothing in your library, looking outside it' : `Nothing matches “${q.trim()}”`}</p>
         <div>
           {found.near && (
             <Chip lead onClick={() => (type(found.near!), focus())}>
@@ -163,7 +166,7 @@ export function useSearchBox(focus: () => void, blur: () => void) {
       </div>
     )
   } else if (found) {
-    live = `${found.total} ${found.total === 1 ? 'result' : 'results'}`
+    live = `${found.total + (only ? 0 : out.rows.length)} ${found.total + out.rows.length === 1 ? 'result' : 'results'}`
     const top = only ? null : found.top
     const rest = Object.fromEntries(ORDER.map((k) => [k, found.all[k].filter((r) => r !== top)])) as Record<Kind, Row[]>
     const cap = { ...CAP }
@@ -230,6 +233,29 @@ export function useSearchBox(focus: () => void, blur: () => void) {
               })}
             </section>
           ))}
+        {!only && out.rows.length > 0 && (
+          <section role="group" aria-label="Not in your library">
+            <div className="shd">
+              <span>Not in your library</span>
+            </div>
+            {out.rows.map((r) => {
+              const act = () => done(r.go, r.title)
+              const i = add(act)
+              return (
+                <div key={r.key} className={cx('sr', i === at && 'on')} {...over(i)} onClick={act}>
+                  <Thumb pic={r.pic} style={{ borderRadius: r.round ? '50%' : '22%' }} />
+                  <span style={sx('flex: 1; min-width: 0; line-height: 1.3')}>
+                    <span className="el">
+                      <Hit text={r.title} tokens={tokens} />
+                    </span>
+                    <span className="el ss">{r.sub}</span>
+                  </span>
+                  <span className="sl">{r.len}</span>
+                </div>
+              )
+            })}
+          </section>
+        )}
       </>
     )
   }

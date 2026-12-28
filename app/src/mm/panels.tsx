@@ -36,7 +36,7 @@ function Panel({ label, origin, head, title = label, children, className }: { la
   const box = useRef<HTMLElement>(null)
   const phone = useIsPhone()
   // the player's own buttons and progress line work with it open
-  useOutside(!phone, (el) => !!box.current?.contains(el) || !!el.closest('.dock :is(button, [role="slider"])'), close)
+  useOutside(!phone, (el) => !!box.current?.contains(el) || !!el.closest('.dock :is(button, a, [role="slider"])'), close)
   return (
     <section ref={box} className={cx('pill sheet', className)} role="dialog" aria-label={label} style={{ transformOrigin: `${origin} 100%` }}>
       <header style={sx('display: flex; align-items: center; padding: 14px 14px 0 26px; flex: none')}>

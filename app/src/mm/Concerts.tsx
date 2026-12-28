@@ -5,6 +5,8 @@ import { openExternal } from '../pages/releases/parts'
 import { artistHref, go, href, replace } from '../shell/routes'
 import { concertsStore, useConcerts, type ManualShow } from '../state/concerts'
 import { FILTERS, buildShows, filterFn, kmLabel, lastUpdated, monthGroups, nearbyShows, type Show, type ShowFilter } from '../state/concertViews'
+import type { ShowArtist } from '../state/concertDoc'
+import { guest } from '../state/guest'
 import { useLibrary, type Catalogue } from '../state/library'
 import { useReleases } from '../state/releases'
 import { useIsPhone } from '../state/viewport'
@@ -181,7 +183,7 @@ function Page({ c }: { c: Catalogue }) {
   )
   const edit = (s: Show) => s.manual && setForm({ show: s.manual })
   // the pictures: everyone on the bill, or straight to the artist when there is only one
-  const pics = (s: Show) => (s.acts.length > 1 ? setBill(s) : s.acts[0].id ? go(artistHref(s.acts[0].id)) : edit(s))
+  const pics = (s: Show) => (s.acts.length > 1 ? setBill(s) : toAct(s.acts[0]))
 
   if (phone)
     return (
@@ -316,18 +318,17 @@ function useShow(s: Show) {
   }
 }
 
+/** Their page, or their popup when they aren't in the library */
+const toAct = (a: ShowArtist) => (a.id ? go(artistHref(a.id)) : guest.open({ id: a.dz, name: a.name, picture: a.img }))
+
 /** The bill in one text that ends in "…" when it's long: never a row of shortened names */
 const Names = ({ s }: { s: Show }) => (
   <span className="gns" title={s.acts.length > 2 ? whoText(s.acts) : undefined}>
     {s.acts.map((a, i) => (
       <span key={a.id ?? a.name}>
-        {a.id ? (
-          <button type="button" className="arl gnm" onClick={() => go(artistHref(a.id!))}>
-            {a.name}
-          </button>
-        ) : (
-          <span className="gnm">{a.name}</span>
-        )}
+        <button type="button" className="arl gnm" onClick={() => toAct(a)}>
+          {a.name}
+        </button>
         {i < s.acts.length - 1 && ', '}
       </span>
     ))}
@@ -484,13 +485,9 @@ function PhoneRow({ s, c, home, onActs, onEdit }: { s: Show; c: Catalogue; home:
           {s.acts.map((a, i) => (
             <Fragment key={a.id ?? a.name}>
               {i > 0 && ', '}
-              {a.id ? (
-                <span role="link" tabIndex={0} onClick={() => go(artistHref(a.id!))} onKeyDown={(e) => line(e, () => go(artistHref(a.id!)))}>
-                  {a.name}
-                </span>
-              ) : (
-                a.name
-              )}
+              <span role="link" tabIndex={0} onClick={() => toAct(a)} onKeyDown={(e) => line(e, () => toAct(a))}>
+                {a.name}
+              </span>
             </Fragment>
           ))}
         </p>

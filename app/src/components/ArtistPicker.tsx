@@ -8,13 +8,13 @@
  *   artistPicker.open(trackId, anchor?)  from anywhere (the ⋯ menu's Go to artist).
  *
  * The picker is the kit Menu: a popover on desktop, a bottom sheet on phone. Library artists first
- * (avatar · name · "4 ALBUMS · 61 SONGS"), then the ones not in the library, which open a Deezer
- * artist search. One host (<ArtistPickerHost />, mounted by AppShell) renders it.
+ * (avatar, name, how much of theirs you have), then the ones not in the library, which open their
+ * popup of previews (state/guest.ts). One host (<ArtistPickerHost />, mounted by AppShell) renders it.
  */
 import { Fragment, useEffect, useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent, type ReactNode } from 'react'
 import { Icon } from '../design/icons'
-import { deezerArtistSearch, songArtists, type SongArtist } from '../lib/songArtists'
-import { openExternal } from '../pages/releases/parts'
+import { songArtists, type SongArtist } from '../lib/songArtists'
+import { guest } from '../state/guest'
 import { goTo } from '../actions/ops'
 import { artistHref } from '../shell/routes'
 import { useLibrary, type Catalogue, type Track } from '../state/library'
@@ -106,8 +106,8 @@ export function ArtistLink({
 }
 
 /**
- * Song rows: every artist is its own link ("A, B, C"); an artist who isn't in the library is plain
- * text. Each link gets `linkProps` (className, tabIndex, onClick…) like the single link it replaces.
+ * Song rows: every artist is its own link ("A, B, C"); an artist who isn't in the library opens
+ * their popup of previews. Each link gets `linkProps` (className, tabIndex, onClick…) like the single link it replaces.
  */
 export function ArtistLinks({ track, linkProps }: { track: Track; linkProps?: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> }) {
   const list = useSongArtists(track)
@@ -127,7 +127,9 @@ export function ArtistLinks({ track, linkProps }: { track: Track; linkProps?: Om
               {a.name}
             </a>
           ) : (
-            <span className="al-off">{a.name}</span>
+            <button type="button" className={linkProps?.className} tabIndex={linkProps?.tabIndex} onClick={() => guest.open({ name: a.name })}>
+              {a.name}
+            </button>
           )}
         </Fragment>
       ))}
@@ -179,15 +181,15 @@ export function ArtistPickerHost() {
       {out.map((a) => (
         <MenuItem
           key={a.name}
-          className="ap-item is-off"
+          className="ap-item"
           leading={
             <span className="ap-off-av" aria-hidden>
               {monogram(a.name)}
             </span>
           }
-          description="Not in your library, search on Deezer"
-          trailing={<Icon name="ext" />}
-          onSelect={() => openExternal(deezerArtistSearch(a.name))}
+          description="Not in your library"
+          trailing={<Icon name="chevR" />}
+          onSelect={() => guest.open({ name: a.name })}
         >
           {a.name}
         </MenuItem>

@@ -1,9 +1,8 @@
 /** Everyone who plays at a show: opened from its pictures. Artists of the library go to their page. */
 import type { ReactNode } from 'react'
-import { deezerArtistSearch } from '../lib/songArtists'
-import { openExternal } from '../pages/releases/parts'
 import { artistHref, go } from '../shell/routes'
 import type { ShowArtist } from '../state/concerts'
+import { guest } from '../state/guest'
 import type { Catalogue } from '../state/library'
 import { artistInfos, plural } from '../state/views'
 import { FORM_AT, FormHead } from './Form'
@@ -31,17 +30,17 @@ export function ActsPopup({ c, acts, when, onClose }: { c: Catalogue; acts: Show
               type="button"
               data-first={i === 0 || undefined}
               onClick={() => {
-                if (!own) return openExternal(deezerArtistSearch(a.name))
                 onClose()
-                go(artistHref(a.id!))
+                if (own) go(artistHref(a.id!))
+                else guest.open({ id: a.dz, name: a.name, picture: a.img })
               }}
             >
               {pic ? <Picture pic={pic} r="26px" style={{ width: 52, height: 52, flex: 'none' }} /> : <b aria-hidden="true">{[...a.name][0]}</b>}
               <span>
                 <span className="mm-1">{a.name}</span>
-                <small className="mm-1">{own ? [info?.albums.length ? plural(info.albums.length, 'album', 'albums') : '', info ? plural(info.tracks, 'song', 'songs') : ''].filter(Boolean).join(', ') : 'Not in your library, look on Deezer'}</small>
+                <small className="mm-1">{own ? [info?.albums.length ? plural(info.albums.length, 'album', 'albums') : '', info ? plural(info.tracks, 'song', 'songs') : ''].filter(Boolean).join(', ') : 'Not in your library'}</small>
               </span>
-              <Sym name={own ? 'chevron_right' : 'open_in_new'} size={22} />
+              <Sym name="chevron_right" size={22} />
             </button>
           )
         })}
