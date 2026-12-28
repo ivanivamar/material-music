@@ -1,12 +1,12 @@
 /**
- * The desktop sidebar: the four places, your playlists (Liked songs first) and you.
+ * The desktop sidebar: the four places, your playlists (Liked songs first, making a new one beside the title) and you.
  * It folds to a rail. A playlist takes songs dropped on it, can be dragged to a new place, and opens its
  * menu on right-click.
  */
-import { useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { useState, type DragEvent } from 'react'
 import { useToast } from '../components/ui'
 import { actions, DRAG_MIME, draggedTracks } from '../actions/actions'
-import { addToPlaylist, createPlaylist } from '../actions/ops'
+import { addToPlaylist } from '../actions/ops'
 import { go, href, playlistHref, type RouteKey } from '../shell/routes'
 import { useLibrary } from '../state/library'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
@@ -14,31 +14,19 @@ import { playlistInfo } from '../state/playlistViews'
 import { LIKED_ID, playlistsStore, sidebarOrder, usePlaylists, type Playlist } from '../state/playlists'
 import { settingsStore, useSettings } from '../state/settings'
 import { useSession } from '../state/session'
-import { Ib, Mark, MenuRow, Sym, cx, sx, Chip } from './kit'
+import { Ib, Mark, MenuRow, Picture, Sym, cx, sx, Chip } from './kit'
+import { playlistPic } from './pics'
 import { flipTheme, useTheme } from './theme'
 import { useOutside } from './outside'
 
+const SMALL = { width: 40, height: 40, borderRadius: 20 }
 const REORDER_MIME = 'application/x-material-music-playlist-order'
-const ROW = 'width: 100%; height: 48px; padding: 0 16px; border-radius: 24px; font-size: 16px; text-align: left; display: flex; align-items: center; gap: 16px'
-
 export const PLACES: { key: RouteKey; label: string; icon: string }[] = [
   { key: 'home', label: 'Home', icon: 'home' },
   { key: 'library', label: 'Library', icon: 'library_music' },
   { key: 'new', label: 'Releases', icon: 'album' },
   { key: 'concerts', label: 'Concerts', icon: 'confirmation_number' },
 ]
-
-/** The blue of the place you're in, washed in from the icon's side (styles/mm-app.css, .nva). */
-const Here = () => <span className="nva" aria-hidden="true" />
-
-const Row = ({ icon, children, end, onClick, title, current }: { icon: string; children: ReactNode; end?: ReactNode; onClick: () => void; title?: string; current?: boolean }) => (
-  <button type="button" className="nv" onClick={onClick} title={title} aria-current={current ? 'page' : undefined} style={sx(ROW)}>
-    <Here />
-    <Sym name={current ? `${icon}-fill` : icon} />
-    <span style={sx('flex: 1; white-space: nowrap')}>{children}</span>
-    {end}
-  </button>
-)
 
 export function useWho() {
   const { account } = useSession()
@@ -52,9 +40,9 @@ export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; 
   const { rail } = useSettings()
   const at = activePlaylist ? -1 : PLACES.findIndex((p) => p.key === active)
   return (
-    <aside aria-label="Navigation" className={cx('side', rail && 'rail')} style={sx('flex: none; padding: 16px 12px 12px; background: var(--side); display: flex; flex-direction: column')}>
-      <div className="shead" style={sx('height: 48px; padding: 0 4px 0 16px; margin-bottom: 12px; display: flex; align-items: center')}>
-        <span className="x" style={sx('flex: 1; min-width: 0; font-size: 22px; white-space: nowrap; display: flex; align-items: center; gap: 14px; margin-left: -2px')}>
+    <aside aria-label="Navigation" className={cx('side', rail && 'rail')} style={sx('flex: none; padding: 16px 14px 12px; background: var(--side); display: flex; flex-direction: column')}>
+      <div className="shead" style={sx('height: 48px; padding: 0 4px 0 16px; margin-bottom: 20px; display: flex; align-items: center')}>
+        <span className="x" style={sx('flex: 1; min-width: 0; font-size: 22px; font-weight: 500; white-space: nowrap; display: flex; align-items: center; gap: 14px; margin-left: -2px')}>
           <Mark size={28} />
           Material Music
         </span>
@@ -62,27 +50,22 @@ export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; 
       </div>
       <nav aria-label="Main">
         {PLACES.map((p, i) => (
-          <Row
+          <button
             key={p.key}
-            icon={p.icon}
+            type="button"
+            className="nv"
+            data-fx="pop"
             title={rail ? p.label : undefined}
-            current={i === at}
+            aria-label={badges[p.key] ? `${p.label}, ${badges[p.key]} new` : p.label}
+            aria-current={i === at ? 'page' : undefined}
             onClick={() => (window.location.hash === href(p.key) ? document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' }) : go(href(p.key)))}
-            end={
-              badges[p.key] ? (
-                <span className="x nvn">
-                  {badges[p.key]}
-                </span>
-              ) : null
-            }
           >
-            {p.label}
-          </Row>
+            <Sym name={i === at ? `${p.icon}-fill` : p.icon} />
+            <span className="nvl">{p.label}</span>
+            {badges[p.key] ? <b className="nvn">{badges[p.key]}</b> : null}
+          </button>
         ))}
       </nav>
-      <div className="xl">
-        <h2 style={sx('margin: 0; font-size: 15px; font-weight: 400; color: var(--q); padding: 24px 16px 8px')}>Playlists</h2>
-      </div>
       <Playlists active={activePlaylist} />
       <Who />
     </aside>
@@ -91,46 +74,21 @@ export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; 
 
 function Playlists({ active }: { active: string | null }) {
   const { list } = usePlaylists()
-  const toast = useToast()
   const ordered = sidebarOrder(list)
-  const [naming, setNaming] = useState(false)
   const [drag, setDrag] = useState<string | null>(null)
   const [drop, setDrop] = useState<number | null>(null)
-  const save = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault()
-    const name = new FormData(e.currentTarget).get('name')?.toString().trim()
-    setNaming(false)
-    if (name) createPlaylist(toast, name, [], true)
-  }
   const end = () => {
     setDrag(null)
     setDrop(null)
   }
   return (
-    <div className="list" style={sx('flex: 1; min-height: 0; overflow-y: auto')}>
-      <Row icon="add" onClick={() => setNaming((v) => !v)}>
-        New playlist
-      </Row>
-      {naming && (
-        <form className="pill in" onSubmit={save} style={sx('height: 48px; padding: 0 16px; border-radius: 24px; display: flex; align-items: center')}>
-          <label className="vh" htmlFor="pln">
-            Playlist name
-          </label>
-          <input
-            id="pln"
-            name="name"
-            className="nameit"
-            autoFocus
-            autoComplete="off"
-            placeholder="Name it, then press Enter"
-            onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setNaming(false))}
-            style={sx('width: 100%; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 16px')}
-          />
-        </form>
-      )}
-      <Row icon="wand_stars" onClick={() => actions.smartPlaylist()}>
-        New smart playlist
-      </Row>
+    <>
+      <div className="nvh">
+        <h2>Playlists</h2>
+        <Ib label="New playlist" icon="add" size={22} fx="turn" style={SMALL} onClick={() => actions.newPlaylist([], '', true)} />
+        <Ib label="New smart playlist" icon="wand_stars" size={22} style={SMALL} onClick={() => actions.smartPlaylist()} />
+      </div>
+      <div className="list" style={sx('flex: 1; min-height: 0; overflow-y: auto')}>
       {ordered.map((p, i) => (
         <PlaylistRow
           key={p.id}
@@ -152,22 +110,47 @@ function Playlists({ active }: { active: string | null }) {
           onEnd={end}
         />
       ))}
-    </div>
+      </div>
+    </>
   )
+}
+
+/** Songs dragged onto a playlist: what its button needs to take them. */
+function useSongDrop(p: Playlist) {
+  const toast = useToast()
+  const [over, setOver] = useState(false)
+  const accepts = (e: DragEvent) => !p.smart && e.dataTransfer.types.includes(DRAG_MIME)
+  return {
+    over,
+    enter: (e: DragEvent) => accepts(e) && setOver(true),
+    hold: (e: DragEvent) => {
+      if (!accepts(e)) return
+      e.preventDefault()
+      e.dataTransfer.dropEffect = 'copy'
+      if (!over) setOver(true)
+    },
+    leave: (e: DragEvent) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false),
+    take: (e: DragEvent) => {
+      setOver(false)
+      const ids = draggedTracks(e)
+      if (!ids) return
+      e.preventDefault()
+      document.documentElement.removeAttribute('data-dragging-tracks')
+      addToPlaylist(toast, p.id, ids)
+    },
+  }
 }
 
 function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p: Playlist; on: boolean; held: boolean; mark: 'before' | 'after' | null; onStart: () => void; onOver: (before: boolean) => void; onDrop: () => void; onEnd: () => void }) {
   const { data } = useLibrary()
-  const toast = useToast()
-  const [over, setOver] = useState(false)
+  const d = useSongDrop(p)
   const liked = p.id === LIKED_ID
   const count = data ? playlistInfo(data, p).ids.length : 0
-  const accepts = (e: DragEvent) => !p.smart && e.dataTransfer.types.includes(DRAG_MIME)
   return (
     <button
       type="button"
-      className={cx('nv', liked && 'nv-liked', !p.smart && 'mm-take', over && 'mm-drop', mark && `mm-mark-${mark}`)}
-      aria-label={`${p.name}, playlist`}
+      className={cx('nv', liked && 'nv-liked', !p.smart && 'mm-take', d.over && 'mm-drop', mark && `mm-mark-${mark}`)}
+      aria-label={`${p.name}, ${p.smart ? 'smart playlist' : 'playlist'}`}
       aria-current={on ? 'page' : undefined}
       onClick={() => go(playlistHref(p.id))}
       onContextMenu={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e)}
@@ -179,41 +162,33 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
         onStart()
       }}
       onDragEnd={onEnd}
-      onDragEnter={(e) => accepts(e) && setOver(true)}
+      onDragEnter={d.enter}
       onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(REORDER_MIME)) {
-          e.preventDefault()
-          e.dataTransfer.dropEffect = 'move'
-          const r = e.currentTarget.getBoundingClientRect()
-          onOver(e.clientY < r.top + r.height / 2)
-        } else if (accepts(e)) {
-          e.preventDefault()
-          e.dataTransfer.dropEffect = 'copy'
-          if (!over) setOver(true)
-        }
-      }}
-      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false)}
-      onDrop={(e) => {
-        setOver(false)
-        if (e.dataTransfer.types.includes(REORDER_MIME)) {
-          e.preventDefault()
-          return onDrop()
-        }
-        const ids = draggedTracks(e)
-        if (!ids) return
+        if (!e.dataTransfer.types.includes(REORDER_MIME)) return d.hold(e)
         e.preventDefault()
-        document.documentElement.removeAttribute('data-dragging-tracks')
-        addToPlaylist(toast, p.id, ids)
+        e.dataTransfer.dropEffect = 'move'
+        const r = e.currentTarget.getBoundingClientRect()
+        onOver(e.clientY < r.top + r.height / 2)
       }}
-      style={sx('width: 100%; min-height: 48px; padding: 5px 16px; border-radius: 24px; font-size: 16px; line-height: 1.25; text-align: left; display: flex; align-items: center; gap: 16px', held ? { opacity: 0.4 } : undefined)}
+      onDragLeave={d.leave}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes(REORDER_MIME)) return d.take(e)
+        e.preventDefault()
+        onDrop()
+      }}
+      style={sx('width: 100%; height: 48px; padding: 0 16px 0 12px; border-radius: 24px; font-size: 16px; line-height: 1.25; text-align: left; display: flex; align-items: center; gap: 12px', held ? { opacity: 0.4 } : undefined)}
     >
-      <Here />
-      <Sym name={(liked ? 'favorite' : p.smart ? 'wand_stars' : 'queue_music') + (on ? '-fill' : '')} />
+      <span className="npc">
+        {liked || !data ? <Sym name={liked ? 'favorite-fill' : 'queue_music'} /> : <Picture pic={{ ...playlistPic(data, p), icon: 'queue_music' }} r="11px" />}
+        {p.smart && (
+          <i>
+            <Sym name="wand_stars-fill" size={13} />
+          </i>
+        )}
+      </span>
       {!p.smart && <Sym name="playlist_add" className="mm-add" />}
       <span style={sx('flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis')}>{p.name}</span>
-      <span className="x nvc">
-        {count.toLocaleString('en-US')}
-      </span>
+      <span className="x nvc">{count.toLocaleString('en-US')}</span>
     </button>
   )
 }
@@ -223,7 +198,7 @@ function Who() {
   const theme = useTheme()
   const { account } = useNowPlayingUi()
   return (
-    <div style={sx('margin-top: 8px; padding: 0 4px 0 12px; height: 56px; display: flex; align-items: center; gap: 14px')}>
+    <div style={sx('margin-top: 8px; padding: 0 4px 0 8px; height: 56px; display: flex; align-items: center; gap: 14px')}>
       <Chip
         
         

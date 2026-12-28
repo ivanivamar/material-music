@@ -37,7 +37,7 @@ export function DjButton({ now, phone }: { now: Now; phone?: boolean }) {
   return (
     <span className={cx('dja', live && 'live', live && !now.on && 'still')}>
       {phone ? (
-        <Chip className="fpb djb" aria-label={`${label}, hold for options`} aria-pressed={live} onClick={press} {...hold}>
+        <Chip className="fpb djb" data-fx="pop" aria-label={`${label}, hold for options`} aria-pressed={live} onClick={press} {...hold}>
           <Sym name="graphic_eq" size={22} />
           <span>DJ</span>
         </Chip>

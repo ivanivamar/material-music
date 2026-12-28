@@ -71,8 +71,8 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .mm-add { display: none; }
 html[data-dragging-tracks] .side .nv:not(.mm-take) { opacity: .35; }
 html[data-dragging-tracks] .side .mm-take { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--blue) 55%, transparent); animation: mm-take 1s ease-in-out infinite alternate; }
-html[data-dragging-tracks] .side .mm-take > svg:not(.mm-add) { display: none; }
-html[data-dragging-tracks] .side .mm-take > .mm-add { display: block; color: var(--blue); }
+html[data-dragging-tracks] .side .mm-take > .npc { display: none; }
+html[data-dragging-tracks] .side .mm-take > .mm-add { display: block; margin: 0 6px; color: var(--blue); }
 html[data-dragging-tracks] .side .mm-take.mm-drop { box-shadow: none; animation: none; }
 html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add { color: inherit; }
 @keyframes mm-take { from { background-color: color-mix(in srgb, var(--blue) 7%, transparent); } to { background-color: color-mix(in srgb, var(--blue) 20%, transparent); } }
@@ -97,7 +97,7 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 
 /* ── messages ── */
 .mm-toasts { position: fixed; z-index: 1200; left: 0; right: 0; bottom: 132px; display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; line-height: 1.4; font-family: 'Google Sans Flex', 'Roboto Flex', Roboto, 'Noto Sans JP', Arial, sans-serif; }
-.mm-toasts.toasts-shell { left: 288px; }
+.mm-toasts.toasts-shell { left: 316px; }
 .mm-toasts .snx { padding-right: 12px; }
 /* the filled heart of a liked song says enough: no circle behind it in lists */
 .lk[aria-pressed=true]:not(:hover), .qr .qa .ib[aria-pressed=true]:not(:hover) { background: none !important; }
@@ -108,9 +108,7 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
   .app.phone { height: 100dvh; min-height: 0; padding: 0; }
   .phone > .ptop { top: var(--sat); }
   .phone > .pscr { top: var(--sat); padding-bottom: calc(190px + var(--sab)); }
-  .phone > .pscr.mm-noplayer { padding-bottom: calc(110px + var(--sab)); -webkit-mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - 110px), transparent calc(100% - 76px)); mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - 110px), transparent calc(100% - 76px)); }
-  .phone > .pnav { height: calc(80px + var(--sab)); padding-bottom: var(--sab); }
-  .phone > .pmini { bottom: calc(84px + var(--sab)); }
+  .phone > .pscr.mm-noplayer { padding-bottom: calc(110px + var(--sab)); -webkit-mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - var(--nb) - 94px), transparent calc(100% - var(--nb) - 60px)); mask-image: linear-gradient(transparent 40px, #000 72px, #000 calc(100% - var(--nb) - 94px), transparent calc(100% - var(--nb) - 60px)); }
   .phone .fpi { padding-top: var(--sat); padding-bottom: calc(26px + var(--sab)); }
   .phone > .sheet { padding-bottom: var(--sab); }
   .phone > .psea { padding-top: var(--sat); padding-bottom: var(--sab); }
@@ -246,10 +244,9 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 .fpbg { background: var(--bg) !important; }
 .fpbg::before { content: ''; position: absolute; inset: 0; background: var(--pill); opacity: 0; }
 .fpbg > .aura { filter: none; transition: none; }
-.mv .fps::before { transition: none; }
 /* always on layers of their own, not only while moving: getting or losing one is a redraw you can see */
 .fpw, .fpv { will-change: transform, opacity; }
-.fpbg, .fpbg::before, .fpbg > .aura, .fpbg > .glow, .fps, .fps::before { will-change: opacity; }
+.fpbg, .fpbg::before, .fpbg > .aura, .fpbg > .glow, .fps { will-change: opacity; }
 /* the player's cover is the mini player's cover while it moves */
 .fpmv > .pmini :is(.np-c, .djm) { visibility: hidden; }
 /* the progress line fades with the rest; only the DJ's voice fades it by itself */
@@ -433,29 +430,43 @@ button.srb:disabled .stx, button.srb:disabled .sw { opacity: .5; }
 .djgo .chip { min-height: 44px; flex: none; }
 .djgo .chip[disabled] { opacity: .45; cursor: default; }
 
-/* ── the sidebar's rows ── */
-.side .nv { isolation: isolate; transition: color .25s, transform .35s cubic-bezier(.34,1.45,.5,1); }
-.side .nv:hover { background: none !important; }
+/* ── the sidebar: part of the window, with a light in its top corner ── */
+.side { width: 316px; position: relative; isolation: isolate; --gl: rgba(255,255,255,.13); --gb: rgba(255,255,255,.2); --so: rgba(255,255,255,.075); --dim: #c2c5cd; --lh2: rgba(140,178,255,.34); }
+.light .side { --gl: rgba(255,255,255,.62); --gb: rgba(255,255,255,.95); --so: rgba(30,50,120,.075); --dim: #3c3f48; --lh2: rgba(60,130,255,.26); }
+/* blue from the corner, a warm edge beside it, gone before the playlists */
+.side::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 430px; pointer-events: none; background: radial-gradient(250px 330px at 6% -4%, rgba(52,104,255,.62), transparent), radial-gradient(230px 230px at 74% -12%, rgba(214,70,110,.4), transparent), radial-gradient(240px 260px at 34% 26%, rgba(96,74,220,.2), transparent); mask: linear-gradient(90deg, #000 62%, transparent); }
+.light .side::before { background: radial-gradient(270px 350px at 6% -4%, rgba(110,175,255,.75), transparent), radial-gradient(230px 230px at 74% -12%, rgba(255,170,190,.6), transparent), radial-gradient(240px 260px at 34% 26%, rgba(180,165,255,.35), transparent); }
+.side .nv { isolation: isolate; transition: opacity .2s, color .2s, background-color .2s, box-shadow .2s, transform .35s cubic-bezier(.34,1.45,.5,1), border-radius .35s cubic-bezier(.34,1.45,.5,1); }
+.side .nv:not(.mm-drop):is(:hover, :focus-visible) { background: var(--so) !important; }
 /* the player's light, following the pointer */
-.side .nv::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: radial-gradient(200px circle at var(--hx,50%) var(--hy,50%), var(--lh2), var(--lh3)); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.side .nv::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: radial-gradient(150px circle at var(--hx,50%) var(--hy,50%), var(--lh2), transparent); opacity: 0; transition: opacity .3s; pointer-events: none; }
 .side .nv:hover::before { opacity: 1; }
-.app.dark { --lh2: rgba(140,178,255,.24); --lh3: rgba(140,178,255,.06); }
-.app.light { --lh2: rgba(80,150,255,.24); --lh3: rgba(80,150,255,.07); }
-/* where you are: the row turns blue in place, a soft light from the icon's side; it fades when you leave */
-.nva { position: absolute; z-index: -2; inset: 0; border-radius: inherit; background: var(--circle); opacity: 0; mask: linear-gradient(90deg, #000 44%, #0000 66%) 100% 0 / 300% 100%; transition: opacity .25s, mask-position 0s .25s; }
-.side .nv[aria-current] { color: var(--on); font-weight: 550; }
-.side .nv[aria-current] .nva { opacity: 1; mask-position: 0 0; transition: opacity .15s, mask-position .45s cubic-bezier(.1,.6,.3,1); }
-.side .nv[aria-current] > svg { animation: nvi .55s cubic-bezier(.34,1.45,.5,1); }
-@keyframes nvi { from { transform: scale(.6); } 45% { transform: scale(1.22); } }
-.nvn { color: var(--blue); }
+/* where you are: a clear glass bar */
+.side .nv[aria-current]:not(.mm-drop) { background: var(--gl) !important; box-shadow: inset 0 0 0 1px var(--gb); }
+/* the four places */
+.side nav { gap: 4px; }
+.side nav .nv { width: 100%; height: 56px; padding: 0 18px; border-radius: 28px; display: flex; align-items: center; gap: 18px; color: var(--dim); font-size: 20px; letter-spacing: -.005em; text-align: left; }
+.side nav .nv:is(:hover, :focus-visible, [aria-current]) { color: var(--ink); }
+.nvl { flex: 1; white-space: nowrap; }
+.nvn { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: var(--blue); color: var(--side); font-size: 13px; font-weight: 600; line-height: 22px; text-align: center; }
+/* the playlists, with the two ways to make one beside the title */
+.nvh { flex: none; display: flex; align-items: center; gap: 4px; margin-top: 24px; padding: 0 6px 8px 18px; }
+.nvh h2 { flex: 1; margin: 0; color: var(--q); font-size: 15px; font-weight: 400; }
 .nvc { color: var(--q); font-size: 14px; }
-[aria-current] > :is(.nvn, .nvc) { color: inherit; }
-/* Liked songs: blue from the icon's side, fading to nothing on the right; open, it fills like the others */
-.side .nv.nv-liked:not(.mm-drop) { background: linear-gradient(90deg, color-mix(in srgb, var(--lkb) 60%, transparent), color-mix(in srgb, var(--lkb) 38%, transparent) 20%, color-mix(in srgb, var(--lkb) 14%, transparent) 42%, transparent 65%) !important; }
-.app.dark { --lkb: var(--circle); }
-.app.light { --lkb: var(--g1); }
-.side .nv.nv-liked .mm-add { color: inherit !important; }
-@media (prefers-reduced-motion: reduce) { .nva, .side .nv[aria-current] .nva { transition: none; } .side .nv[aria-current] > svg { animation: none; } }
+.side .mm-drop > .nvc { color: inherit; }
+/* its picture, as on its page; a smart one has a small wand in the corner */
+.npc { position: relative; flex: none; width: 36px; height: 36px; display: grid; place-items: center; }
+.npc > span > svg { width: 22px; height: 22px; }
+.npc > i { position: absolute; right: -5px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--side); color: var(--ink); display: grid; place-items: center; }
+.nv-liked > .npc { color: #7ea8ff; }
+.light .nv-liked > .npc { color: #1757c9; }
+/* folded: what is open is a circle */
+.side.rail { width: 84px; }
+.rail :is(.nvl, .nvn, .nvh h2) { display: none; }
+.side.rail nav .nv { padding: 0 16px; }
+.side.rail .list .nv { width: 48px !important; margin: 0 auto; padding: 0 6px !important; }
+.rail .nvh { flex-direction: column; padding: 0 0 12px; }
+html[data-dragging-tracks] .nvh { opacity: .35; }
 
 /* a song that is loading: a soft blue light passes along the player's background. Quick loads show nothing. */
 @keyframes ldb { from { background-position: 100% 0; } to { background-position: 0 0; } }

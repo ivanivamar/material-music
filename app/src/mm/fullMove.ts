@@ -73,7 +73,6 @@ function parts(s: HTMLElement): Part[] {
   const round: Pose = (t) => ({ borderRadius: `${32 + (1 - t) * (c / 2 - 32)}px` })
   s.querySelectorAll('.fps').forEach((el) => {
     if (!el.classList.contains('cur')) return list.push({ el, bends: [0.55, 0.9346], pose: (t) => ({ opacity: clamp((t - 0.55) * 2.6) }) })
-    list.push({ el, pseudo: '::before', pose: (t) => ({ opacity: t * 0.6 }) })
     if (el.firstElementChild) list.push({ el: el.firstElementChild, pose: round })
   })
   const orb = one('.fpo.orb')

@@ -159,7 +159,7 @@ export function installSheets(el: HTMLElement): () => void {
   const intro = () => !!el.querySelector('.fpo')
   interface F { x: number; y: number; mini: boolean; cov: boolean; k: '' | 'open' | 'close' | 'swipe' | 'mini' | 'queue'; v: number; at: number; l: number }
   let f: F | null = null
-  const span = () => el.clientHeight - 152
+  const span = () => el.clientHeight - 150
   const setT = (t: number) => {
     const s = fp()
     if (s) holdFull(s, t)

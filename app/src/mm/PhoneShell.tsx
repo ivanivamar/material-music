@@ -66,7 +66,9 @@ export function PhoneNav({ active, badges }: { active: RouteKey; badges: Partial
           <button
             key={t.key}
             type="button"
-            className={on ? 'on' : ''}
+            className={cx('ib', on && 'on')}
+            data-fx="pop"
+            aria-label={n > 0 ? `${t.label}, ${n} new` : t.label}
             aria-current={on ? 'page' : undefined}
             onClick={() => (window.location.hash === href(t.key) || (t.key === 'home' && !window.location.hash) ? document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' }) : go(href(t.key)))}
           >
@@ -74,7 +76,9 @@ export function PhoneNav({ active, badges }: { active: RouteKey; badges: Partial
               <Sym name={on ? `${t.icon}-fill` : t.icon} />
               {n > 0 && !on && <b>{n > 99 ? '99+' : n}</b>}
             </span>
-            <span>{t.label}</span>
+            <span className="pnl">
+              <span>{t.label}</span>
+            </span>
           </button>
         )
       })}
@@ -261,12 +265,12 @@ export function PhoneFull({ now }: { now: Now }) {
               </span>
             </div>
             <div className="fpv fpr">
-              <Chip className="fpb" onClick={() => nowPlayingStore.setPanel('lyrics')}>
+              <Chip className="fpb" data-fx="up" onClick={() => nowPlayingStore.setPanel('lyrics')}>
                 <Sym name="lyrics" size={22} />
                 <span>Lyrics</span>
               </Chip>
               <DjButton now={now} phone />
-              <Chip className="fpb" onClick={() => nowPlayingStore.setPanel(live ? 'dj' : 'queue')}>
+              <Chip className="fpb" data-fx="up" onClick={() => nowPlayingStore.setPanel(live ? 'dj' : 'queue')}>
                 <Sym name="queue_music" size={22} />
                 <span>{live ? 'Session' : 'Up next'}</span>
               </Chip>
