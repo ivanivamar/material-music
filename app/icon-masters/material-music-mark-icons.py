@@ -3,7 +3,8 @@
     pip install playwright pillow && playwright install chromium
     python material-music-mark-icons.py            (from app/icon-masters)
 
-The mark is the design's five bars (Material Symbols graphic_eq, weight 700) in blue, violet, pink and peach.
+The mark is the design's five bars (Material Symbols graphic_eq, weight 700) in blue, violet, pink and peach,
+on flat black. No light behind it: a glow makes the icon look like it has volume (Ivan, 28 Dec 2026).
 """
 import io, math, os, sys
 from PIL import Image
@@ -23,16 +24,14 @@ def bars(size,h,fill='url(#g)',w=16,cy=None):
     k=h/(851+w); c=size/2; y=c if cy is None else cy
     st=f' stroke="{fill}" stroke-width="{w}" stroke-linejoin="round"' if w else ''
     return f'<path transform="translate({c:.3f} {y:.3f}) scale({k:.5f}) translate({-CX} {-CY})" d="{BARS}" fill="{fill}"{st}/>'
-def light(cx,base,s): # the app's blue light, rising from below; s = size of the visible icon
-    return f'<radialGradient id="b" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate({cx} {base+s*.1}) scale({s*.74} {s*.52})"><stop offset="0" stop-color="#2a58de"/><stop offset=".25" stop-color="#1f45b8"/><stop offset=".5" stop-color="#11276f"/><stop offset=".76" stop-color="#060d2b"/><stop offset="1" stop-color="#000"/></radialGradient>'
 def svg(s,body,defs='',vb=None,h=None): return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {s} {h or s}"><defs>{defs}</defs>{body}</svg>'
 CLIP={'sq':lambda s:f'<clipPath id="c"><rect width="{s}" height="{s}" rx="{s*.225}"/></clipPath>','ci':lambda s:f'<clipPath id="c"><circle cx="{s/2}" cy="{s/2}" r="{s/2}"/></clipPath>'}
 def icon(s=512,h=.62,shape='',w=16,vis=1):
     """vis: part of the picture that shows (Android layers and maskable icons are cut)"""
     v=s*vis
     cl=CLIP[shape](s) if shape else ''
-    return svg(s,f'<g{" clip-path=\"url(#c)\"" if shape else ""}><rect width="{s}" height="{s}" fill="#000"/><rect width="{s}" height="{s}" fill="url(#b)"/>{bars(s,v*h,w=w)}</g>',light(s/2,s/2+v/2,v)+grad()+cl)
-def back(s=512,vis=2/3): v=s*vis; return svg(s,f'<rect width="{s}" height="{s}" fill="#000"/><rect width="{s}" height="{s}" fill="url(#b)"/>',light(s/2,s/2+v/2,v))
+    return svg(s,f'<g{" clip-path=\"url(#c)\"" if shape else ""}><rect width="{s}" height="{s}" fill="#000"/>{bars(s,v*h,w=w)}</g>',grad()+cl)
+def back(s=512): return svg(s,f'<rect width="{s}" height="{s}" fill="#000"/>')
 def fore(s=512,h=.6,vis=2/3,w=16,fill='url(#g)'): return svg(s,bars(s,s*vis*h,fill,w),grad() if fill[0]=='u' else '')
 
 def tiny():
@@ -48,7 +47,7 @@ def splash(w, h):
 
 APP = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '..'))
 RES = 'android/app/src/main/res/'
-W = 30  # extra weight of the bars inside an icon
+W = 44  # extra weight of the bars inside an icon
 DPI = {'ldpi': .75, 'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}
 SPLASH = {'ldpi': (240, 320), 'mdpi': (320, 480), 'hdpi': (480, 800), 'xhdpi': (720, 1280), 'xxhdpi': (960, 1600), 'xxxhdpi': (1280, 1920)}
 
