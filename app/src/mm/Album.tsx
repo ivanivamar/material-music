@@ -2,15 +2,13 @@
 import { Fragment } from 'react'
 import { actions, trackDrag } from '../actions/actions'
 import { usePlayCounts, useTimeLeft, type ListSong } from '../components/list/listUtils'
-import { formatTime, useToast } from '../components/ui'
+import { formatTime } from '../components/ui'
 import { albumTrackIds, playList, useContextState } from '../pages/library/playback'
 import { albumHref, artistHref, go, libraryHref } from '../shell/routes'
 import { albumOffline, downloadsStore, useDownloads } from '../state/downloads'
 import { albumGenresOf, useGenres } from '../state/genres'
 import { useLibrary, type Album as AlbumDoc, type Catalogue, type Track } from '../state/library'
-import { useLikedIndex } from '../state/likes'
 import { playerStore, usePlayer } from '../state/player'
-import { playlistsStore } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
 import { RELEASE_LABEL, albumInfos, artistInfos, fmtBytes } from '../state/views'
 import { Carousel } from './Carousel'
@@ -63,9 +61,7 @@ export function AlbumPage({ id }: { id: string }) {
   const ctx = useContextState('album', id)
   const { doc: genreDoc } = useGenres()
   const counts = usePlayCounts()
-  const liked = useLikedIndex()
   const dl = useDownloads()
-  const toast = useToast()
   const pic = coverPic(a?.cover)
   const [ref, col] = useCoverGlow(pic)
   const ids = info?.tracks.map((t) => t.id) ?? []
@@ -87,16 +83,6 @@ export function AlbumPage({ id }: { id: string }) {
   const at = ctx.active && ctx.currentId ? ids.indexOf(ctx.currentId) : -1
   const facts = [RELEASE_LABEL[info.kind].one, a.year, albumGenresOf(genreDoc, a).genres[0], songsN(info.tracks.length), info.tracks.length === 1 ? formatTime(info.seconds) : lengthText(info.seconds)].filter(Boolean).join(', ')
   const quality = qualityWord(info.bitDepth, info.sampleRate)
-  const allLiked = ids.length > 0 && ids.every((x) => liked.ids.has(x))
-  const likeAll = () => {
-    const was = new Set(liked.ids)
-    const set = (on: boolean, only?: (x: string) => boolean) => ids.forEach((x) => (!only || only(x)) && was.has(x) !== on && playlistsStore.setLiked(x, on, liked.entries.get(x) ?? []))
-    set(!allLiked)
-    toast.show({
-      text: allLiked ? 'Album no longer liked' : 'Every song liked',
-      action: { label: 'Undo', onClick: () => ids.forEach((x) => was.has(x) !== !allLiked && playlistsStore.setLiked(x, was.has(x))) },
-    })
-  }
   const total = info.tracks.reduce((n, t) => n + (counts.get(t.id) ?? 0), 0)
   const most = info.tracks.reduce<Track | null>((m, t) => ((counts.get(t.id) ?? 0) > (m ? (counts.get(m.id) ?? 0) : 0) ? t : m), null)
   const off = dl.available ? albumOffline(dl, id) : null
@@ -127,7 +113,6 @@ export function AlbumPage({ id }: { id: string }) {
       ))}
     </div>
   )
-  const like = <HeadIb label={allLiked ? 'Unlike every song' : 'Like every song'} icon={allLiked ? 'favorite-fill' : 'favorite'} fx="heart" on={allLiked} color={allLiked ? 'var(--blue)' : 'var(--ink)'} onClick={likeAll} />
   const more = <MoreButton what="album" target={{ kind: 'album', albumId: id }} />
   const shuffle = <ShuffleChip onClick={() => playList(ids, context, { shuffle: true })} />
   const download = dl.available && <HeadIb label={pinned ? 'Remove download' : 'Download'} icon={pinned ? 'download_done' : 'download'} on={pinned} onClick={() => (pinned ? downloadsStore.removeAlbum(id) : downloadsStore.pin('album', id))} />
@@ -186,7 +171,6 @@ export function AlbumPage({ id }: { id: string }) {
           {shuffle}
           <span style={{ flex: 1 }} />
           {download}
-          {like}
           {more}
         </div>
         {heard && (
@@ -228,7 +212,6 @@ export function AlbumPage({ id }: { id: string }) {
           <div style={sx('display: flex; align-items: center; gap: 12px; margin-top: 28px')}>
             <PlayRound on={ctx.playing} title={a.title} onClick={play} />
             {shuffle}
-            {like}
             {more}
             {heard && <span style={sx('margin-left: 8px; color: var(--q); font-size: 16px; font-variant-numeric: tabular-nums')}>{heard}</span>}
           </div>
