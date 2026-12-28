@@ -36,7 +36,7 @@ import { TopBar } from '../mm/TopBar'
 import { useNow, type Now } from '../mm/playing'
 import { installSheets } from '../mm/sheets'
 import { useVoice } from '../mm/useVoice'
-import { Dots } from '../mm/Dots'
+import { Background } from '../mm/Background'
 import { anim } from '../mm/fx'
 import { cx } from '../mm/kit'
 import { useTheme } from '../mm/theme'
@@ -517,7 +517,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <Voice on={now.intro} />
         {aura}
         <div className="tint" style={{ color: now.col }} />
-        <Dots dark={theme === 'dark'} />
+        <Background dark={theme === 'dark'} col={now.track ? now.col : null} playing={now.on} />
         <TopBar deep={scrolled} />
         <div className="scr fade" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 56px 190px' }}>
           <div className="page">{children}</div>

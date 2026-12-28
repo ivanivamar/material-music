@@ -16,9 +16,13 @@ export type StreamQuality = 'opus' | 'original'
 
 export type ThemeSetting = 'system' | 'dark' | 'light'
 
+/** Behind the desktop's pages: the dot grid, or the soft light, in blue or in the colour of the cover that plays */
+export type BackgroundSetting = 'dots' | 'flow' | 'cover'
+
 export interface Settings {
   /** Appearance */
   theme: ThemeSetting
+  background: BackgroundSetting
   /** the desktop sidebar is folded to a rail */
   rail: boolean
   /** Atmosphere */
@@ -44,6 +48,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
+  background: 'dots',
   rail: false,
   motion: 'system',
   particles: 'default',

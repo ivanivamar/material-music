@@ -30,6 +30,7 @@ import { listLegacyFiles, trashLegacyFiles, type LegacyFile } from '../sync/lega
 import { syncStore, useSync } from '../sync/playerSync'
 import { MIXED, toggleType } from './djPick'
 import { PillField } from './Field'
+import { BackgroundRow } from './Background'
 import { Chip, Group, Ib, Range, Sw, Sym, cx, sx } from './kit'
 import { albumsN, and, atText, songsN } from './rows'
 import { StorageBar } from './StorageBar'
@@ -337,6 +338,7 @@ function useSections(openCity: () => void): Section[] {
 
   /* Downloads */
   const phone = dl.native
+  const narrow = useIsPhone()
   const used = phone?.used ?? 0
   const pins = dl.prefs.pins
   const pinned = (k: string) => pins.filter((p) => p.kind === k).length
@@ -679,6 +681,7 @@ function useSections(openCity: () => void): Section[] {
             />
           ),
         },
+        !narrow && { id: 'background', title: 'Background', find: 'dots flow light cover colour atmosphere', wide: true, control: <BackgroundRow /> },
         {
           id: 'motion',
           title: 'Motion',

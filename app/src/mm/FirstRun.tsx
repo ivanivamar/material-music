@@ -13,22 +13,24 @@ import { settingsStore, useSettings } from '../state/settings'
 import { useUpload } from '../state/upload'
 import { useIsPhone } from '../state/viewport'
 import { albumInfos } from '../state/views'
+import { Background, BackgroundChoice } from './Background'
 import { still } from './fx'
 import { Sw, Sym, cx, useGlow, Chip } from './kit'
 import { useOutside } from './outside'
 import { Avatar } from './Sidebar'
 import { Logo, StartPage } from './Start'
+import { useTheme } from './theme'
 import { UploadHost } from './Upload'
 import { Wavy } from './Wavy'
 
 const nf = (n: number) => Math.round(n).toLocaleString('en-US')
 const STEPS = ['Your music', 'Reading it', 'A few settings']
 
-function Frame({ step, done, rise, tint, children }: { step: 0 | 1 | 2; done?: boolean; rise?: boolean; tint?: string | null; children: ReactNode }) {
+function Frame({ step, done, rise, tint, back, children }: { back?: ReactNode; step: 0 | 1 | 2; done?: boolean; rise?: boolean; tint?: string | null; children: ReactNode }) {
   const phone = useIsPhone()
   const { account } = useSession()
   return (
-    <StartPage rise={rise} tint={tint}>
+    <StartPage rise={rise} tint={tint} back={back}>
       <header className="fhd">
         <div className="fbr">
           <Logo size={30} />
@@ -251,8 +253,13 @@ function Setup({ data, onDone }: { data: Catalogue; onDone: () => void }) {
   const { doc } = useReleases()
   const ids = useMemo(() => Object.keys(data.artists), [data])
   const following = ids.length > 0 && ids.every((id) => isFollowing(doc, id))
+  const phone = useIsPhone()
+  const dark = useTheme() === 'dark'
+  // nothing plays yet: the newest album stands for the cover
+  const album = useMemo(() => pickCovers(data)[0], [data])
+  const col = useGlow(useCover(album?.cover ?? null))
   return (
-    <Frame step={2}>
+    <Frame step={2} back={!phone && <Background dark={dark} col={col} playing />}>
       <main className="fmn se in1">
         <h1>A few things before you start</h1>
         <p className="sub">All optional. You can change them later in Settings.</p>
@@ -268,6 +275,17 @@ function Setup({ data, onDone }: { data: Catalogue; onDone: () => void }) {
           </div>
           <SwitchLine title="New releases" text="Follow every artist in your library, so their new music shows up." on={following} onClick={() => releasesStore.setFollowingAll(ids, !following)} />
           <SwitchLine title="Missing lyrics" text="Look them up online for songs that come without them." on={s.fetchLyrics} onClick={() => settingsStore.set('fetchLyrics', !s.fetchLyrics)} />
+          {!phone && (
+            <div className="sro">
+              <div className="srb cv">
+                <span className="stx">
+                  <span>Background</span>
+                  <small>Behind every page.</small>
+                </span>
+                <BackgroundChoice col={col} />
+              </div>
+            </div>
+          )}
         </div>
         <div className="sact">
           <Chip className="go2" onClick={onDone}>

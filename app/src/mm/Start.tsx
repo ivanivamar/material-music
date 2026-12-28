@@ -4,13 +4,14 @@ import { useIsPhone } from '../state/viewport'
 import { cx } from './kit'
 import { useTheme } from './theme'
 
-export function StartPage({ children, rise, tint }: { children?: ReactNode; /** the blue light comes up, as when the DJ talks */ rise?: boolean; /** a cover's colour over the page */ tint?: string | null }) {
+export function StartPage({ children, rise, tint, back }: { children?: ReactNode; /** the background, on the page where it is chosen */ back?: ReactNode; /** the blue light comes up, as when the DJ talks */ rise?: boolean; /** a cover's colour over the page */ tint?: string | null }) {
   const theme = useTheme()
   const phone = useIsPhone()
   return (
     <div className={cx(theme, 'app mst', phone && 'mstp')}>
       <div className={cx('fau', tint && 'on')} style={{ color: tint ?? undefined }} />
       <div className="glow" />
+      {back}
       <div className={cx('voice', rise && 'on')} aria-hidden="true">
         <i />
         <i />
