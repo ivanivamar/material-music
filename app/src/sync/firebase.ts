@@ -211,6 +211,9 @@ async function connectOnce(email: string, accessToken: () => Promise<string | nu
       let first = true
       return onSnapshot(
         q,
+        // Without this, a slow connection hangs the library: after ~10 s Firestore answers from its empty cache, and when
+        // the server then has nothing new it says nothing more, so the first server answer would never be seen.
+        { includeMetadataChanges: true },
         (s) => {
           const initial = first && !s.metadata.fromCache
           if (!s.metadata.fromCache) first = false

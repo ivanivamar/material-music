@@ -414,7 +414,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const lastError = useRef<string | null>(null)
   useEffect(() => {
     if (lib.error && lib.data && lib.error !== lastError.current) {
-      toast.show({ icon: 'alert', tone: 'danger', text: 'Couldn’t reach your library. Check your connection.', meta: 'Using the copy on this device', action: { label: 'Retry', onClick: () => void libraryStore.sync() } })
+      toast.show({ icon: 'alert', tone: 'danger', text: 'Couldn’t check your library. Using the copy on this device.', meta: lib.error, action: { label: 'Retry', onClick: () => void libraryStore.sync({ force: true }) } })
     }
     lastError.current = lib.error
   }, [lib.error, lib.data, toast])

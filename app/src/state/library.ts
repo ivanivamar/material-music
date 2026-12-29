@@ -507,8 +507,15 @@ export const libraryStore = {
     const b = await whenCloud()
     if (!b) throw new Error('Not connected to the cloud. Try again when you’re online.')
     if (!state.live) {
-      await libraryStore.sync()
-      await whenLive()
+      // The live listener can be slow. With a cloud copy on this device it isn't needed: every write below checks the
+      // docs' `rev` on the server, and takes the server's version first if this copy is behind.
+      const held = lastU > 0
+      void libraryStore.sync()
+      try {
+        await whenLive(held ? 12_000 : 60_000)
+      } catch (e) {
+        if (!held) throw state.error ? new Error(state.error) : e
+      }
     }
     for (let attempt = 1; ; attempt++) {
       if (my !== gen) throw new Error('Signed out.')
