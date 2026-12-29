@@ -24,17 +24,17 @@ const put = (s: HTMLElement, y: number, ms: number) => {
 type Move = (x: number, y: number, e: Event) => void
 
 /** One finger or the mouse, the same way. */
-function track(el: HTMLElement, down: (x: number, y: number, t: Element) => boolean, move: Move, up: () => void) {
+function track(el: HTMLElement, down: (x: number, y: number, t: Element) => boolean, move: Move, up: (e?: Event) => void) {
   const ts = (e: TouchEvent) => (e.touches.length === 1 ? void down(e.touches[0].clientX, e.touches[0].clientY, e.target as Element) : up())
   const tm = (e: TouchEvent) => move(e.touches[0].clientX, e.touches[0].clientY, e)
   const pd = (e: PointerEvent) => {
     if (e.pointerType !== 'mouse' || e.button || !down(e.clientX, e.clientY, e.target as Element)) return
     const m = (k: PointerEvent) => move(k.clientX, k.clientY, k)
-    const u = () => {
+    const u = (k: Event) => {
       window.removeEventListener('pointermove', m)
       window.removeEventListener('pointerup', u)
       window.removeEventListener('pointercancel', u)
-      up()
+      up(k)
     }
     window.addEventListener('pointermove', m)
     window.addEventListener('pointerup', u)
@@ -94,7 +94,7 @@ export function installSheets(el: HTMLElement): () => void {
     s.style.transition = `max-height ${still() ? 1 : 320}ms ${EASE}`
     s.style.setProperty('max-height', TALL, 'important')
   }
-  interface S { s: HTMLElement; sc: Element | null; x: number; y: number; on: boolean; h: number; H: number; dy: number; v: number; at: number; ly: number; tall: boolean; more: boolean }
+  interface S { s: HTMLElement; sc: Element | null; x: number; y: number; on: boolean; h: number; H: number; dy: number; /** where the finger was lately, by the clock of the touch itself */ seen: [number, number][]; tall: boolean; more: boolean }
   let d: S | null = null
   const sDown = (x: number, y: number, t: Element) => {
     const s = t.closest<HTMLElement>('.sheet')
@@ -108,7 +108,7 @@ export function installSheets(el: HTMLElement): () => void {
       }
       c = c.parentElement
     }
-    d = { s, sc, x, y, on: false, h: s.offsetHeight, H: el.clientHeight, dy: 0, v: 0, at: performance.now(), ly: y, tall: !!s.dataset.tall, more: false }
+    d = { s, sc, x, y, on: false, h: s.offsetHeight, H: el.clientHeight, dy: 0, seen: [], tall: !!s.dataset.tall, more: false }
     return true
   }
   const sMove: Move = (x, y, e) => {
@@ -130,10 +130,7 @@ export function installSheets(el: HTMLElement): () => void {
       return sMove(x, y, e)
     }
     if (e.cancelable) e.preventDefault()
-    const n = performance.now()
-    d.v = d.v * 0.5 + ((y - d.ly) / Math.max(1, n - d.at)) * 0.5
-    d.at = n
-    d.ly = y
+    d.seen = [...d.seen.filter(([at], i, all) => i === all.length - 1 || e.timeStamp - at < 100), [e.timeStamp, y]]
     d.dy = dy
     if (dy < 0 && d.more) {
       d.s.style.setProperty('max-height', `${Math.min(d.H * 0.9, d.h - dy)}px`, 'important')
@@ -144,18 +141,24 @@ export function installSheets(el: HTMLElement): () => void {
     }
     fade(Math.max(0, 1 - Math.max(0, dy) / d.h), d.s.previousElementSibling)
   }
-  const sUp = () => {
+  /** How fast it was going when let go, in px per ms. A busy screen delays the events, so their own time counts. */
+  const speed = (seen: [number, number][], end: number) => {
+    const a = seen[0]
+    const b = seen.at(-1)
+    return !a || !b || end - b[0] > 90 || b[0] - a[0] < 1 ? 0 : (b[1] - a[1]) / (b[0] - a[0])
+  }
+  const sUp = (e?: Event) => {
     const q = d
     d = null
     if (!q?.on) return
     const s = q.s
     const o = s.previousElementSibling as HTMLElement | null
-    const v = performance.now() - q.at > 90 ? 0 : q.v
+    const v = e ? speed(q.seen, e.timeStamp) : 0
     eat = performance.now()
     s.classList.remove('drag')
-    // from the whole screen it goes back to the middle first
+    // a flick closes it from any height; a slower drag from the whole screen goes back to the middle first
     const mid = q.tall && !!s.dataset.half
-    if (q.dy > 0 && (mid ? q.dy > q.h * 0.6 : v > 0.4 || q.dy > q.h * 0.33) && o) return shut(s, o, Math.max(130, Math.min(260, (q.h - q.dy) / Math.max(v, 1.4))))
+    if (q.dy > 0 && (v > 0.4 || q.dy > q.h * (mid ? 0.6 : 0.33)) && o) return shut(s, o, Math.max(130, Math.min(260, (q.h - q.dy) / Math.max(v, 1.4))))
     if (q.more) {
       const t = q.dy < -60 || v < -0.4
       s.style.setProperty('max-height', t ? TALL : s.dataset.half ? '65%' : `${q.h}px`, 'important')
