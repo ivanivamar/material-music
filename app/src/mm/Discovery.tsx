@@ -6,8 +6,11 @@
  */
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useToast } from '../components/ui'
+import { libraryArtistOf } from '../lib/deezer'
+import { artistHref, go } from '../shell/routes'
 import { DISC_ID, discoveryMix, ensureDiscovery, isAlbumWished, isFollowed, isNotForMe, isWished, playDiscovery, setWished, useDiscovery } from '../state/discovery'
-import { useLibrary } from '../state/library'
+import { guest } from '../state/guest'
+import { libraryStore, useLibrary } from '../state/library'
 import { playerStore, usePlayer } from '../state/player'
 import { previewId, usePreviewsVersion, type PreviewInfo } from '../state/previews'
 import { useReleases } from '../state/releases'
@@ -24,6 +27,13 @@ type Filter = 'all' | 'gap' | 'new'
 
 const why = (t: PreviewInfo) => (t.kind === 'gap' ? 'One of your artists' : t.because.length ? `Like ${t.because.join(' and ')}` : 'New to you')
 const nextText = (ms: number) => `new songs ${ms - Date.now() < 86_400_000 ? atText(ms) : `on ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'long' })}`}`
+/** The artist's page if they are in the library, else their popup. */
+function openArtist(t: PreviewInfo) {
+  const c = libraryStore.get().data
+  const own = c && (t.libArtistId && c.artists[t.libArtistId] ? t.libArtistId : libraryArtistOf(c, { id: t.artistDz, name: t.artist }))
+  if (own) go(artistHref(own))
+  else guest.open({ id: t.artistDz, name: t.artist })
+}
 /** The song that was in the middle, to find it there again on coming back. */
 let last = ''
 
@@ -231,10 +241,30 @@ function Songs({ all, play, next }: { all: PreviewInfo[]; play: (only: string[],
                   <i>
                     <Sym name={on ? 'pause-fill' : 'play_arrow-fill'} size={phone ? 64 : 88} />
                   </i>
-                  <span className="dst2" aria-hidden="true">
+                  <span className="dst2">
                     <span className="dsl">
                       <b>{x.title}</b>
-                      <span>{x.artist}</span>
+                      <span>
+                        {/* a link inside the cover: pressing it doesn't play */}
+                        <span
+                          className="dsr"
+                          role="link"
+                          tabIndex={mid ? 0 : -1}
+                          aria-label={`Open the artist ${x.artist}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            if (!row.current?.dragged()) openArtist(x)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key !== 'Enter' && e.key !== ' ') return
+                            e.preventDefault()
+                            e.stopPropagation()
+                            openArtist(x)
+                          }}
+                        >
+                          {x.artist}
+                        </span>
+                      </span>
                     </span>
                     <em>{why(x)}</em>
                   </span>

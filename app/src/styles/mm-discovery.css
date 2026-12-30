@@ -71,3 +71,7 @@
 /* a message would cover the three buttons: here it shows at the top */
 html:has(.mm-whole) .mm-toasts{top:84px;bottom:auto}
 html[data-phone]:has(.mm-whole):not(:has(.fp.on)) .mm-toasts{top:calc(66px + var(--sat));bottom:auto}
+/* the artist's name is a link: easier to hit than it looks, and no play mark over the cover meanwhile */
+.dsl>span{margin:-9px 0 -14px}.dsl .dsr{display:inline-block;max-width:100%;box-sizing:border-box;padding:9px 18px 14px 0;overflow:hidden;text-overflow:ellipsis;vertical-align:top;opacity:1;cursor:pointer;border-radius:6px}.dsc.mid .dsr{pointer-events:auto}.dsr:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+@media (hover:hover){.dsr:hover{color:#a8c7fa}.dsc.mid:has(.dsr:hover)>i:not(.rpl){opacity:0}}
+.mm-desk .dsc.mid:has(.dsr:hover):not(.pz)>i:not(.rpl){opacity:0}

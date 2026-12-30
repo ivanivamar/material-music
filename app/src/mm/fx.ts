@@ -78,7 +78,7 @@ function ripple(card: Element, clientX: number, clientY: number) {
 /** With the mouse it starts at once; a finger may be about to scroll, and Discovery's covers to be dragged, so those get a moment first. */
 function pressCard(e: PointerEvent) {
   const card = (e.target as Element).closest?.('.app .card, .app .qp button, .app .dsc')
-  if (!card || e.button) return
+  if (!card || e.button || (e.target as Element).closest('.dsr')) return
   const go = () => ripple(card, e.clientX, e.clientY)
   if (e.pointerType !== 'touch' && !card.matches('.dsc')) return go()
   const end = (start: boolean) => {
