@@ -12,7 +12,6 @@ import type { MixPlan } from '../state/mixes'
 import { playerStore } from '../state/player'
 import { DAY_LOOK, DayDial, type FlatLook } from './DaySky'
 import { DISCOVERY_LOOK, DiscoveryDial } from './DiscoveryCover'
-import { useIsPhone } from '../state/viewport'
 import { still } from './fx'
 import { mixWho, playLabel, PlayIcon, useMix } from './homeParts'
 import { Chip, Picture, Sym, cx, type Pic } from './kit'
@@ -26,7 +25,6 @@ interface Look {
   short: string
   name: string
   line: string
-  all: string
   pic?: Pic
   flat?: FlatLook & { dial: ReactNode }
 }
@@ -39,19 +37,18 @@ function looks(c: Catalogue, mixes: MixPlan[]): { m: MixPlan; look: Look }[] {
   return [...mixes]
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
     .map((m) => {
-      const n = m.trackIds.length
       const who = mixWho(c, m)
       if (m.kind === 'day') {
         const [name, until] = mixText(m)
-        return { m, look: { short: 'Day mix', name, line: `${who.split('. ')[0].replace(/^.*?: (.)/, (_, x: string) => x.toUpperCase())}, ${until.replace(/^Day mix, /, '')}`, all: `See all ${n}`, flat: { ...DAY_LOOK[part()], dial: <DayDial part={part()} /> } } }
+        return { m, look: { short: 'Day mix', name, line: `${who.split('. ')[0].replace(/^.*?: (.)/, (_, x: string) => x.toUpperCase())}, ${until.replace(/^Day mix, /, '')}`, flat: { ...DAY_LOOK[part()], dial: <DayDial part={part()} /> } } }
       }
-      if (m.kind === 'disc') return { m, look: { short: 'Discovery', name: 'Discovery', line: who, all: 'See the songs', flat: { ...DISCOVERY_LOOK, dial: <DiscoveryDial /> } } }
+      if (m.kind === 'disc') return { m, look: { short: 'Discovery', name: 'Discovery', line: who, flat: { ...DISCOVERY_LOOK, dial: <DiscoveryDial /> } } }
       // one whole cover each, and not the same one twice
       const covers = m.coverAlbums.map((id) => c.albums[id]?.cover).filter((x): x is string => !!x)
       const cover = covers.find((x) => !used.has(x)) ?? covers[0]
       if (cover) used.add(cover)
       const name = m.kind === 'daily' ? m.title.split(' · ')[0] : m.title
-      return { m, look: { short: name, name, line: who, all: `See all ${n}`, pic: coverPic(cover) } }
+      return { m, look: { short: name, name, line: who, pic: coverPic(cover) } }
     })
 }
 
@@ -69,7 +66,6 @@ const Arrows = () => (
 function MixSlide({ m, look, on, onShow }: { m: MixPlan; look: Look; on: boolean; onShow: () => void }) {
   const { live, play, open, menu } = useMix(m)
   const { flat } = look
-  const phone = useIsPhone()
   return (
     <div className={cx('qhv', on && 'on', flat && 'fl')} style={flat && { background: flat.bg, color: flat.dark }} onContextMenu={menu}>
       {flat ? <span className="qhi">{flat.dial}</span> : <Picture pic={look.pic!} r="0" className="qhi" />}
@@ -86,7 +82,7 @@ function MixSlide({ m, look, on, onShow }: { m: MixPlan; look: Look; on: boolean
             {live ? 'Pause' : 'Play'}
           </Chip>
           <Chip className="qhg" onClick={open}>
-            {phone ? 'See all' : look.all}
+            See all
           </Chip>
           <Arrows />
         </div>

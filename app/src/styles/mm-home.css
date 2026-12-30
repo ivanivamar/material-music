@@ -88,11 +88,9 @@
 /* albums you haven't heard in a while, each with the reason first */
 .qhr { margin-top: 58px; }
 .qhx.one + .qhr { margin-top: 46px; }
-/* the title and the button share one line; on the phone the button says it in one word */
+/* the title and the button share one line */
 .qhr header > * { white-space: nowrap; }
 .qhr header .chip { flex: none; }
-.qhl2, .phone .qhl1 { display: none; }
-.phone .qhl2 { display: inline; }
 .qhr header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
 .qhg6 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .hn .qhc { width: 100%; min-width: 0; padding: 0; background: none; text-align: left !important; }
@@ -107,20 +105,17 @@
 .qp h2 { font-size: 24px; padding-left: 4px; }
 .qp button { position: relative; overflow: hidden; padding: 0; }
 
-/* never played: in the dark until you point at them or play them */
+/* never played: the covers with their names */
 .qpn header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 22px; }
 .qpn header .mm-1 { flex: 1; text-align: right; color: var(--q); font-size: 16px; padding-right: 4px; }
-.qpn > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.qpn > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 12px; }
 .qpn > div > * { min-width: 0; min-height: 0; }
-.hn .qpn button { aspect-ratio: 1; width: 100%; border-radius: 24px; background: #000; display: block; }
-.qpn button { --lit: 0; }
-.qpn button .qni { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: grayscale(calc(1 - var(--lit))) brightness(calc(.5 + var(--lit)*.5)); transition: filter .45s; }
-.light .qpn button .qni { filter: grayscale(calc(1 - var(--lit))) brightness(1.02) contrast(calc(.6 + var(--lit)*.4)); }
-.qpn button:hover, .qpn button:focus-visible, .qpn button.live { --lit: 1; }
-.qpn button > i:not(.rpl) { position: absolute; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 22px; background: var(--circle); color: var(--on); display: grid; place-items: center; opacity: 0; transition: opacity .2s; }
+.hn .qpn button { width: 100%; border-radius: 24px 24px 10px 10px; background: none; display: block; }
+.qpn button .qni { display: block; aspect-ratio: 1 !important; border-radius: 24px !important; }
+.qpn .qpm { padding: 8px 2px 2px; font-size: 15px; line-height: 20px; text-align: center; }
+.qpn button > i:not(.rpl) { position: absolute; right: 10px; bottom: 40px; width: 44px; height: 44px; border-radius: 22px; background: var(--circle); color: var(--on); display: grid; place-items: center; opacity: 0; transition: opacity .2s; }
 .qpn button:hover > i:not(.rpl), .qpn button:focus-visible > i:not(.rpl), .qpn button.live > i:not(.rpl) { opacity: 1; }
-.qpn .qpm { display: none; }
-.hn .qpn .qpk { display: grid; place-content: center; justify-items: center; gap: 8px; background: var(--circle); color: var(--on); font-size: 17px; }
+.hn .qpn .qpk { aspect-ratio: 1; align-self: start; border-radius: 24px; display: grid; place-content: center; justify-items: center; gap: 8px; background: var(--circle); color: var(--on); font-size: 17px; }
 
 /* Pick one: at rest the blue of the play buttons; while it picks, the DJ button's look: dark, its ring of blue, violet and pink running round the edge, its bars moving */
 .hn .qpn .qpk { isolation: isolate; transition: background-color .35s, color .35s; }
@@ -157,11 +152,12 @@
 .qpt:active > i:not(.rpl), .qpq:active > .qpg { border-radius: 16px; }
 
 /* left halfway: the light of the cover, and how far you got */
-.qpl { display: flex; flex-direction: column; }
+/* as wide windows make the panel beside it taller, its cover and rows grow with it */
+.qpl { display: flex; flex-direction: column; --lfc: clamp(128px, calc(128px + (100cqw - 1240px)*.22), 212px); --lfr: clamp(56px, calc(56px + (100cqw - 1240px)*.04), 72px); }
 .qpb { position: absolute; z-index: -1; inset: -60px; width: calc(100% + 120px); height: calc(100% + 120px); object-fit: cover; filter: blur(56px) saturate(1.5); opacity: .42; }
 .light .qpb { opacity: .34; filter: blur(56px) saturate(2.2) brightness(1.9); }
-.hn .qpt { margin-top: 18px; width: 100%; display: grid; grid-template-columns: 128px minmax(0, 1fr) 60px; gap: 20px; align-items: center; text-align: left; background: none; border-radius: 28px; overflow: visible !important; }
-.qpt > .qti { width: 128px; height: 128px; border-radius: 26px; object-fit: cover; display: block; }
+.hn .qpt { margin-top: 18px; width: 100%; display: grid; grid-template-columns: var(--lfc) minmax(0, 1fr) 60px; gap: 20px; align-items: center; text-align: left; background: none; border-radius: 28px; overflow: visible !important; }
+.qpt > .qti { width: var(--lfc); height: var(--lfc); border-radius: 26px; object-fit: cover; display: block; }
 .qpt b { font-size: 24px; font-weight: 450; line-height: 1.25; }
 .qpt > span { min-width: 0; font-size: 16px; line-height: 1.4; color: var(--q); }
 .qpt b { color: var(--ink); }
@@ -169,8 +165,8 @@
 .qpt:hover > i:not(.rpl), .qpq:hover > .qpg { border-radius: 20px; }
 .qpl u { display: block; height: 5px; margin-top: 10px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 18%, transparent); overflow: hidden; }
 .qpl s { display: block; height: 100%; border-radius: 3px; background: var(--blue); }
-.qpl > div { margin: auto -12px -8px; }
-.hn .qpl > div button { width: 100%; height: 56px; padding: 0 14px 0 12px; border-radius: 22px; background: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: left; font-size: 16px; line-height: 1.3; transition: background-color .2s; }
+.qpl > div { margin: 14px -12px -8px; flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+.hn .qpl > div button { width: 100%; height: var(--lfr); padding: 0 14px 0 12px; border-radius: 22px; background: none; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 14px; align-items: center; text-align: left; font-size: 16px; line-height: 1.3; transition: background-color .2s; }
 .hn .qpl > div button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .qpl > div .qti { width: 44px; height: 44px; border-radius: 14px; object-fit: cover; }
 .qpl > div u { height: 4px; margin-top: 7px; }
@@ -242,10 +238,10 @@
 .qti { flex: none; aspect-ratio: auto !important; }
 .qpt { --qr: 26px; }
 .qpl > div button { --qr: 14px; }
-.qpt > .qti { width: 128px !important; }
+.qpt > .qti { width: var(--lfc) !important; }
 .qpl > div .qti { width: 44px !important; }
 .qpb { width: calc(100% + 120px) !important; aspect-ratio: auto !important; }
-.qpi > *, .qps button:not(.qpz) > :first-child, .qpn button .qni { width: 100% !important; height: 100%; aspect-ratio: auto !important; }
+.qpi > *, .qps button:not(.qpz) > :first-child { width: 100% !important; height: 100%; aspect-ratio: auto !important; }
 @container (max-width: 1240px) { .qpt { --qr: 20px; } .qpt > .qti { width: 92px !important; } }
 /* fewer panels, when there is nothing to put in one yet */
 .qh3.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -291,13 +287,9 @@
 .phone .qp { grid-column: auto; min-height: 0; padding: 22px 18px 18px; border-radius: 36px; }
 .phone .qp h2 { font-size: 22px; }
 .phone .qpn header { margin-bottom: 16px; }
-.phone .qpn > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.phone .hn .qpn .qpk { font-size: 16px; gap: 4px; align-self: start; }
-/* no mouse to light them up: in full colour, with their names */
-.phone .qpn > div { row-gap: 14px; }
-.phone .hn .qpn button:not(.qpk) { --lit: 1; aspect-ratio: auto; background: none; border-radius: 24px 24px 10px 10px; }
-.phone .qpn button:not(.qpk) .qni { position: static; display: block; height: auto; aspect-ratio: 1 !important; border-radius: 24px !important; }
-.phone .hn .qpn .qpm { display: block; padding: 8px 2px 2px; font-size: 14px; line-height: 18px; text-align: center; }
+.phone .qpn > div { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+.phone .hn .qpn .qpk { font-size: 16px; gap: 4px; }
+.phone .qpn .qpm { font-size: 14px; line-height: 18px; }
 .phone .qpn button > i:not(.rpl) { right: 8px; bottom: 36px; }
 .phone .hn .qpt { margin: 16px 0 14px; grid-template-columns: 96px minmax(0, 1fr) 56px; gap: 16px; }
 .phone .qpt { --qr: 24px; }
@@ -305,7 +297,7 @@
 .phone .qpt > i:not(.rpl) { width: 56px; height: 56px; }
 .phone .qpt b { font-size: 21px; }
 .phone .qpt > span { font-size: 15px; }
-.phone .qpl > div { margin: 0 -10px -8px; }
+.phone .qpl > div { margin: 0 -10px -8px; display: block; }
 .phone .hn .qpl > div button { padding: 0 12px 0 10px; }
 .phone .qpa { height: 456px; }
 .phone .qpa::before { background: linear-gradient(to bottom, rgba(4, 5, 12, .86), rgba(4, 5, 12, .5) 16%, transparent 34%), linear-gradient(to top, rgba(4, 5, 12, .94), rgba(4, 5, 12, .78) 26%, rgba(4, 5, 12, .4) 46%, transparent 66%); }

@@ -1,6 +1,6 @@
 /**
- * Three ways back into your music on Home (30 Dec 2026), each with its own shape: albums you never played, in the dark
- * until you point at them or play them; what you left halfway, with how far you got; and the newest one, whole.
+ * Three ways back into your music on Home (30 Dec 2026), each with its own shape: albums you never played,
+ * with one button that picks for you; what you left halfway, with how far you got; and the newest one, whole.
  */
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { actions } from '../actions/actions'

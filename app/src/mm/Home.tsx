@@ -87,8 +87,7 @@ function BeenAWhile({ c, list }: { c: Catalogue; list: ComeBack[] }) {
         {list.length > PAGE && (
           <Chip onClick={others} aria-label="Show me others">
             <Sym name="refresh" size={22} />
-            <span className="qhl1">Show me others</span>
-            <span className="qhl2">Others</span>
+            Others
           </Chip>
         )}
       </header>
