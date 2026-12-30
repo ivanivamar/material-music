@@ -13,6 +13,9 @@
  * An item is recorded when its context starts playing. A quick mis-tap shouldn't push out real
  * items, so an item replaced by another context within 30 s is dropped again (it hasn't been
  * synced yet: the sync waits 35 s after a change).
+ *
+ * `on` (30 Dec 2026): the song it is at, for "Pick up where you left off" on Home. It follows the player while the
+ * item plays; of two copies of the same start, the one further in time wins.
  */
 import { useSyncExternalStore } from 'react'
 import { AuthError } from '../lib/drive'
@@ -38,6 +41,15 @@ export interface RecentItem {
   at: number
   dev: string
   label?: string
+  on?: RecentSpot
+}
+/** Where in it the player was: the song, its place in the queue of `n`, whether shuffled, and since when (Unix seconds). */
+export interface RecentSpot {
+  t: string
+  i: number
+  n: number
+  sh?: boolean
+  at: number
 }
 
 /** recent.json on Drive (before step 39) */
@@ -82,7 +94,7 @@ export function mergeRecent(...lists: RecentItem[][]): RecentItem[] {
       if (!valid(r)) continue
       const k = keyOf(r)
       const cur = best.get(k)
-      if (!cur || r.at > cur.at || (r.at === cur.at && r.dev > cur.dev)) best.set(k, r)
+      if (!cur || r.at > cur.at || (r.at === cur.at && (r.dev > cur.dev || (r.dev === cur.dev && (r.on?.at ?? 0) > (cur.on?.at ?? 0))))) best.set(k, r)
     }
   return [...best.values()].sort((a, b) => b.at - a.at || (a.dev < b.dev ? -1 : 1)).slice(0, MAX)
 }
@@ -202,6 +214,16 @@ export const recentStore = {
     scheduleSync(MIS_TAP_MS + 5_000)
   },
 
+  /** The player moved on to another song of the item this device started last. */
+  moved(kind: RecentKind, id: string, on: RecentSpot) {
+    const cur = state.items.find((r) => r.kind === kind && r.id === id)
+    if (!cur || cur.dev !== DEVICE || (cur.on?.t === on.t && cur.on.i === on.i && cur.on.n === on.n)) return
+    dirty = true
+    set({ items: state.items.map((r) => (r === cur ? { ...r, on } : r)) })
+    persist()
+    scheduleSync(MIS_TAP_MS + 5_000)
+  },
+
   /** Send this device's items (merged with the cloud's in a transaction). */
   sync(opts: { minAge?: number } = {}): Promise<void> {
     if (inflight) return inflight
@@ -282,14 +304,21 @@ export const recentStore = {
     }
     // what was loaded at boot isn't a new play
     let last: string | null = keyNow()
+    let song: string | null = playerStore.get().queue[playerStore.get().index] ?? null
     playerStore.subscribe(() => {
       // following another device (step 37): it records what it plays
       if (playerStore.get().remote) return
       const k = keyNow()
-      if (k === last) return
+      const p = playerStore.get()
+      const t = p.index >= 0 ? p.queue[p.index] : null
+      if (k === last && t === song) return
+      const started = k !== last
       last = k
-      const r = k ? recentOf(playerStore.get().context) : null
-      if (r) recentStore.record(r.kind, r.id, r.label)
+      song = t
+      const r = k ? recentOf(p.context) : null
+      if (!r) return
+      if (started) recentStore.record(r.kind, r.id, r.label)
+      if (t && r.kind !== 'radio') recentStore.moved(r.kind, r.id, { t, i: p.index, n: p.queue.length, ...(p.shuffle ? { sh: true } : {}), at: Math.floor(Date.now() / 1000) })
     })
   },
 }

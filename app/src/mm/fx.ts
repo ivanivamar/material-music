@@ -58,9 +58,9 @@ function aim(el: HTMLElement, surface: Element, clientX: number, clientY: number
   el.style.setProperty('--d', `${2.2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))}px`)
 }
 
-/** On a card it covers the cover, or the whole card when it is a row (.ringw). Their ::after is the light, so it gets an element of its own. */
+/** On a card it covers the cover, or the whole card when it is a row (.ringw) or something in Home's panels (.qp). Their ::after is the light, so it gets an element of its own. */
 function ripple(card: Element, clientX: number, clientY: number) {
-  const on = card.querySelector('.cov') ?? card.closest('.ringw')
+  const on = card.querySelector('.cov') ?? card.closest('.ringw') ?? (card.closest('.qp') ? card : null)
   if (!on || still()) return
   const clip = document.createElement('i')
   const dot = document.createElement('i')
@@ -75,7 +75,7 @@ function ripple(card: Element, clientX: number, clientY: number) {
 
 /** With the mouse it starts at once; a finger may be about to scroll, so it gets a moment first. */
 function pressCard(e: PointerEvent) {
-  const card = (e.target as Element).closest?.('.app .card')
+  const card = (e.target as Element).closest?.('.app .card, .app .qp button')
   if (!card || e.button) return
   const go = () => ripple(card, e.clientX, e.clientY)
   if (e.pointerType !== 'touch') return go()

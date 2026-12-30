@@ -31,9 +31,8 @@ export function playlistPic(c: Catalogue, p: Playlist): Pic {
   return { mosaic: covers, icon: p.smart ? 'wand_stars' : 'queue_music' }
 }
 
-/** `titled`: the mix's name is written over it (Home). */
-export function mixPic(c: Catalogue, m: MixPlan, titled?: boolean): Pic {
-  if (m.kind === 'day') return { node: <DaySky part={partOfHour(new Date().getHours())} titled={titled} /> }
+export function mixPic(c: Catalogue, m: MixPlan): Pic {
+  if (m.kind === 'day') return { node: <DaySky part={partOfHour(new Date().getHours())} /> }
   if (m.kind === 'disc') return { node: <span className="mm-drawn"><DiscoveryCover /></span> }
   const covers = m.coverAlbums.map((id) => c.albums[id]?.cover).filter((x): x is string => !!x)
   return { mosaic: covers, icon: 'wand_stars' }
