@@ -4,6 +4,7 @@ import { canPreview, loadPreviews, playRelease, useReleaseActions, type ReleaseA
 import { typeWord } from '../pages/releases/relText'
 import { useContextState } from '../pages/library/playback'
 import { useTrackGesture } from '../components/list/useTrackGesture'
+import { Menu } from '../components/ui/Menu'
 import { href, replace } from '../shell/routes'
 import { useOnline } from '../state/downloads'
 import { useHistory } from '../state/history'
@@ -20,7 +21,6 @@ import { useDiscovery, wishAlbums, wishList } from '../state/discovery'
 import { Details } from './ReleaseDetails'
 import { relFactsText, relPic, relSay, whenText } from './release'
 import { atText, midnight, usePreviewOf } from './rows'
-import { useOutside } from './outside'
 
 type Kind = 'all' | 'album' | 'short'
 let sessionKind: Kind = 'all'
@@ -78,15 +78,6 @@ function Page({ c }: { c: Catalogue }) {
     if (releasesStore.due()) void releasesStore.sweep()
     else void releasesStore.fillDetails()
   }, [])
-  useOutside(!!menu, (el) => !!el.closest('.rrow.up'), () => setMenu(null))
-  useEffect(() => {
-    if (!menu) return
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.preventDefault(), setMenu(null))
-    window.addEventListener('keydown', key, true)
-    return () => {
-      window.removeEventListener('keydown', key, true)
-    }
-  }, [menu])
 
   const act = useReleaseActions({ onDismissed: (id) => (setMenu(null), setOpen((o) => (o && typeof o === 'object' && o.rel === id ? null : o))) })
 
@@ -359,6 +350,7 @@ export function useRelease(it: FeedItem, online: boolean) {
 
 function DeskRow({ it, c, act, online, open, onMenu, onOpen }: { it: FeedItem; c: Catalogue; act: ReleaseActions; online: boolean; open: boolean; onMenu: (open: boolean) => void; onOpen: () => void }) {
   const p = useRelease(it, online)
+  const [at, setAt] = useState<HTMLElement | null>(null)
   const run = (fn: (it: FeedItem) => void) => () => (onMenu(false), fn(it))
   return (
     <div className={cx('rrow', open && 'up')} onContextMenu={(e) => (e.preventDefault(), onMenu(true))}>
@@ -379,37 +371,38 @@ function DeskRow({ it, c, act, online, open, onMenu, onOpen }: { it: FeedItem; c
         <Sym name={p.icon} size={22} />
         {p.label}
       </Chip>
-      <Ib label={`More for ${it.rel.t}`} icon="more_horiz" aria-expanded={open} onClick={() => onMenu(!open)} />
-      {open && (
-        <div className="pill pop" role="menu" aria-label={`More for ${it.rel.t}`} style={sx('position: absolute; z-index: 6; right: 12px; top: calc(100% - 14px); width: 240px; padding: 8px; border-radius: 32px; transform-origin: 90% 0; display: grid; gap: 4px')}>
-          <MenuRow icon="info" onClick={onOpen}>
-            Details
+      <span ref={setAt} style={{ display: 'grid' }}>
+        <Ib label={`More for ${it.rel.t}`} icon="more_horiz" aria-expanded={open} onClick={() => onMenu(!open)} />
+      </span>
+      {/* over the page, not in it: inside a list that fades out its glass can't blur what's behind */}
+      <Menu open={open} onClose={() => onMenu(false)} anchor={at} label={`More for ${it.rel.t}`} placement="bottom-end" width={240} gap={8} foot={120}>
+        <MenuRow icon="info" onClick={onOpen}>
+          Details
+        </MenuRow>
+        {(!isOwned(it.status) || it.status === 'part') && it.status !== 'acq' && (
+          <MenuRow icon="library_add_check" onClick={run(act.got)}>
+            I’ve got it
           </MenuRow>
-          {(!isOwned(it.status) || it.status === 'part') && it.status !== 'acq' && (
-            <MenuRow icon="library_add_check" onClick={run(act.got)}>
-              I’ve got it
-            </MenuRow>
-          )}
-          {it.status === 'new' && (
-            <MenuRow icon="check" onClick={run(act.toggleSeen)}>
-              Mark as seen
-            </MenuRow>
-          )}
-          {it.status === 'seen' && (
-            <MenuRow icon="undo" onClick={run(act.toggleSeen)}>
-              Mark as new
-            </MenuRow>
-          )}
-          {it.status === 'acq' && (
-            <MenuRow icon="close" onClick={run(act.got)}>
-              Stop looking
-            </MenuRow>
-          )}
-          <MenuRow icon="visibility_off" onClick={run(act.dismiss)}>
-            Dismiss
+        )}
+        {it.status === 'new' && (
+          <MenuRow icon="check" onClick={run(act.toggleSeen)}>
+            Mark as seen
           </MenuRow>
-        </div>
-      )}
+        )}
+        {it.status === 'seen' && (
+          <MenuRow icon="undo" onClick={run(act.toggleSeen)}>
+            Mark as new
+          </MenuRow>
+        )}
+        {it.status === 'acq' && (
+          <MenuRow icon="close" onClick={run(act.got)}>
+            Stop looking
+          </MenuRow>
+        )}
+        <MenuRow icon="visibility_off" onClick={run(act.dismiss)}>
+          Dismiss
+        </MenuRow>
+      </Menu>
     </div>
   )
 }

@@ -1,11 +1,11 @@
 /** Song rows of the design, desktop and phone, and the small pieces the list pages share. */
-import { box, winH } from '../design/scale'
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import { useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import { actions, trackDrag, type ActionTarget } from '../actions/actions'
 import { setLike } from '../actions/ops'
 import { useTrackGesture } from '../components/list/useTrackGesture'
 import { ArtistLinks } from '../components/ArtistPicker'
 import { formatTime, useToast } from '../components/ui'
+import { Menu } from '../components/ui/Menu'
 import { albumHref } from '../shell/routes'
 import type { Album, Track } from '../state/library'
 import { useIsLiked } from '../state/likes'
@@ -14,7 +14,6 @@ import { usePreview, togglePreview } from '../state/preview'
 import { useIsPhone } from '../state/viewport'
 import { learned } from './hints'
 import { Eq3, Pb, Sym, Thumb, cx, sx, type Pic, Ib, Chip } from './kit'
-import { useOutside } from './outside'
 
 export const songsN = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'song' : 'songs'}`
 export const albumsN = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'album' : 'albums'}`
@@ -267,25 +266,8 @@ export const RowHead = ({ kind = '', cols }: { kind?: string; cols: [string, boo
 
 export function SortChip<T extends string>({ label, value, options, onChange, extra, compact, style }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; extra?: { label: string; on: boolean; toggle: () => void }; compact?: boolean; style?: CSSProperties }) {
   const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useOutside(open, (el) => !!ref.current?.contains(el), () => setOpen(false), true)
-  useEffect(() => {
-    if (!open) return
-    const esc = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), e.preventDefault(), setOpen(false))
-    document.addEventListener('keydown', esc, true)
-    return () => {
-      document.removeEventListener('keydown', esc, true)
-    }
-  }, [open])
+  const [ref, setRef] = useState<HTMLDivElement | null>(null)
   const at = options.find((o) => o.value === value)?.label ?? ''
-  // opens upwards when the player would cover its end
-  const [up, setUp] = useState(false)
-  const toggle = () => {
-    const b = ref.current && box(ref.current)
-    const h = (options.length + (extra ? 1 : 0)) * 52 + 22
-    setUp(!!b && winH() - 170 - b.bottom < h && b.top - 70 > h)
-    setOpen(!open)
-  }
   const row = (l: string, on: boolean, act: () => void, role: string) => (
     <button key={l} type="button" className="nv" role={role} aria-checked={on} onClick={() => (setOpen(false), act())} style={sx('width: 100%; height: 48px; padding: 0 16px 0 20px; border-radius: 24px; font-size: 16px; text-align: left; display: flex; align-items: center')}>
       <span style={{ flex: 1 }}>{l}</span>
@@ -293,17 +275,16 @@ export function SortChip<T extends string>({ label, value, options, onChange, ex
     </button>
   )
   return (
-    <div style={{ position: 'relative', zIndex: 3 }} ref={ref}>
-      <Chip aria-expanded={open} aria-label={`${label}, ${at}`} onClick={toggle} style={compact ? { whiteSpace: 'nowrap', width: 48, padding: 0, justifyContent: 'center' } : { whiteSpace: 'nowrap', padding: '0 20px 0 16px', ...style }}>
+    <div style={{ position: 'relative', zIndex: 3 }} ref={setRef}>
+      <Chip aria-expanded={open} aria-label={`${label}, ${at}`} onClick={() => setOpen(!open)} style={compact ? { whiteSpace: 'nowrap', width: 48, padding: 0, justifyContent: 'center' } : { whiteSpace: 'nowrap', padding: '0 20px 0 16px', ...style }}>
         <Sym name="swap_vert" size={22} />
         {!compact && at}
       </Chip>
-      {open && (
-        <div className="pill pop" role="menu" aria-label={label} style={sx(`position: absolute; right: 0; ${up ? 'bottom' : 'top'}: calc(100% + 10px); width: 240px; padding: 8px; border-radius: 32px; transform-origin: 80% ${up ? '100%' : '0'}; display: grid; gap: 4px`)}>
-          {options.map((o) => row(o.label, o.value === value, () => onChange(o.value), 'menuitemradio'))}
-          {extra && row(extra.label, extra.on, extra.toggle, 'menuitemcheckbox')}
-        </div>
-      )}
+      {/* over the page, not in it: inside a list that fades out its glass can't blur what's behind */}
+      <Menu open={open} onClose={() => setOpen(false)} anchor={ref} label={label} placement="bottom-end" width={240} gap={10} foot={120} phone="popover">
+        {options.map((o) => row(o.label, o.value === value, () => onChange(o.value), 'menuitemradio'))}
+        {extra && row(extra.label, extra.on, extra.toggle, 'menuitemcheckbox')}
+      </Menu>
     </div>
   )
 }

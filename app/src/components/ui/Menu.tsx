@@ -34,9 +34,13 @@ export interface MenuProps {
   /** selectable list (role=listbox semantics for pickers) */
   role?: 'menu' | 'listbox'
   className?: string
+  /** px between the button and the menu */
+  gap?: number
+  /** px kept free at the bottom of the window (the player) */
+  foot?: number
 }
 
-export function Menu({ open, onClose, anchor, label, title, meta, children, placement = 'bottom-start', width, phone = 'sheet', role = 'menu', className }: MenuProps) {
+export function Menu({ open, onClose, anchor, label, title, meta, children, placement = 'bottom-start', width, phone = 'sheet', role = 'menu', className, gap: space = 4, foot = 0 }: MenuProps) {
   const isPhone = useIsPhone()
   const asSheet = isPhone && phone === 'sheet'
   const { mounted, shown } = usePresence(open && !asSheet, 200)
@@ -56,9 +60,9 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
       if (width) el.style.width = `${width}px`
       const w = el.offsetWidth // content width (max-content, capped at 360 by CSS)
       const h = Math.min(el.scrollHeight, winH() - 16)
-      const gap = anchor instanceof Element ? 4 : 0
+      const gap = anchor instanceof Element ? space : 0
       const wantUp = placement.startsWith('top')
-      const below = winH() - r.bottom - gap - 8
+      const below = winH() - foot - r.bottom - gap - 8
       const above = r.top - gap - 8
       const up = wantUp ? above >= h || above > below : below < h && above > below
       const alignEnd = placement.endsWith('end')
@@ -81,7 +85,13 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [mounted, asSheet, anchor, placement, width])
+  }, [mounted, asSheet, anchor, placement, width, space, foot])
+
+  // the keys work from the start; only once it can be seen, before that it can't take the focus
+  const ready = shown && !!pos
+  useLayoutEffect(() => {
+    if (ready && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true })
+  }, [ready])
 
   // a press outside closes; the anchor is a toggle handled by the owner
   useOutside(open && !asSheet, (el) => !!ref.current?.contains(el) || (anchor instanceof Element && anchor.contains(el)), onClose, true)
@@ -135,7 +145,7 @@ export function Menu({ open, onClose, anchor, label, title, meta, children, plac
         <div
           ref={ref}
           className={cx('pill pop mm-menu', className)}
-          style={{ position: 'fixed', zIndex: 1000, width: 'max-content', maxWidth: 360, visibility: shown && pos ? undefined : 'hidden', ...(pos ?? { left: 0, top: 0 }) }}
+          style={{ position: 'fixed', zIndex: 1000, width: 'max-content', maxWidth: 360, visibility: ready ? undefined : 'hidden', outline: 'none', ...(pos ?? { left: 0, top: 0 }) }}
           role={role}
           aria-label={label}
           tabIndex={-1}
