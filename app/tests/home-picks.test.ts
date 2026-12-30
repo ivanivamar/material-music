@@ -45,6 +45,12 @@ describe('comeBack', () => {
   })
 })
 
+test('every reason also comes in a few words, for the phone', () => {
+  const plays = [0, 1, 2, 3, 4, 0, 1, 2, 3, 4].map((i, k) => ({ at: at(2026, 11, 1) + k * 90_000, trackId: `a${i}` }))
+  assert.equal(comeBack(lib({ a: 12 }), plays, new Set(['a0', 'a1', 'a2']), NOW)[0].short, 'Three liked, seven still waiting')
+  assert.equal(comeBack(lib({ a: 10 }), plays.map((p) => ({ ...p, trackId: 'a3' })), new Set(), NOW)[0].short, 'You only play one song')
+})
+
 test('neverPlayed: no plays at all, the newest at the end', () => {
   const c = lib({ a: 3, b: 3, d: 3, e: 3 })
   const out = neverPlayed(c, [{ at: at(2026, 11, 1), trackId: 'b1' }], NOW, new Set(['a']))

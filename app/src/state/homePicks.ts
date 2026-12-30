@@ -23,6 +23,8 @@ interface PlayLike {
 export interface ComeBack {
   albumId: string
   why: string
+  /** the same in a few words, for the phone */
+  short: string
 }
 
 const DAY = 86_400
@@ -65,7 +67,7 @@ interface Heard {
 }
 
 /** Why this album, now. `kind` keeps two of the same apart. */
-function reason(h: Heard, liked: ReadonlySet<string>, yearTop: Map<number, string>, now: number): { kind: string; why: string } {
+function reason(h: Heard, liked: ReadonlySet<string>, yearTop: Map<number, string>, now: number): { kind: string; why: string; short: string } {
   const n = h.tracks.length
   const total = h.plays.length
   const last = h.plays[total - 1]
@@ -73,16 +75,16 @@ function reason(h: Heard, liked: ReadonlySet<string>, yearTop: Map<number, strin
   const known = h.known.size
   const hearts = h.tracks.filter((t) => liked.has(t)).length
 
-  if (n >= 4 && known === 1 && total >= 3) return { kind: 'one', why: 'You keep going back to one song and never heard the rest' }
+  if (n >= 4 && known === 1 && total >= 3) return { kind: 'one', why: 'You keep going back to one song and never heard the rest', short: 'You only play one song' }
   if (n >= 4 && known <= 3 && known < n / 2 && total <= known + 2) {
     const added = Date.parse(h.album.addedAt) / 1000
     const right = added && h.plays[0] - added < 21 * DAY && h.plays[0] >= added - DAY
-    return { kind: 'stopped', why: right ? `You added it in ${when(added, now)} and stopped after ${say(known)} ${songs(known)}` : `You stopped after ${say(known)} ${songs(known)}, in ${lastIn}` }
+    return { kind: 'stopped', why: right ? `You added it in ${when(added, now)} and stopped after ${say(known)} ${songs(known)}` : `You stopped after ${say(known)} ${songs(known)}, in ${lastIn}`, short: `Stopped after ${say(known)} ${songs(known)}` }
   }
   const year = new Date(last * 1000).getFullYear()
-  if (yearTop.get(year) === h.album.id && year < new Date(now * 1000).getFullYear()) return { kind: 'year', why: `Your most played album of ${year}, last heard in ${lastIn}` }
-  if (n >= 3 && hearts === n) return { kind: 'all', why: `You liked every song on it, last heard in ${lastIn}` }
-  if (hearts && n - known >= 2) return { kind: 'hearts', why: `${Say(hearts)} ${songs(hearts)} liked, ${say(n - known)} still waiting` }
+  if (yearTop.get(year) === h.album.id && year < new Date(now * 1000).getFullYear()) return { kind: 'year', why: `Your most played album of ${year}, last heard in ${lastIn}`, short: `Your top album of ${year}` }
+  if (n >= 3 && hearts === n) return { kind: 'all', why: `You liked every song on it, last heard in ${lastIn}`, short: 'You liked every song' }
+  if (hearts && n - known >= 2) return { kind: 'hearts', why: `${Say(hearts)} ${songs(hearts)} liked, ${say(n - known)} still waiting`, short: `${Say(hearts)} liked, ${say(n - known)} still waiting` }
   // most of its plays in one season, or in one month
   const top = (key: (sec: number) => string) => {
     const m = new Map<string, { n: number; at: number }>()
@@ -96,12 +98,12 @@ function reason(h: Heard, liked: ReadonlySet<string>, yearTop: Map<number, strin
   const month = top((s) => `${new Date(s * 1000).getFullYear()}-${new Date(s * 1000).getMonth()}`)
   if (total >= 2 * n && total >= 12 && month.n >= total * 0.6) {
     const m = when(month.at, now)
-    return m === lastIn ? { kind: 'repeat', why: `On repeat in ${m}, quiet ever since` } : { kind: 'repeat', why: `On repeat in ${m}, last heard in ${lastIn}` }
+    return m === lastIn ? { kind: 'repeat', why: `On repeat in ${m}, quiet ever since`, short: `On repeat in ${m}` } : { kind: 'repeat', why: `On repeat in ${m}, last heard in ${lastIn}`, short: `On repeat in ${m}` }
   }
   const best = top(season)
-  if (total >= 15 && best.n >= total * 0.6) return { kind: 'season', why: `${best.n.toLocaleString('en-US')} plays in ${season(best.at)}, and not one since ${lastIn}` }
-  if (total >= 2) return { kind: 'plain', why: `${Say(total)} plays, the last one in ${lastIn}` }
-  return { kind: 'plain', why: `You heard one song of it, in ${lastIn}` }
+  if (total >= 15 && best.n >= total * 0.6) return { kind: 'season', why: `${best.n.toLocaleString('en-US')} plays in ${season(best.at)}, and not one since ${lastIn}`, short: `${best.n.toLocaleString('en-US')} plays, none since ${lastIn}` }
+  if (total >= 2) return { kind: 'plain', why: `${Say(total)} plays, the last one in ${lastIn}`, short: `${Say(total)} plays, last in ${lastIn}` }
+  return { kind: 'plain', why: `You heard one song of it, in ${lastIn}`, short: `One song heard, in ${lastIn}` }
 }
 
 /**
@@ -149,7 +151,7 @@ export function comeBack(c: CatalogueLike, plays: readonly PlayLike[], liked: Re
     const i = left.findIndex((x) => !near.has(x.kind))
     out.push(...left.splice(Math.max(0, i), 1))
   }
-  return out.map(({ albumId, why }) => ({ albumId, why }))
+  return out.map(({ albumId, why, short }) => ({ albumId, why, short }))
 }
 
 /** Every album without a single play, in the day's order; the ones added last (`last`) go to the end, they have their own place on Home. */

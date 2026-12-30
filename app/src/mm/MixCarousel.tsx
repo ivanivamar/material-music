@@ -12,6 +12,7 @@ import type { MixPlan } from '../state/mixes'
 import { playerStore } from '../state/player'
 import { DAY_LOOK, DayDial, type FlatLook } from './DaySky'
 import { DISCOVERY_LOOK, DiscoveryDial } from './DiscoveryCover'
+import { useIsPhone } from '../state/viewport'
 import { still } from './fx'
 import { mixWho, playLabel, PlayIcon, useMix } from './homeParts'
 import { Chip, Picture, Sym, cx, type Pic } from './kit'
@@ -68,6 +69,7 @@ const Arrows = () => (
 function MixSlide({ m, look, on, onShow }: { m: MixPlan; look: Look; on: boolean; onShow: () => void }) {
   const { live, play, open, menu } = useMix(m)
   const { flat } = look
+  const phone = useIsPhone()
   return (
     <div className={cx('qhv', on && 'on', flat && 'fl')} style={flat && { background: flat.bg, color: flat.dark }} onContextMenu={menu}>
       {flat ? <span className="qhi">{flat.dial}</span> : <Picture pic={look.pic!} r="0" className="qhi" />}
@@ -84,7 +86,7 @@ function MixSlide({ m, look, on, onShow }: { m: MixPlan; look: Look; on: boolean
             {live ? 'Pause' : 'Play'}
           </Chip>
           <Chip className="qhg" onClick={open}>
-            {look.all}
+            {phone ? 'See all' : look.all}
           </Chip>
           <Arrows />
         </div>
@@ -150,6 +152,11 @@ function draw(row: HTMLElement, at: number): number {
     g.width = g.height = `${z.toFixed(1)}px`
     g.left = `${(cx0 + (v - z - (phone ? 18 : 26) - cx0) * near).toFixed(1)}px`
     g.top = `${(cy0 + ((phone ? 18 : 22) - cy0) * near).toFixed(1)}px`
+  })
+  // the long dot goes along with the pictures
+  row.querySelectorAll<HTMLElement>('.qhp i').forEach((dot, i) => {
+    const d = (((i - at) % count) + count) % count
+    dot.style.setProperty('--k', Math.max(0, 1 - Math.min(d, count - d)).toFixed(3))
   })
   const arrows = row.querySelector<HTMLElement>('.qha')
   if (arrows) arrows.style.left = `${Math.round(large - arrows.offsetWidth - edge)}px`
@@ -225,7 +232,7 @@ export function MixCarousel({ c, mixes }: { c: Catalogue; mixes: MixPlan[] }) {
     }
     const down = (e: PointerEvent) => {
       v.dragged = false
-      if (e.button || (e.target as Element).closest('.qha, .qhd button')) return
+      if (e.button || (e.target as Element).closest('.qha, .qhp, .qhd button')) return
       from = { x: px(e.clientX), at: v.at, on: false }
     }
     const drag = (e: PointerEvent) => {
@@ -289,6 +296,16 @@ export function MixCarousel({ c, mixes }: { c: Catalogue; mixes: MixPlan[] }) {
         <button type="button" aria-label="Previous mix" onClick={() => slide(move.current.to - 1)} />
         <button type="button" aria-label="Next mix" onClick={() => slide(move.current.to + 1)} />
       </div>
+      {/* how many there are, and which one this is */}
+      {count > 1 && (
+        <div className="qhp">
+          {list.map(({ m, look }, i) => (
+            <button key={m.id} type="button" aria-label={`Show ${look.short}`} aria-current={i === now} title={look.short} onClick={() => show(i)}>
+              <i />
+            </button>
+          ))}
+        </div>
+      )}
     </section>
   )
 }

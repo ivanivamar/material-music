@@ -13,8 +13,11 @@ import type { Album, Catalogue } from '../state/library'
 import { mixContext, type MixSet } from '../state/mixes'
 import { playerStore, usePlayer, type PlayContext } from '../state/player'
 import { playlistInfo } from '../state/playlistViews'
+import { libraryHref } from '../shell/routes'
 import { usePlaylists, type Playlist } from '../state/playlists'
+import { libraryPrefs } from '../state/libraryPrefs'
 import { useRecent, type RecentItem } from '../state/recent'
+import { useIsPhone } from '../state/viewport'
 import { still } from './fx'
 import { PlayIcon, playLabel, useOn } from './homeParts'
 import { Picture, Sym, cx, type Pic } from './kit'
@@ -82,6 +85,7 @@ function NeverPanel({ c, ids, left }: { c: Catalogue; ids: string[]; left: numbe
             <i>
               <PlayIcon live={live(a.id)} size={24} />
             </i>
+            <span className="mm-1 qpm">{a.title}</span>
           </button>
         ))}
         <button type="button" className={cx('qpk', picking && 'run')} aria-label="Pick one for me" aria-busy={picking} onClick={pick}>
@@ -264,6 +268,8 @@ function HalfwayPanel({ items }: { items: Halfway[] }) {
 
 function AddedPanel({ c, albums }: { c: Catalogue; albums: Album[] }) {
   const on = useOn()
+  const phone = useIsPhone()
+  const row = useRef<HTMLDivElement>(null)
   const [front, setFront] = useState(0)
   const wait = useRef(0)
   useEffect(() => () => window.clearTimeout(wait.current), [])
@@ -273,6 +279,14 @@ function AddedPanel({ c, albums }: { c: Catalogue; albums: Album[] }) {
   const show = (i: number, ms: number) => {
     window.clearTimeout(wait.current)
     wait.current = window.setTimeout(() => setFront(i), ms)
+  }
+  // a finger can't point at a cover to see it first: there a press shows the album, in the middle of the row, and only Play plays it
+  const press = (i: number) => {
+    show(i, 0)
+    if (!phone) return toggle(albums[i])
+    const el = row.current!
+    const b = el.children[i] as HTMLElement
+    el.scrollTo({ left: b.offsetLeft - (el.clientWidth - b.offsetWidth) / 2, behavior: still() ? 'auto' : 'smooth' })
   }
   return (
     <div className="qp qpa">
@@ -294,7 +308,7 @@ function AddedPanel({ c, albums }: { c: Catalogue; albums: Album[] }) {
         </i>
       </button>
       {albums.length > 1 && (
-        <div className="qps">
+        <div ref={row} className="qps">
           {albums.map((x, i) => {
             const plays = on('album', x.id).live
             return (
@@ -302,14 +316,11 @@ function AddedPanel({ c, albums }: { c: Catalogue; albums: Album[] }) {
                 key={x.id}
                 type="button"
                 className={cx(x === a && 'on', plays && 'live')}
-                aria-label={playLabel(plays, x.title)}
+                aria-label={phone ? `Show ${x.title}` : playLabel(plays, x.title)}
                 onPointerEnter={(e) => e.pointerType === 'mouse' && show(i, 60)}
                 onPointerLeave={() => window.clearTimeout(wait.current)}
-                onFocus={() => show(i, 60)}
-                onClick={() => {
-                  show(i, 0)
-                  toggle(x)
-                }}
+                onFocus={(e) => e.currentTarget.matches(':focus-visible') && show(i, 60)}
+                onClick={() => press(i)}
                 onContextMenu={albumMenu(x.id)}
               >
                 <Picture pic={coverPic(x.cover)} r="0" />
@@ -319,6 +330,17 @@ function AddedPanel({ c, albums }: { c: Catalogue; albums: Album[] }) {
               </button>
             )
           })}
+          <button
+            type="button"
+            className="qpz"
+            aria-label="See all albums, the last added first"
+            onClick={() => {
+              libraryPrefs.set({ albumSort: 'added' })
+              location.hash = libraryHref('albums')
+            }}
+          >
+            <Sym name="arrow_forward" size={28} />
+          </button>
         </div>
       )}
     </div>

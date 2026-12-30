@@ -28,9 +28,11 @@ import { coverPic } from './pics'
 
 const PAGE = 6
 
-/** An album with why it is here. A press plays it. */
-function WhyCard({ c, a, why }: { c: Catalogue; a: Album; why: string }) {
+/** An album with why it is here: on the phone its name first and the reason in a few words. A press plays it. */
+function WhyCard({ c, a, back }: { c: Catalogue; a: Album; back: ComeBack }) {
   const on = useOn()
+  const phone = useIsPhone()
+  const { why, short } = back
   const { current, live } = on('album', a.id)
   const pic = coverPic(a.cover)
   const [ref, url] = usePicUrl(pic)
@@ -52,10 +54,19 @@ function WhyCard({ c, a, why }: { c: Catalogue; a: Album; why: string }) {
           <PlayIcon live={live} size={26} />
         </span>
       </span>
-      <span className="qhq">{why}</span>
-      <span className="mm-1">
-        {a.title}, {a.artist}
-      </span>
+      {phone ? (
+        <>
+          <span className="mm-1">{a.title}</span>
+          <span className="qhq">{short}</span>
+        </>
+      ) : (
+        <>
+          <span className="qhq">{why}</span>
+          <span className="mm-1">
+            {a.title}, {a.artist}
+          </span>
+        </>
+      )}
     </button>
   )
 }
@@ -68,15 +79,16 @@ function BeenAWhile({ c, list }: { c: Catalogue; list: ComeBack[] }) {
     setFrom((f) => (f + PAGE) % list.length)
     requestAnimationFrame(() => document.querySelectorAll('.qhr .qhc').forEach((el, i) => anim(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: i * 50, fill: 'backwards' })))
   }
-  const cards = shown.map(({ albumId, why }) => c.albums[albumId] && <WhyCard key={albumId} c={c} a={c.albums[albumId]} why={why} />)
+  const cards = shown.map((x) => c.albums[x.albumId] && <WhyCard key={x.albumId} c={c} a={c.albums[x.albumId]} back={x} />)
   return (
     <section className="qhr">
       <header>
         <h2>It’s been a while</h2>
         {list.length > PAGE && (
-          <Chip onClick={others}>
+          <Chip onClick={others} aria-label="Show me others">
             <Sym name="refresh" size={22} />
-            Show me others
+            <span className="qhl1">Show me others</span>
+            <span className="qhl2">Others</span>
           </Chip>
         )}
       </header>
@@ -91,7 +103,7 @@ function usePicks(c: Catalogue | null, now: number) {
   const key = c && history.loaded ? `${mixDay(now).key}|${new Date(now).getDate()}|${Object.keys(c.albums).length}|${history.syncedAt ? 1 : 0}` : ''
   const [picks, setPicks] = useState<{ key: string; back: ComeBack[]; never: string[]; added: Album[] } | null>(null)
   if (c && key && picks?.key !== key) {
-    const added = homeShelves(c, history.plays, now).added.slice(0, 4)
+    const added = homeShelves(c, history.plays, now).added.slice(0, 12)
     const next = { key, added, back: comeBack(c, history.plays, likedIndex().ids, now), never: neverPlayed(c, history.plays, now, new Set(added.map((a) => a.id))) }
     setPicks(next)
     return next
