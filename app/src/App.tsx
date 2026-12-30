@@ -96,11 +96,11 @@ historyStore.init()
 initPlayTracker()
 // Android: offline downloads (phase D) — keeps the phone's stored files in line with the pins.
 downloadsStore.init()
-// New releases (step 11): daily MusicBrainz sweep, feed + marks synced through Drive releases.json.
+// New releases (step 11): daily MusicBrainz sweep, feed + marks synced through Firestore.
 releasesStore.init()
 // Playlists (step 9): one Firestore doc per playlist (step 39), edited offline-first and merged entry by entry.
 playlistsStore.init()
-// Genres (step 20b): tags, else set in the app, else MusicBrainz — synced through Drive genres.json.
+// Genres (step 20b): tags, else set in the app, else MusicBrainz — synced through Firestore.
 genresStore.init()
 // DJ (step 22): sessions in the player queue; what it has learned synced through Firestore (step 39).
 djStore.init()

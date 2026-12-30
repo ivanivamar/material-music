@@ -6,6 +6,21 @@
     { "collectionGroup": "library_albums", "fieldPath": "rmAlbum", "indexes": [] },
     { "collectionGroup": "library_albums", "fieldPath": "rmTracks", "indexes": [] },
     { "collectionGroup": "library_artists", "fieldPath": "artist", "indexes": [] },
-    { "collectionGroup": "library_artists", "fieldPath": "rmArtist", "indexes": [] }
+    { "collectionGroup": "library_artists", "fieldPath": "rmArtist", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "artists", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "resolved", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "links", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "discover", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "details", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "marks", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "own", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "remind", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "muted", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "unfollow", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "follow", "indexes": [] },
+    { "collectionGroup": "releases", "fieldPath": "dzMuted", "indexes": [] },
+    { "collectionGroup": "genres", "fieldPath": "albums", "indexes": [] },
+    { "collectionGroup": "genres", "fieldPath": "artists", "indexes": [] },
+    { "collectionGroup": "genres", "fieldPath": "checked", "indexes": [] }
   ]
 }

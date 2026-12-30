@@ -11,7 +11,7 @@
  * Lyrics are saved into library.json (`track.lyrics` + `track.syncedLyrics`, the same fields the importer
  * fills from the FLAC tags), so Now Playing shows them with no other change. Covers go to Drive
  * `Pelagic/covers/<albumId>.jpg` like the Upload page does; year and cover are written with the same
- * read-merge-write as Upload (`updateCatalogue`). Genres use the app's genres.json (state/genres.ts).
+ * read-merge-write as Upload (`updateCatalogue`). Genres use the app's own genres (state/genres.ts).
  *
  * "Ignore" choices (instrumental songs, a deliberate duplicate…) and songs LRCLIB didn't know are kept on
  * this device only (IndexedDB kv.health).
@@ -284,7 +284,7 @@ export function useHealth(): Health | null {
     void healthStore.load()
     void genresStore.load()
   }, [])
-  // wait for genres.json and the ignore list, or every album would show up as genre-less for a moment
+  // wait for the genres and the ignore list, or every album would show up as genre-less for a moment
   const base = useMemo(() => (data && loaded && genresLoaded ? analyse(data, doc, ignored) : null), [data, doc, ignored, loaded, genresLoaded])
   // cheap second pass, so a "not on LRCLIB" during Fetch all doesn't re-run the whole analysis
   return useMemo(() => (base ? splitLyrics(base, misses) : null), [base, misses])

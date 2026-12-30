@@ -212,9 +212,9 @@ export function leaves(v: unknown): number {
  * too big"), counting its index entries too: ≤ `maxOps` docs, ≤ ~2 MB and ≤ `maxLeaves` field values.
  * A single doc over the limits goes alone.
  */
-export function chunks(writes: Write[], maxOps = 100, maxBytes = 2_000_000, maxLeaves = 6_000): Write[][] {
-  const out: Write[][] = []
-  let cur: Write[] = []
+export function chunks<T extends { body: unknown }>(writes: T[], maxOps = 100, maxBytes = 2_000_000, maxLeaves = 6_000): T[][] {
+  const out: T[][] = []
+  let cur: T[] = []
   let bytes = 0
   let fields = 0
   for (const w of writes) {

@@ -1,12 +1,12 @@
 /**
- * New Releases (step 11): a daily MusicBrainz sweep of every artist in the library, kept in Drive
- * `Pelagic/releases.json` so the PC and the phone share one feed — and one sweep a day between them.
+ * New Releases (step 11): a daily MusicBrainz sweep of every artist in the library, kept in
+ * Firestore `users/<uid>/releases` so the PC and the phone share one feed — and one sweep a day between them.
+ * Before Dec 2026 it was Drive `Pelagic/releases.json`, read once per device to migrate.
  *
- * The file holds what the sweep found (per artist, last ~6 months + upcoming), the tracklists fetched
+ * It holds what the sweep found (per artist, last ~6 months + upcoming), the tracklists fetched
  * for the feed, and what the user did: marks (new → seen / acquired / dismissed), reminders, muted
  * artists and the "hide reissues" switch. Every entry carries a timestamp and devices merge entry by
- * entry, latest wins — the same Drive pattern as history.json (download only when Drive's `version`
- * moved, write only when this device changed something, re-check the version right before writing).
+ * entry, latest wins. How it is laid out in documents: lib/shards.ts; how they sync: sync/shardSync.ts.
  *
  * The sweep: due once per day after the Settings hour (06:00 by default). Artists are asked about in
  * groups of 25, one MusicBrainz search per group, and each one is stamped, so a sweep cut short (app
@@ -24,7 +24,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { RELEASES_NAME } from '../config'
-import { AuthError, download, driveFetch, findChild, rootFolder } from '../lib/drive'
+import { AuthError } from '../lib/drive'
 import { idbGet, idbSet } from '../lib/idb'
 import {
   MbError,
@@ -46,6 +46,10 @@ import {
 } from '../lib/musicbrainz'
 import { fetchDzReleases, fetchDzTop } from '../lib/deezer'
 import { fromDeezer, isDzRel, mergeDz, mergeMb, moveKeys, titleKey, type Merged } from '../lib/releaseMerge'
+import { joinReleases, splitReleases } from '../lib/shards'
+import { migrateOnce, whenCloud } from '../sync/cloud'
+import { readRootJson } from '../sync/legacyDrive'
+import { shardSync, type ShardCache } from '../sync/shardSync'
 import { DEVICE } from './history'
 import { libraryStore, type Catalogue } from './library'
 import { onAccountReset, sessionStore } from './session'
@@ -145,12 +149,6 @@ export interface DiscoverEntry {
   titles: string[]
 }
 
-interface ReleasesFile extends ReleasesDoc {
-  format: 'material-music-releases'
-  v: 1
-  updatedAt: string
-}
-
 export interface SweepProgress {
   total: number
   done: number
@@ -204,7 +202,6 @@ export type ReleasesEvent =
 
 const CACHE_KEY = 'releases'
 const PREFS_KEY = 'material-music.releases.v1'
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
 const DAY = 86_400_000
 /** feed window: releases from the last ~6 months, plus everything upcoming */
 export const WINDOW_DAYS = 183
@@ -294,7 +291,7 @@ export function mergeDocs(a: ReleasesDoc, b: ReleasesDoc): ReleasesDoc {
   }
 }
 
-function normalise(raw: Partial<ReleasesFile> | null | undefined): ReleasesDoc {
+function normalise(raw: Partial<ReleasesDoc> | null | undefined): ReleasesDoc {
   const d = emptyDoc()
   if (!raw || typeof raw !== 'object') return d
   return {
@@ -404,9 +401,7 @@ export function onReleasesEvent(l: (e: ReleasesEvent) => void) {
   }
 }
 
-let fileId: string | null = null
-let version: string | null = null
-/** this device changed something Drive doesn't have yet */
+/** this device changed something the cloud doesn't have yet */
 let dirty = false
 let generation = 0
 let loading: Promise<void> | null = null
@@ -422,20 +417,20 @@ let persistTimer = 0
 interface CacheRecord {
   email: string | null
   doc: ReleasesDoc
-  fileId: string | null
-  version: string | null
   dirty: boolean
+  /** missing: a copy from the Drive days */
+  cloud?: ShardCache
 }
 
 function persist() {
   window.clearTimeout(persistTimer)
   persistTimer = window.setTimeout(() => {
     if (!state.loaded) return
-    void idbSet('kv', CACHE_KEY, { email: sessionStore.get().account?.email ?? null, doc: state.doc, fileId, version, dirty } satisfies CacheRecord)
+    void idbSet('kv', CACHE_KEY, { email: sessionStore.get().account?.email ?? null, doc: state.doc, dirty, cloud: cloud.cache() } satisfies CacheRecord)
   }, 300)
 }
 
-/** Local change: publish, save, push to Drive a little later. */
+/** Local change: publish, save, send to the cloud a little later. */
 function change(doc: ReleasesDoc, syncIn = 15_000) {
   dirty = true
   set({ doc })
@@ -448,31 +443,22 @@ function scheduleSync(ms: number) {
   syncTimer = window.setTimeout(() => void releasesStore.sync(), ms)
 }
 
-async function rootId(): Promise<string | null> {
-  return (await rootFolder())?.id ?? null
-}
+const cloud = shardSync({
+  col: 'releases',
+  split: () => splitReleases(prune(state.doc)),
+  // the cloud's first: on equal stamps every device ends up with the same one
+  merge: (shards) => set({ doc: mergeDocs(normalise(joinReleases(shards)), state.doc) }),
+  changed: persist,
+})
 
-async function writeFile(doc: ReleasesDoc, parent: string, existingId: string | null): Promise<{ id: string; version: string | null }> {
-  const body = JSON.stringify({ format: 'material-music-releases', v: 1, updatedAt: new Date().toISOString(), ...doc } satisfies ReleasesFile)
-  let res: Response
-  if (existingId) {
-    res = await driveFetch(`${UPLOAD}/${existingId}?uploadType=media&fields=id,version`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body,
-    })
-  } else {
-    const boundary = `materialmusic${Math.random().toString(36).slice(2)}`
-    res = await driveFetch(`${UPLOAD}?uploadType=multipart&fields=id,version`, {
-      method: 'POST',
-      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-      body:
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: RELEASES_NAME, parents: [parent], mimeType: 'application/json' })}\r\n` +
-        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`,
-    })
-  }
-  const j = (await res.json()) as { id: string; version?: string }
-  return { id: j.id, version: j.version ?? null }
+/** Before the move to Firestore: Drive releases.json, merged in once per device. */
+async function pullDrive() {
+  const gen = generation
+  const raw = await readRootJson<Partial<ReleasesDoc>>(RELEASES_NAME)
+  if (gen !== generation || !raw) return
+  dirty = true
+  set({ doc: mergeDocs(state.doc, normalise(raw)) })
+  persist()
 }
 
 /* ── Sweep targets ───────────────────────────────────── */
@@ -656,20 +642,19 @@ export const releasesStore = {
   load(): Promise<void> {
     loading ??= (async () => {
       const gen = generation
-      const rec = await idbGet<CacheRecord>('kv', CACHE_KEY)
+      const rec = await idbGet<CacheRecord>('kv', CACHE_KEY).catch(() => undefined)
       if (gen !== generation) return
       const email = sessionStore.get().account?.email ?? null
       if (rec?.doc && (!email || !rec.email || rec.email === email)) {
-        fileId = rec.fileId
-        version = rec.version
-        dirty = rec.dirty
+        dirty = rec.dirty || !rec.cloud || dirty
+        cloud.restore(rec.cloud)
         set({ doc: mergeDocs(normalise(rec.doc), state.doc), loaded: true })
       } else set({ loaded: true })
     })()
     return loading
   },
 
-  /** Pull the other device's sweep and marks, push ours. */
+  /** Send this device's changes; the other devices' sweep and marks arrive by themselves (cloud.listen). */
   sync(): Promise<void> {
     if (inflight) return inflight
     if (sessionStore.get().status !== 'signed-in') return Promise.resolve()
@@ -679,47 +664,32 @@ export const releasesStore = {
       await releasesStore.load()
       set({ syncing: true })
       try {
-        const parent = await rootId()
-        if (gen !== generation || !parent) return
-        for (let attempt = 1; ; attempt++) {
-          const meta = await findChild(RELEASES_NAME, parent, false)
-          if (gen !== generation) return
-          if (!meta) {
-            // nothing worth a file yet (no sweep, no marks): wait for the first sweep
-            const d = state.doc
-            dirty = d.sweep.at !== null || Object.keys(d.artists).length > 0 || Object.keys(d.marks).length > 0 || Object.keys(d.muted).length > 0
-            fileId = null
-            version = null
-          } else if (meta.id !== fileId || meta.version !== version) {
-            const raw = JSON.parse(new TextDecoder().decode(await download(meta.id))) as Partial<ReleasesFile>
-            if (gen !== generation) return
-            set({ doc: mergeDocs(state.doc, normalise(raw)) })
-            fileId = meta.id
-            version = meta.version ?? null
-          }
-          if (!dirty) break
-          if (meta && attempt < 4) {
-            const now = await findChild(RELEASES_NAME, parent, false)
-            if (now && now.version !== meta.version) continue
-          }
-          const doc = prune(state.doc)
-          dirty = false
-          const w = await writeFile(doc, parent, meta?.id ?? null)
-          if (gen !== generation) return
-          fileId = w.id
-          version = w.version
-          break
+        const b = await whenCloud()
+        if (gen !== generation) return
+        if (!b) {
+          if (dirty) scheduleSync(120_000)
+          return
         }
+        await cloud.ready()
+        if (gen !== generation) return
+        await migrateOnce(b, 'releases', DEVICE, pullDrive)
+        if (gen !== generation || !dirty) return
+        dirty = false
+        await cloud.push(b)
+        if (gen !== generation) return
         persist()
+        // changed while writing → go again shortly
+        if (dirty) scheduleSync(2_000)
       } catch (e) {
         if (gen !== generation) return
         dirty = true
+        persist()
         if (!(e instanceof AuthError)) scheduleSync(120_000)
       } finally {
         if (gen === generation) set({ syncing: false })
       }
     })().finally(() => {
-      inflight = null
+      if (gen === generation) inflight = null
     })
     return inflight
   },
@@ -1115,8 +1085,7 @@ export const releasesStore = {
     cancelAll()
     window.clearTimeout(syncTimer)
     window.clearTimeout(retryTimer)
-    fileId = null
-    version = null
+    cloud.reset()
     dirty = false
     inflight = null
     sweepRun = null
@@ -1126,12 +1095,13 @@ export const releasesStore = {
   },
 
   /**
-   * Boot: read the local copy, sync with Drive, sweep when due (a few seconds after launch, so it
+   * Boot: read the local copy, sync with the cloud, sweep when due (a few seconds after launch, so it
    * doesn't compete with the app starting up), check reminders, and keep "acquired" releases
    * watching the catalogue.
    */
   init() {
     void releasesStore.load().then(() => {
+      cloud.listen()
       checkReminders()
       autoRemind()
       resolveAcquired()

@@ -4,14 +4,15 @@
  *
  *   Pelagic/history.json · recent.json · dj.json · playlists/<id>.json
  *   Pelagic/concerts.json (Dec 2026: Firestore state/concerts)
+ *   Pelagic/releases.json · genres.json (Dec 2026: Firestore releases/ and genres/, lib/shards.ts)
  *   Pelagic/library.json (step 40: copied into library_albums / library_artists once, state/library.ts)
  *
  * Playlist covers (`playlists/<id>.jpg`) stay: the playlists still point at them.
  */
-import { CATALOGUE_NAME, HISTORY_NAME, PLAYLISTS_DIR } from '../config'
+import { CATALOGUE_NAME, GENRES_NAME, HISTORY_NAME, PLAYLISTS_DIR, RELEASES_NAME } from '../config'
 import { download, driveFetch, findChild, FOLDER_MIME, rootFolder } from '../lib/drive'
 
-export const LEGACY_ROOT_FILES = [HISTORY_NAME, 'recent.json', 'dj.json', 'concerts.json', CATALOGUE_NAME] as const
+export const LEGACY_ROOT_FILES = [HISTORY_NAME, 'recent.json', 'dj.json', 'concerts.json', RELEASES_NAME, GENRES_NAME, CATALOGUE_NAME] as const
 
 async function rootId(): Promise<string | null> {
   return (await rootFolder())?.id ?? null

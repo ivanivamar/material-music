@@ -1,7 +1,8 @@
 /**
  * Genres (step 20b). Most albums have no GENRE tag, so the app fills the gaps itself and lets Ivan
- * fix any album or artist. Kept in Drive `Pelagic/genres.json` (never in the FLAC tags or
- * library.json):
+ * fix any album or artist. Kept in Firestore `users/<uid>/genres` (lib/shards.ts), live between devices,
+ * never in the FLAC tags or the catalogue. Before Dec 2026 it was Drive `Pelagic/genres.json`, read once per
+ * device to migrate:
  *
  *   albums[albumId]   { mb: [...] from the MusicBrainz release group, user: [...] set in the app }
  *   artists[artistId] { mb: [...] the artist's MusicBrainz genres,   user: [...] set in the app }
@@ -18,9 +19,14 @@
  */
 import { useSyncExternalStore } from 'react'
 import { GENRES_NAME } from '../config'
-import { AuthError, download, driveFetch, findChild, rootFolder } from '../lib/drive'
+import { AuthError } from '../lib/drive'
 import { idbGet, idbSet } from '../lib/idb'
 import { artistGenres as mbArtistGenres, browseReleaseGroupGenres, findArtist, foldTitle, MbOffline, SPECIAL_ARTISTS, type MbGenre } from '../lib/musicbrainz'
+import { joinGenreDoc, splitGenreDoc } from '../lib/shards'
+import { migrateOnce, whenCloud } from '../sync/cloud'
+import { readRootJson } from '../sync/legacyDrive'
+import { shardSync, type ShardCache } from '../sync/shardSync'
+import { DEVICE } from './history'
 import { libraryStore, type Album, type Catalogue } from './library'
 import { releasesStore } from './releases'
 import { onAccountReset, sessionStore } from './session'
@@ -43,12 +49,6 @@ export interface GenresDoc {
   checked: Record<string, number>
 }
 
-interface GenresFile extends GenresDoc {
-  format: 'material-music-genres'
-  v: 1
-  updatedAt: string
-}
-
 export type GenreSource = 'album' | 'tag' | 'artist' | 'mb-album' | 'mb-artist' | 'none'
 
 export interface GenresState {
@@ -60,7 +60,6 @@ export interface GenresState {
 }
 
 const CACHE_KEY = 'genres'
-const UPLOAD = 'https://www.googleapis.com/upload/drive/v3/files'
 const RECHECK_MS = 90 * 86_400_000
 /** artists with nothing on MusicBrainz are tried again after a week */
 const RETRY_EMPTY_MS = 7 * 86_400_000
@@ -142,7 +141,7 @@ function normEntries(raw: unknown): Record<string, GenreEntry> {
   }
   return out
 }
-function normalise(raw: Partial<GenresFile> | null | undefined): GenresDoc {
+function normalise(raw: Partial<GenresDoc> | null | undefined): GenresDoc {
   const checked: Record<string, number> = {}
   for (const [k, v] of Object.entries(raw?.checked ?? {})) if (typeof v === 'number') checked[k] = v
   return { albums: normEntries(raw?.albums), artists: normEntries(raw?.artists), checked }
@@ -225,8 +224,7 @@ function set(patch: Partial<GenresState>) {
   listeners.forEach((l) => l())
 }
 
-let fileId: string | null = null
-let version: string | null = null
+/** this device changed something the cloud doesn't have yet */
 let dirty = false
 let generation = 0
 let loading: Promise<void> | null = null
@@ -238,16 +236,16 @@ let persistTimer = 0
 interface CacheRecord {
   email: string | null
   doc: GenresDoc
-  fileId: string | null
-  version: string | null
   dirty: boolean
+  /** missing: a copy from the Drive days */
+  cloud?: ShardCache
 }
 
 function persist() {
   window.clearTimeout(persistTimer)
   persistTimer = window.setTimeout(() => {
     if (!state.loaded) return
-    void idbSet('kv', CACHE_KEY, { email: sessionStore.get().account?.email ?? null, doc: state.doc, fileId, version, dirty } satisfies CacheRecord)
+    void idbSet('kv', CACHE_KEY, { email: sessionStore.get().account?.email ?? null, doc: state.doc, dirty, cloud: cloud.cache() } satisfies CacheRecord)
   }, 300)
 }
 
@@ -263,23 +261,22 @@ function change(doc: GenresDoc, syncIn = 3_000) {
   scheduleSync(syncIn)
 }
 
-async function writeFile(doc: GenresDoc, parent: string, existingId: string | null): Promise<{ id: string; version: string | null }> {
-  const body = JSON.stringify({ format: 'material-music-genres', v: 1, updatedAt: new Date().toISOString(), ...doc } satisfies GenresFile)
-  let res: Response
-  if (existingId) {
-    res = await driveFetch(`${UPLOAD}/${existingId}?uploadType=media&fields=id,version`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body })
-  } else {
-    const boundary = `materialmusic${Math.random().toString(36).slice(2)}`
-    res = await driveFetch(`${UPLOAD}?uploadType=multipart&fields=id,version`, {
-      method: 'POST',
-      headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
-      body:
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: GENRES_NAME, parents: [parent], mimeType: 'application/json' })}\r\n` +
-        `--${boundary}\r\nContent-Type: application/json\r\n\r\n${body}\r\n--${boundary}--`,
-    })
-  }
-  const j = (await res.json()) as { id: string; version?: string }
-  return { id: j.id, version: j.version ?? null }
+const cloud = shardSync({
+  col: 'genres',
+  split: () => splitGenreDoc(state.doc),
+  // the cloud's first: on equal stamps every device ends up with the same one
+  merge: (shards) => set({ doc: mergeGenres(normalise(joinGenreDoc(shards)), state.doc) }),
+  changed: persist,
+})
+
+/** Before the move to Firestore: Drive genres.json, merged in once per device. */
+async function pullDrive() {
+  const gen = generation
+  const raw = await readRootJson<Partial<GenresDoc>>(GENRES_NAME)
+  if (gen !== generation || !raw) return
+  dirty = true
+  set({ doc: mergeGenres(state.doc, normalise(raw)) })
+  persist()
 }
 
 const VARIOUS = /^(various artists?|va|soundtrack|unknown artist)$/i
@@ -314,19 +311,19 @@ export const genresStore = {
   load(): Promise<void> {
     loading ??= (async () => {
       const gen = generation
-      const rec = await idbGet<CacheRecord>('kv', CACHE_KEY)
+      const rec = await idbGet<CacheRecord>('kv', CACHE_KEY).catch(() => undefined)
       if (gen !== generation) return
       const email = sessionStore.get().account?.email ?? null
       if (rec?.doc && (!email || !rec.email || rec.email === email)) {
-        fileId = rec.fileId
-        version = rec.version
-        dirty = rec.dirty || dirty
+        dirty = rec.dirty || !rec.cloud || dirty
+        cloud.restore(rec.cloud)
         set({ doc: mergeGenres(normalise(rec.doc), state.doc), loaded: true })
       } else set({ loaded: true })
     })()
     return loading
   },
 
+  /** Send this device's changes; the other devices' arrive by themselves (cloud.listen). */
   sync(): Promise<void> {
     if (inflight) return inflight
     if (sessionStore.get().status !== 'signed-in') return Promise.resolve()
@@ -336,45 +333,32 @@ export const genresStore = {
       await genresStore.load()
       set({ syncing: true })
       try {
-        const parent = (await rootFolder())?.id ?? null
-        if (gen !== generation || !parent) return
-        for (let attempt = 1; ; attempt++) {
-          const meta = await findChild(GENRES_NAME, parent, false)
-          if (gen !== generation) return
-          if (!meta) {
-            const d = state.doc
-            dirty = Object.keys(d.albums).length + Object.keys(d.artists).length + Object.keys(d.checked).length > 0
-            fileId = null
-            version = null
-          } else if (meta.id !== fileId || meta.version !== version) {
-            const raw = JSON.parse(new TextDecoder().decode(await download(meta.id))) as Partial<GenresFile>
-            if (gen !== generation) return
-            set({ doc: mergeGenres(state.doc, normalise(raw)) })
-            fileId = meta.id
-            version = meta.version ?? null
-          }
-          if (!dirty) break
-          if (meta && attempt < 4) {
-            const again = await findChild(GENRES_NAME, parent, false)
-            if (again && again.version !== meta.version) continue
-          }
-          dirty = false
-          const w = await writeFile(state.doc, parent, meta?.id ?? null)
-          if (gen !== generation) return
-          fileId = w.id
-          version = w.version
-          break
+        const b = await whenCloud()
+        if (gen !== generation) return
+        if (!b) {
+          if (dirty) scheduleSync(120_000)
+          return
         }
+        await cloud.ready()
+        if (gen !== generation) return
+        await migrateOnce(b, 'genres', DEVICE, pullDrive)
+        if (gen !== generation || !dirty) return
+        dirty = false
+        await cloud.push(b)
+        if (gen !== generation) return
         persist()
+        // changed while writing → go again shortly
+        if (dirty) scheduleSync(2_000)
       } catch (e) {
         if (gen !== generation) return
         dirty = true
+        persist()
         if (!(e instanceof AuthError)) scheduleSync(120_000)
       } finally {
         if (gen === generation) set({ syncing: false })
       }
     })().finally(() => {
-      inflight = null
+      if (gen === generation) inflight = null
     })
     return inflight
   },
@@ -450,8 +434,7 @@ export const genresStore = {
   reset() {
     generation++
     window.clearTimeout(syncTimer)
-    fileId = null
-    version = null
+    cloud.reset()
     dirty = false
     inflight = null
     passRun = null
@@ -460,7 +443,7 @@ export const genresStore = {
   },
 
   init() {
-    void genresStore.load()
+    void genresStore.load().then(() => cloud.listen())
     let kick = 0
     const later = (ms: number) => {
       window.clearTimeout(kick)

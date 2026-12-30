@@ -3,7 +3,7 @@
  *
  * Every reminder that's on (bell lit, or a pre-release's default one) and has an exact day is
  * scheduled as a local notification for 09:00 that day, so it arrives even when the app is closed
- * (the in-app toast still shows when the app is next opened). The schedule follows releases.json:
+ * (the in-app toast still shows when the app is next opened). The schedule follows the releases store:
  * a reminder turned off, dismissed, spent or moved to another date is cancelled / rescheduled
  * whenever the doc changes. Inexact alarms (Android may deliver a few minutes late; no "Alarms &
  * reminders" permission needed). Tapping one opens the release on the New releases page.

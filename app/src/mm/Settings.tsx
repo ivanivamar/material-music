@@ -289,7 +289,7 @@ function City({ onClose }: { onClose: () => void }) {
 /* ── What is on it ──────────────────────────────────── */
 
 const n = (x: number) => x.toLocaleString('en-US')
-const MOVED: CloudStoreName[] = ['history', 'recent', 'dj', 'playlists', 'concerts']
+const MOVED: CloudStoreName[] = ['history', 'recent', 'dj', 'playlists', 'concerts', 'releases', 'genres']
 const DEVICE = isNative ? 'phone' : 'computer'
 
 function useSections(openCity: () => void): Section[] {
