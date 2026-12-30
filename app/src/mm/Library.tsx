@@ -83,12 +83,12 @@ export function Library({ tab: routeTab }: { tab: LibraryTab | null }) {
     go(libraryHref(t))
   }
   const tabs = (
-    <div className={phone ? 'ltabs plt' : 'ltabs'} role="tablist" aria-label="What to show">
+    <div className="ltp" role="tablist" aria-label="What to show">
       {TABS.map(([k, l]) => (
-        <button key={k} type="button" className={k === tab ? 'on' : ''} role="tab" aria-selected={k === tab} onClick={() => setTab(k)}>
-          <span className="tl">{l}</span>
-          {!phone && <span className="tn">{counts[k]}</span>}
-        </button>
+        <Chip key={k} className={k === tab ? 'on' : ''} role="tab" aria-selected={k === tab} onClick={() => setTab(k)}>
+          {l}
+          {!phone && counts[k] && <span>{counts[k]}</span>}
+        </Chip>
       ))}
     </div>
   )

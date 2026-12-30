@@ -338,3 +338,6 @@
 .sro .srb:has(> .bgo) { flex-wrap: wrap; row-gap: 14px; }
 .bgo { max-width: 100%; flex-wrap: wrap; }
 .bgo button { flex: 0 1 148px; min-width: 104px; }
+/* Library's tabs: the same pills as the filters */
+.ltp{display:flex;gap:12px}.ltp .chip{flex:none;white-space:nowrap}.ltp .chip>span{opacity:.7}.app .ltp .chip.on{background:var(--fon);color:var(--font)}
+.phone .ltp{gap:6px;margin:0 -20px 8px;padding:2px 20px 6px;overflow-x:auto;scrollbar-width:none}.phone .ltp::-webkit-scrollbar{display:none}.phone .ltp .chip{flex:1 0 auto;justify-content:center;min-width:42px;min-height:42px;padding:0 8px;border-radius:21px;font-size:15px}@media (max-width:380px){.phone .ltp{gap:4px}}
