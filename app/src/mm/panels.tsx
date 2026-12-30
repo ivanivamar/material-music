@@ -11,18 +11,20 @@ import { lyricsScript, useRomaji } from '../lib/romaji'
 import { contextLine } from '../nowplaying/player'
 import { href } from '../shell/routes'
 import { useLibrary } from '../state/library'
-import { useIsLiked } from '../state/likes'
+import { isLiked, useIsLiked } from '../state/likes'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
 import { playerStore, usePlayer, usePlayerPosition, type RemoteDevice } from '../state/player'
-import { albumOf, isPreviewId, trackOf } from '../state/previews'
+import { albumOf, dzOf, isPreviewId, trackOf } from '../state/previews'
 import { settingsStore, useSettings } from '../state/settings'
-import { useIsPhone } from '../state/viewport'
+import { isTouch, useIsPhone } from '../state/viewport'
 import { syncStore, useSync } from '../sync/playerSync'
-import { actions } from '../actions/actions'
+import { actions, useActions, type ActionTarget } from '../actions/actions'
 import { still } from './fx'
+import { learned } from './hints'
 import { DjPanel } from './DjPopup'
 import { Chip, Eq3, Ib, Sym, Thumb, cx, sx } from './kit'
 import { Panel, useResize } from './Panel'
+import { installQueueSwipe } from './queueSwipe'
 import { usePlayPause } from '../nowplaying/parts'
 
 export function PlayerPanels() {
@@ -42,6 +44,10 @@ const AFTER = 200
 /** a row with the gap under it, and the current song's (styles/mm-app.css, .qr) */
 const ROW = 64
 const ROW_NOW = 80
+/** how far the mouse goes before a pressed row lifts: less is a click */
+const LIFT = 6
+
+const queued = (id: string, queueAt: number): ActionTarget => (isPreviewId(id) ? { kind: 'preview', dz: dzOf(id), queueAt } : { kind: 'track', trackId: id, queueAt })
 
 function UpNext() {
   const p = usePlayer()
@@ -49,6 +55,12 @@ function UpNext() {
   const toast = useToast()
   const list = useRef<HTMLDivElement>(null)
   const held = useRef<number | null>(null)
+  /** the mouse is down on a row, which hasn't lifted yet */
+  const press = useRef<{ i: number; x: number; y: number } | null>(null)
+  /** when a row was dropped: the click that follows doesn't play it */
+  const dropped = useRef(0)
+  const { menu } = useActions()
+  const menuAt = menu && 'queueAt' in menu.target ? menu.target.queueAt : undefined
   const [drag, setDrag] = useState<{ i: number; dy: number; to: number } | null>(null)
   const [settle, setSettle] = useState(false)
   const from = Math.max(0, p.index - BEFORE)
@@ -65,18 +77,33 @@ function UpNext() {
       if (idle) window.cancelIdleCallback(idle)
     }
   }, [after])
-  const rows = p.queue.slice(from, p.index + 1 + after).map((id, i) => ({ id, abs: from + i }))
+  // a row keeps its key when others leave or move, so it isn't drawn again (a song can be queued twice)
+  const seen = new Map<string, number>()
+  const rows = p.queue.slice(from, p.index + 1 + after).map((id, i) => {
+    const n = (seen.get(id) ?? 0) + 1
+    seen.set(id, n)
+    return { id, abs: from + i, key: `${id}:${n}` }
+  })
   const more = p.queue.length - Math.min(p.queue.length, p.index + 1 + AFTER)
   const label = contextLine(p.context).label
 
-  // the current song near the top: at once when it opens, gliding when the song changes
+  // the current song near the top: at once when it opens, gliding when the song changes (not when another one leaves the queue)
   const first = useRef(true)
   useLayoutEffect(() => {
     const b = list.current
     const e = b?.querySelector<HTMLElement>('.qr.cur')
     if (b && e) b.scrollTo({ top: Math.max(0, e.offsetTop - 64), behavior: first.current || still() ? 'auto' : 'smooth' })
     first.current = false
-  }, [p.index, p.queue.length])
+  }, [p.queue[p.index], p.context])
+
+  // the phone: swipe left to remove, right to like, hold for the menu
+  const swipe = useRef({ remove: (abs: number) => playerStore.remove(abs), like: (abs: number) => {
+    const id = playerStore.get().queue[abs]
+    learned('swipe')
+    // the heart in the row says it
+    setLike(toast, id, !isLiked(id), { quiet: true })
+  }, menu: (abs: number) => actions.menu(queued(playerStore.get().queue[abs], abs)) })
+  useEffect(() => (phone && list.current ? installQueueSwipe(list.current, () => swipe.current) : undefined), [phone])
 
   const height = (abs: number) => (abs === p.index ? ROW_NOW : ROW)
   const shift = (a: number, b: number) => {
@@ -100,7 +127,17 @@ function UpNext() {
       },
     })
   }
-  const move = (e: ReactPointerEvent) => {
+  const move = (e: ReactPointerEvent<HTMLElement>) => {
+    const at = press.current
+    if (at) {
+      if (!e.buttons) return void (press.current = null)
+      if (px(Math.hypot(e.clientX - at.x, e.clientY - at.y)) < LIFT) return
+      press.current = null
+      e.currentTarget.setPointerCapture(e.pointerId)
+      held.current = e.clientY
+      actions.closeMenu()
+      return setDrag({ i: at.i, dy: 0, to: at.i })
+    }
     if (!drag || held.current === null) return
     const dy = px(e.clientY - held.current)
     const d = dy < 0 ? -1 : 1
@@ -116,7 +153,10 @@ function UpNext() {
   }
   const drop = () => {
     held.current = null
-    if (drag) shift(drag.i, drag.to)
+    press.current = null
+    if (!drag) return
+    dropped.current = performance.now()
+    shift(drag.i, drag.to)
   }
 
   return (
@@ -142,7 +182,7 @@ function UpNext() {
     >
       <p style={sx('margin: 0 26px 16px; color: var(--q); font-size: 15px')}>{p.queue.length ? `From ${label}, ${p.queue.length.toLocaleString('en-US')} ${p.queue.length === 1 ? 'song' : 'songs'}` : 'Play something and what comes next shows up here.'}</p>
       <div className={cx('qs', settle && 'drop', drag && 'busy2')} ref={list}>
-        {rows.map(({ id, abs }) => {
+        {rows.map(({ id, abs, key }) => {
           let tf = 'none'
           if (drag) {
             if (abs === drag.i) tf = `translateY(${drag.dy}px)`
@@ -151,13 +191,24 @@ function UpNext() {
           }
           return (
             <QueueRow
-              key={`${abs}:${id}`}
+              key={key}
               id={id}
               abs={abs}
               state={abs === p.index ? 'cur' : abs < p.index ? 'old' : ''}
               held={drag?.i === abs}
               tf={tf}
               phone={phone}
+              menu={menuAt === abs}
+              press={(e) => {
+                press.current = null
+                if (phone || abs === p.index || e.button || e.pointerType === 'touch' || (e.target as Element).closest('.qa, .grip')) return
+                press.current = { i: abs, x: e.clientX, y: e.clientY }
+              }}
+              play={() => {
+                if (performance.now() - dropped.current < 80) return
+                if (abs === p.index) playerStore.toggle()
+                else playerStore.jump(abs)
+              }}
               grab={(e) => {
                 e.preventDefault()
                 e.currentTarget.setPointerCapture(e.pointerId)
@@ -184,42 +235,75 @@ function UpNext() {
   )
 }
 
-function QueueRow({ id, abs, state, held, tf, phone, grab, move, drop, remove, onKey }: { id: string; abs: number; state: 'cur' | 'old' | ''; held: boolean; tf: string; phone: boolean; grab: (e: ReactPointerEvent<HTMLButtonElement>) => void; move: (e: ReactPointerEvent) => void; drop: () => void; remove: () => void; onKey: (e: KeyboardEvent) => void }) {
+function QueueRow({ id, abs, state, held, tf, phone, menu, press, play, grab, move, drop, remove, onKey }: { id: string; abs: number; state: 'cur' | 'old' | ''; held: boolean; tf: string; phone: boolean; /** its menu is open */ menu: boolean; press: (e: ReactPointerEvent) => void; play: () => void; grab: (e: ReactPointerEvent<HTMLButtonElement>) => void; move: (e: ReactPointerEvent<HTMLElement>) => void; drop: () => void; remove: () => void; onKey: (e: KeyboardEvent) => void }) {
   const { data } = useLibrary()
   const p = usePlayer()
   const liked = useIsLiked(id)
-  const toast = useToast()
   const t = trackOf(data, id)
   if (!t) return null
   const cur = state === 'cur'
+  // with a mouse the whole row drags; a finger needs the grip, because it scrolls the list
+  const grip = !cur && (phone || isTouch())
   return (
-    <div className={cx('qr', state, held && 'held')} data-i={abs} onKeyDown={onKey} style={{ transform: tf }} onContextMenu={(e) => (phone ? e.preventDefault() : actions.menu({ kind: 'track', trackId: id }, e))}>
-      <button type="button" className="qm" onClick={() => (cur ? playerStore.toggle() : playerStore.jump(abs))} aria-label={`Play ${t.title}`} aria-current={cur || undefined}>
-        <span className="qc">
-          <Thumb now pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
-          {!cur && (
-            <i>
-              <Sym name="play_arrow-fill" size={24} />
-            </i>
-          )}
-        </span>
-        <span className="qx">
-          <span className="el">{t.title}</span>
-          <span className="el q2">
-            {cur && p.playing && <Eq3 style={{ marginRight: 8 }} />}
-            {t.artist}
+    <div
+      className={cx('qr', state, held && 'held', menu && 'menu')}
+      data-i={abs}
+      data-nolike={isPreviewId(id) ? '' : undefined}
+      onKeyDown={onKey}
+      style={{ transform: tf }}
+      onContextMenu={(e) => (phone ? e.preventDefault() : actions.menu(queued(id, abs), e))}
+      onDragStart={(e) => e.preventDefault()}
+      onPointerDown={press}
+      onPointerMove={phone ? undefined : move}
+      onPointerUp={phone ? undefined : drop}
+      onPointerCancel={phone ? undefined : drop}
+    >
+      <div className="qcd">
+        <button type="button" className="qm" onClick={play} aria-label={`Play ${t.title}`} aria-current={cur || undefined} aria-keyshortcuts={cur ? undefined : 'Alt+ArrowUp Alt+ArrowDown Delete'}>
+          <span className="qc">
+            <Thumb now pic={{ fileId: albumOf(data, t.albumId)?.cover }} />
+            {!cur && (
+              <i>
+                <Sym name="play_arrow-fill" size={24} />
+              </i>
+            )}
           </span>
-        </span>
-      </button>
-      <span className="qt">{t.duration ? formatTime(t.duration) : ''}</span>
-      <span className="qa">
-        {!isPreviewId(id) && <Ib label={`Like ${t.title}`} icon={liked ? 'favorite-fill' : 'favorite'} size={22} fx="heart" on={liked} onClick={() => setLike(toast, id, !liked, { quiet: true })} />}
-        {!cur && <Ib label={`Remove ${t.title}`} icon="close" size={22} onClick={remove} />}
-      </span>
-      {!cur && (
-        <button type="button" className="grip" onPointerDown={grab} onPointerMove={move} onPointerUp={drop} onPointerCancel={drop} aria-label={`Move ${t.title}, use Alt and the arrow keys`}>
-          <Sym name="drag_indicator" size={22} />
+          <span className="qx">
+            <span className="el">{t.title}</span>
+            <span className="el q2">
+              {cur && p.playing && <Eq3 style={{ marginRight: 8 }} />}
+              {t.artist}
+            </span>
+          </span>
         </button>
+        {phone && liked && (
+          <span className="qlk">
+            <Sym name="favorite-fill" size={18} />
+          </span>
+        )}
+        <span className="qt">{t.duration ? formatTime(t.duration) : ''}</span>
+        {!phone && (
+          <span className="qa">
+            {!cur && <Ib label={`Remove ${t.title}`} icon="close" size={22} onClick={remove} />}
+            <Ib label={`More for ${t.title}`} icon="more_vert" size={22} className="qmb" aria-haspopup="menu" aria-expanded={menu} onClick={(e) => actions.menu(queued(id, abs), e)} />
+          </span>
+        )}
+        {grip && (
+          <button type="button" className="grip" onPointerDown={grab} {...(phone ? { onPointerMove: move, onPointerUp: drop, onPointerCancel: drop } : null)} aria-label={`Move ${t.title}, use Alt and the arrow keys`}>
+            <Sym name="drag_indicator" size={22} />
+          </button>
+        )}
+      </div>
+      {phone && (
+        <span className="qhl" aria-hidden="true">
+          <Sym name={liked ? 'favorite-fill' : 'favorite'} size={26} />
+          <Sym name={liked ? 'favorite' : 'favorite-fill'} size={26} />
+        </span>
+      )}
+      {phone && !cur && (
+        <span className="qdl" aria-hidden="true">
+          <Sym name="close" size={26} />
+        </span>
       )}
     </div>
   )

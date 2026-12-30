@@ -396,16 +396,61 @@ button.srb:disabled .stx { opacity: .5; }
 .qr.old .qt { opacity: .7; }
 .qr:not(.cur) .qa { gap: 0; }
 .qr:not(.cur) .qa .ib { width: 40px !important; height: 40px !important; border-radius: 20px !important; color: var(--q); }
-.qr:not(.cur) .qa .ib[aria-pressed=true] { color: var(--blue); }
 .qr .grip { width: 32px; height: 44px; color: var(--q); display: none; }
 @media (min-width: 768px) {
   .qr:not(.busy2 *):hover .qc > i, .qm:focus-visible .qc > i { opacity: 1; }
   .qr:not(.cur) .qa .ib:hover, .qr .grip:hover { color: var(--ink); }
   .qr:hover .grip, .qr:focus-within .grip, .qr.held .grip { display: grid; }
+  /* the whole row drags */
+  .qr { user-select: none; -webkit-user-select: none; }
+  .qr img { -webkit-user-drag: none; }
+  .busy2, .busy2 * { cursor: grabbing !important; }
+  /* its menu is open: it stays as under the mouse */
+  .qr.menu:not(.cur) { background: var(--sel); }
+  .qr.menu .qa { display: flex; }
+  .qr.menu .qt { display: none; }
+  .qr .qmb[aria-expanded=true] { background: var(--pillh) !important; color: var(--ink) !important; }
 }
+.qcd { display: contents; }
 .phone .qr .grip { display: grid; width: 40px; height: 48px; }
-.phone .qr:not(.cur) .qa .ib { width: 44px !important; height: 44px !important; }
-.phone .qr .qa .ib svg { width: 20px; height: 20px; }
+.phone .qr, .phone .qr button:not(.grip) { touch-action: pan-y; }
+.phone .qr, .phone .qr img { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.phone .qr.menu:not(.cur) { background: var(--sel); }
+/* swiped left (mm/queueSwipe.ts): the song is a card over the red, as tall as it, and gives way to the ×. --sw: how much red shows */
+.phone .qdl { position: absolute; top: 0; bottom: 0; right: 0; width: calc(var(--sw, 0px) + 22px); box-sizing: border-box; padding-left: 22px; background: #54302f; color: #ffc2bb; display: none; place-items: center; overflow: hidden; pointer-events: none; transition: background-color .18s, color .18s; }
+.phone .qdl svg { flex: none; transform: scale(.85); transition: transform .28s cubic-bezier(.34, 1.45, .5, 1); }
+.phone .qr[data-sw] { overflow: hidden; background: none; transition: none; }
+.phone .qr[data-sw] .qdl { display: grid; }
+.phone .qr[data-sw] .qcd { position: absolute; z-index: 1; left: 0; right: 0; top: 0; height: 60px; box-sizing: border-box; display: flex; align-items: center; padding: 0 6px 0 16px; background: #2b2c32; clip-path: inset(0 var(--sw, 0px) 0 0 round 22px); }
+.phone .qr[data-sw] .qcd > * { translate: calc(var(--sw, 0px) * -1) 0; }
+.light.phone .qr[data-sw] .qcd, .light .phone .qr[data-sw] .qcd { background: #e2e3ed; }
+.light.phone .qdl, .light .phone .qdl { background: #f6cfcb; color: #a3211a; }
+.phone .qr:is([data-sw=go], [data-sw=out]) .qdl { background: var(--err); color: #2b0a08; }
+.light.phone .qr:is([data-sw=go], [data-sw=out]) .qdl, .light .phone .qr:is([data-sw=go], [data-sw=out]) .qdl { color: #fff; }
+.phone .qr:is([data-sw=go], [data-sw=out]) .qdl svg { transform: scale(1.1); }
+/* swiped right: the same on the other side, in blue. The second heart is what letting go leaves it as */
+.phone .qr.cur { --rr: 38px; }
+.phone .qhl { position: absolute; top: 0; bottom: 0; left: 0; width: calc(var(--sw, 0px) + var(--rr, 22px)); box-sizing: border-box; padding-right: var(--rr, 22px); background: #22305c; color: #b9ceff; display: none; place-items: center; overflow: hidden; pointer-events: none; transition: background-color .18s, color .18s; }
+.phone .qhl svg { grid-area: 1 / 1; flex: none; transform: scale(.85); transition: transform .28s cubic-bezier(.34, 1.45, .5, 1); }
+.phone .qhl svg + svg { visibility: hidden; }
+.phone .qr[data-lk] { overflow: hidden; transition: none; }
+.phone .sheet .qr[data-lk] { background: none; }
+.phone .qr[data-lk] .qhl { display: grid; }
+.phone .qr[data-lk] .qcd { position: absolute; z-index: 1; inset: 0; box-sizing: border-box; display: flex; align-items: center; padding: 0 6px 0 16px; background: #2b2c32; clip-path: inset(0 0 0 var(--sw, 0px) round var(--rr, 22px)); }
+.phone .qr.cur[data-lk] .qcd { padding: 0 6px 0 10px; background: var(--circle); }
+.phone .qr[data-lk] .qcd > * { translate: var(--sw, 0px) 0; }
+.light.phone .qr:not(.cur)[data-lk] .qcd, .light .phone .qr:not(.cur)[data-lk] .qcd { background: #e2e3ed; }
+.light.phone .qhl, .light .phone .qhl { background: #b4d6fc; color: #0b3f84; }
+.phone .qr[data-lk=go] .qhl { background: var(--blue); color: #08183f; }
+.light.phone .qr[data-lk=go] .qhl, .light .phone .qr[data-lk=go] .qhl { background: var(--blue); color: #fff; }
+.phone .qr[data-lk=go] .qhl svg { transform: scale(1.1); visibility: hidden; }
+.phone .qr[data-lk=go] .qhl svg + svg { visibility: visible; }
+/* a liked song, as in the other lists of the phone */
+.phone .qlk { display: grid; flex: none; padding: 0 6px; color: var(--blue); animation: pop .32s cubic-bezier(.34, 1.3, .5, 1); }
+.phone .qr.cur .qlk { padding: 0 12px 0 6px; color: inherit; }
+/* a sheet opened from another one stands over it */
+.phone .sheet ~ .dscrim { z-index: 13; }
+.phone .sheet ~ .dscrim + .sheet { z-index: 14 !important; }
 
 /* ── the DJ's genres (mm/panels.tsx) ── */
 

@@ -38,6 +38,7 @@ import { radioStore } from '../state/radio'
 import type { RadioSeed } from '../lib/mixing'
 import { mixSet, playMix } from '../state/mixes'
 import { nowPlayingStore } from '../state/nowPlaying'
+import { playerStore } from '../state/player'
 import { isFollowing, releasesStore, useReleases } from '../state/releases'
 import { PSheet } from '../mm/PSheet'
 import { hint } from '../mm/hints'
@@ -85,6 +86,26 @@ function trackQuality(c: Catalogue, id: string) {
   return t ? qualityLabel('flac', { bitDepth: t.flac?.bitDepth, sampleRate: t.flac?.sampleRate }) : ''
 }
 
+/** Where a queued song is now: the queue may have moved since its menu opened. */
+const placeOf = (at: number, id: string) => {
+  const { queue } = playerStore.get()
+  return queue[at] === id ? at : queue.indexOf(id)
+}
+/** Phone: out of the queue, without a message, like the swipe. Desktop has the × in the row. */
+const unqueue = (at: number, id: string): Item[] => (playerStore.get().index === at ? [] : [{ icon: 'close', label: 'Remove from queue', run: () => playerStore.remove(placeOf(at, id)) }])
+function queueNext(toast: Toast, at: number, id: string, title: string) {
+  const from = placeOf(at, id)
+  const { index, context } = playerStore.get()
+  if (from < 0 || from === index) return
+  const to = from < index ? index : index + 1
+  playerStore.move(from, to)
+  toast.show({
+    icon: 'next',
+    text: `${title} plays next.`,
+    action: { label: 'Undo', onClick: () => playerStore.get().context === context && playerStore.get().queue[to] === id && playerStore.move(to, from) },
+  })
+}
+
 /** What a menu shows for a target. */
 function describe(
   t: ActionTarget,
@@ -123,6 +144,26 @@ function describe(
         items: phone
           ? [add, radio, { icon: 'album', label: 'Go to album', run: open(albumHref(tr.albumId)) }, { icon: 'artist', label: 'Go to artist', run: () => (artists.length > 1 ? artistPicker.open(tr.id) : open(artistHref(album?.artistId ?? tr.artistId))()) }, editRow]
           : [radio, add, { icon: 'album', label: 'See the album', run: open(albumHref(tr.albumId)) }, editRow],
+      }
+    }
+    if (t.queueAt !== undefined) {
+      const at = t.queueAt
+      const { index } = playerStore.get()
+      const open = (to: string) => () => nowPlayingStore.closeAndGo(to)
+      return {
+        head,
+        trackIds: ids,
+        quick: [],
+        items: [
+          ...(at === index || at === index + 1 ? [] : [{ icon: 'playlist_play' as const, label: 'Play next', run: () => queueNext(toast, at, tr.id, tr.title) }]),
+          { icon: 'radio', label: 'Start radio', run: () => startRadio(toast, { type: 'song', id: tr.id }) },
+          likeItem,
+          { icon: 'playlist_add', label: 'Add to playlist', picker: true },
+          { icon: 'album', label: 'Go to album', run: open(albumHref(tr.albumId)) },
+          { icon: 'person', label: 'Go to artist', run: () => (artists.length > 1 ? artistPicker.open(tr.id) : open(artistHref(album?.artistId ?? tr.artistId))()) },
+          details,
+          ...(phone ? unqueue(at, tr.id) : []),
+        ],
       }
     }
     const items: Row[] = [
@@ -281,6 +322,7 @@ function describe(
       items: [
         { icon: 'person_add', label: `${following ? 'Unfollow' : 'Follow'} ${x.artist}`, run: () => toggleFollow(toast, x) },
         { icon: 'thumb_down', label: 'Not for me', run: () => notForMe(toast, x) },
+        ...(phone && t.queueAt !== undefined ? unqueue(t.queueAt, previewId(t.dz)) : []),
       ],
     }
   }
