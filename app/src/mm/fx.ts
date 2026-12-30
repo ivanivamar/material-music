@@ -50,17 +50,19 @@ const RIPPLE_TIME = { duration: 750, easing: 'cubic-bezier(.2,.7,.3,1)' }
 /** Sets where it starts and how big it gets, on the element that draws it. */
 function aim(el: HTMLElement, surface: Element, clientX: number, clientY: number) {
   const r = box(surface)
+  // a cover at the side of Discovery's row is drawn smaller than it is
+  const k = (surface as HTMLElement).offsetWidth / r.width || 1
   // a press on the words under a cover starts at the cover's edge
-  const x = Math.min(r.width, Math.max(0, px(clientX) - r.left))
-  const y = Math.min(r.height, Math.max(0, px(clientY) - r.top))
+  const x = Math.min(r.width, Math.max(0, px(clientX) - r.left)) * k
+  const y = Math.min(r.height, Math.max(0, px(clientY) - r.top)) * k
   el.style.setProperty('--x', `${x}px`)
   el.style.setProperty('--y', `${y}px`)
-  el.style.setProperty('--d', `${2.2 * Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))}px`)
+  el.style.setProperty('--d', `${2.2 * Math.hypot(Math.max(x, r.width * k - x), Math.max(y, r.height * k - y))}px`)
 }
 
-/** On a card it covers the cover, or the whole card when it is a row (.ringw) or something in Home's panels (.qp). Their ::after is the light, so it gets an element of its own. */
+/** On a card it covers the cover, or the whole card when it is a row (.ringw) or something in Home's panels (.qp), or a cover of Discovery (.dsc). Their ::after is the light, so it gets an element of its own. */
 function ripple(card: Element, clientX: number, clientY: number) {
-  const on = card.querySelector('.cov') ?? card.closest('.ringw') ?? (card.closest('.qp') ? card : null)
+  const on = card.querySelector('.cov') ?? card.closest('.ringw') ?? (card.closest('.qp, .dsc') ? card : null)
   if (!on || still()) return
   const clip = document.createElement('i')
   const dot = document.createElement('i')
@@ -73,12 +75,12 @@ function ripple(card: Element, clientX: number, clientY: number) {
   a.onfinish = a.oncancel = () => clip.remove()
 }
 
-/** With the mouse it starts at once; a finger may be about to scroll, so it gets a moment first. */
+/** With the mouse it starts at once; a finger may be about to scroll, and Discovery's covers to be dragged, so those get a moment first. */
 function pressCard(e: PointerEvent) {
-  const card = (e.target as Element).closest?.('.app .card, .app .qp button')
+  const card = (e.target as Element).closest?.('.app .card, .app .qp button, .app .dsc')
   if (!card || e.button) return
   const go = () => ripple(card, e.clientX, e.clientY)
-  if (e.pointerType !== 'touch') return go()
+  if (e.pointerType !== 'touch' && !card.matches('.dsc')) return go()
   const end = (start: boolean) => {
     window.clearTimeout(wait)
     for (const [k, f] of on) document.removeEventListener(k, f, true)
