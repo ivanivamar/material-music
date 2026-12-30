@@ -180,6 +180,12 @@ export async function fetchDzReleases(id: number, days = 183): Promise<DzRelease
   return { id: j.id, name: j.name ?? '', picture: j.picture ?? null, releases: Array.isArray(j.releases) ? j.releases : [], titles: Array.isArray(j.titles) ? j.titles : [] }
 }
 
+/** A picture of Deezer's as bytes, through the proxy: shown straight from Deezer its colours can't be read. */
+export async function fetchDzImage(url: string): Promise<Blob | null> {
+  const res = await fetch(`${API_BASE}api/deezer/image?${new URLSearchParams({ url })}`, { headers: await apiHeaders() })
+  return res.ok && (res.headers.get('content-type') ?? '').startsWith('image/') ? res.blob() : null
+}
+
 /** Concerts → Add a show: artists on Deezer by name, for the ones not in the library. */
 export interface DzArtistHit {
   id: number

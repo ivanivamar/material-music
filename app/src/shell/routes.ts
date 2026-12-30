@@ -1,12 +1,12 @@
 /**
  * Hash routes: #/home, #/library[/artists|albums|playlists|songs], #/album/<id>, #/artist/<id>,
- * #/playlist/<id>, #/mix/<id>, #/health (Library health, opened from Settings),
+ * #/playlist/<id>, #/mix/<id>, #/discovery (once #/mix/discovery), #/health (Library health, opened from Settings),
  * #/concerts[?loc|?add] (Concerts near you; ?loc opens the location picker, ?add the Add a show form) …
  */
 import { useSyncExternalStore } from 'react'
 import type { IconName } from '../design/icons'
 
-export type RouteKey = 'home' | 'search' | 'library' | 'new' | 'concerts' | 'upload' | 'downloads' | 'settings' | 'health' | 'album' | 'artist' | 'playlist' | 'mix'
+export type RouteKey = 'home' | 'search' | 'library' | 'discovery' | 'new' | 'concerts' | 'upload' | 'downloads' | 'settings' | 'health' | 'album' | 'artist' | 'playlist' | 'mix'
 export type LibraryTab = 'all' | 'albums' | 'artists' | 'playlists' | 'songs'
 export const LIBRARY_TABS: LibraryTab[] = ['all', 'albums', 'artists', 'playlists', 'songs']
 
@@ -27,7 +27,7 @@ export const NAV: NavItem[] = [
 export const SETTINGS_NAV: NavItem = { key: 'settings', label: 'Settings', icon: 'gear' }
 
 type SimpleKey = Exclude<RouteKey, 'library' | 'album' | 'artist' | 'playlist' | 'mix'>
-const KEYS = new Set<string>(['home', 'search', 'new', 'concerts', 'upload', 'downloads', 'settings', 'health'])
+const KEYS = new Set<string>(['home', 'search', 'discovery', 'new', 'concerts', 'upload', 'downloads', 'settings', 'health'])
 
 export type Route =
   | { kind: 'app'; key: SimpleKey; path: string }
@@ -48,6 +48,7 @@ function parse(hash: string): Route {
     } catch {
       /* keep raw */
     }
+    if (head === 'mix' && id === 'discovery') return { kind: 'app', key: 'discovery', path: 'discovery' }
     return { kind: 'app', key: head, id, path }
   }
   if (KEYS.has(path)) return { kind: 'app', key: path as SimpleKey, path }

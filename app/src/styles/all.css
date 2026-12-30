@@ -26,6 +26,7 @@
 /* last: older screens in the new colours, and the app's additions to the design */
 @import './mm-app.css';
 @import './mm-home.css';
+@import './mm-discovery.css';
 @import './mm-dj.css';
 @import './mm-switch.css';
 /* the glass: changes the shared colours, so it goes after the rest */

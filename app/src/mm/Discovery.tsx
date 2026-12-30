@@ -1,218 +1,272 @@
-/** This week's 30-second previews of songs you don't have, to want, follow or turn down. The wishlist is in Releases (Wishlist.tsx). */
-import { artistHref } from '../shell/routes'
-import { guest } from '../state/guest'
-import { useState } from 'react'
-import { actions } from '../actions/actions'
-import { useTrackGesture } from '../components/list/useTrackGesture'
+/**
+ * Discovery (30 Dec 2026): this week's songs you don't have, one in the middle and the rest at its sides, played as 30 s
+ * previews in the normal player. If Discovery is what plays, moving to a song plays it, and the player's own next and
+ * previous move the page; its repeat mode decides what comes after a preview. While something else plays, moving only
+ * looks, and pressing the cover in the middle starts it. The wishlist is in Releases (Wishlist.tsx).
+ */
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useToast } from '../components/ui'
-import { DISC_ID, discWeek, ensureDiscovery, isFollowed, isNotForMe, playDiscovery, useDiscovery, type DiscoveryMix } from '../state/discovery'
-import type { Catalogue } from '../state/library'
+import { DISC_ID, discoveryMix, ensureDiscovery, isAlbumWished, isFollowed, isNotForMe, isWished, playDiscovery, setWished, useDiscovery } from '../state/discovery'
+import { useLibrary } from '../state/library'
 import { playerStore, usePlayer } from '../state/player'
-import { useReleases } from '../state/releases'
 import { previewId, usePreviewsVersion, type PreviewInfo } from '../state/previews'
+import { useReleases } from '../state/releases'
+import { useSession } from '../state/session'
 import { useIsPhone } from '../state/viewport'
-import { Chip, Eq3, Ib, Pb, Sym, Thumb, cx, sx } from './kit'
-import { MixHead, useMixHead } from './MixHead'
-import { Blank, PlayRound, ShuffleChip } from './pageParts'
+import { installRow, type Row } from './discoveryRow'
+import { still } from './fx'
+import { Chip, Sym, cx } from './kit'
 import { isWanted, notForMe, toggleFollow, toggleWish } from './previewFeedback'
 import { atText } from './rows'
+import { useTheme } from './theme'
 
 type Filter = 'all' | 'gap' | 'new'
 
 const why = (t: PreviewInfo) => (t.kind === 'gap' ? 'One of your artists' : t.because.length ? `Like ${t.because.join(' and ')}` : 'New to you')
-const mondayText = (ms: number) => (ms - Date.now() < 86_400_000 ? atText(ms) : `on ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'long' })} at 06:00`)
+const nextText = (ms: number) => `new songs ${ms - Date.now() < 86_400_000 ? atText(ms) : `on ${new Date(ms).toLocaleDateString('en-GB', { weekday: 'long' })}`}`
+/** The song that was in the middle, to find it there again on coming back. */
+let last = ''
 
-export function DiscoveryPage({ c, mix }: { c: Catalogue; mix: DiscoveryMix | null }) {
-  const phone = useIsPhone()
-  const toast = useToast()
-  const p = usePlayer()
+function useOnline() {
+  return useSyncExternalStore(
+    (l) => {
+      window.addEventListener('online', l)
+      window.addEventListener('offline', l)
+      return () => {
+        window.removeEventListener('online', l)
+        window.removeEventListener('offline', l)
+      }
+    },
+    () => navigator.onLine,
+  )
+}
+
+export function DiscoveryPage() {
+  const { data } = useLibrary()
+  const session = useSession()
+  const online = useOnline()
   const d = useDiscovery()
   usePreviewsVersion()
   useReleases() // who is followed, who isn't for you
-  const [filter, setFilter] = useState<Filter>('all')
-  const offline = !navigator.onLine
-  const m: DiscoveryMix = mix ?? { id: DISC_ID, kind: 'disc', title: 'Discovery', sub: '', why: '', hue: 0, coverAlbums: [], trackIds: [], newCount: 0, week: discWeek(Date.now()), tracks: [] }
-  const all = m.tracks.filter((t) => !isNotForMe(t.artistDz))
-  const gaps = all.filter((t) => t.kind === 'gap').length
-  const shown = filter === 'all' ? all : all.filter((t) => t.kind === filter)
-  const wait = !mix || offline
+  const mix = discoveryMix()
+  const ready = !!data && !!mix
+  useEffect(() => {
+    if (!ready && online) void ensureDiscovery()
+  }, [ready, online, session.status, data])
 
-  const current = p.index >= 0 && p.context?.kind === 'mix' && p.context.id === DISC_ID
-  const playing = current && p.playing
-  const nowId = current ? p.queue[p.index] : null
-  const start = async (opts: { shuffle?: boolean; startId?: string; only?: string[] } = {}) => {
-    const only = opts.only ?? shown.map((t) => previewId(t.dz))
-    if (!only.length || !(await playDiscovery(m, { ...opts, only }))) toast.show({ text: 'There’s nothing to play here right now' })
-  }
-  const play = () => (current ? playerStore.toggle() : void start())
-  useMixHead(c, m, 'Discovery', playing, wait ? undefined : play)
-  const press = (t: PreviewInfo) => {
-    const id = previewId(t.dz)
-    if (nowId === id) return playerStore.toggle()
-    void start({ startId: id })
-  }
-  const [wh, wp] = offline
+  if (mix && online) return <Songs all={mix.tracks.filter((t) => !isNotForMe(t.artistDz))} play={(only, startId) => playDiscovery(mix, { only, startId })} next={nextText(mix.week.next)} />
+  const failed = online && !!d.error && !d.building
+  const [title, text] = !online
     ? ['Discovery needs the internet', 'The previews play from the web. The rest of your mixes work offline.']
-    : d.error && !d.building
+    : failed
       ? ['Couldn’t put Discovery together', 'Something went wrong while looking for songs. Try again in a while.']
       : ['Finding this week’s music', 'This takes a few seconds.']
-  const again = !offline && !!d.error && !d.building
   return (
-    <MixHead
-      m={m}
-      c={c}
-      title="Discovery"
-      why="Songs you don’t have, picked from what you play."
-      facts={wait ? '' : `${all.length} ${all.length === 1 ? 'preview' : 'previews'}, ${Math.round(all.length / 2)} min, new songs ${mondayText(m.week.next)}`}
-      buttons={
-        !wait && (
-          <>
-            <PlayRound on={playing} title="Discovery" onClick={play} />
-            <ShuffleChip onClick={() => void start({ shuffle: true })} />
-          </>
-        )
-      }
-    >
-      {wait ? (
-        phone ? (
-          <Blank title={wh} text={wp}>
-            {again && (
-              <Chip lead onClick={() => void ensureDiscovery()}>
-                Try again
-              </Chip>
-            )}
-          </Blank>
-        ) : (
-          <div style={sx('padding: 88px 0; text-align: center')} role="status">
-            <p style={{ margin: 0, fontSize: 28 }}>{wh}</p>
-            <p style={sx('margin: 10px 0 24px; color: var(--q); font-size: 18px')}>{wp}</p>
-            {again && (
-              <Chip className="big" onClick={() => void ensureDiscovery()}>
-                Try again
-              </Chip>
-            )}
-          </div>
-        )
-      ) : (
-        <>
-          <div className={phone ? 'pfl flt' : 'mfl flt'} role="group" aria-label="Filters" style={phone ? { marginTop: 14 } : undefined}>
-            {(
-              [
-                ['all', 'All', all.length],
-                ['gap', 'From your artists', gaps],
-                ['new', 'New artists', all.length - gaps],
-              ] as [Filter, string, number][]
-            ).map(([id, l, n]) => (
-              <Chip key={id} onClick={() => setFilter(id)} aria-pressed={filter === id}>
-                {l}
-                <span style={{ opacity: 0.7 }}>{n}</span>
-              </Chip>
-            ))}
-          </div>
-          <div style={{ marginTop: phone ? 18 : 14 }}>{shown.map((t, i) => (
-              <Row key={t.dz} t={t} n={i + 1} current={nowId === previewId(t.dz)} playing={playing} onPlay={() => press(t)} />
-            ))}</div>
-        </>
-      )}
-    </MixHead>
+    <section className="dsp" aria-label="Discovery">
+      <div className="dsn" role="status">
+        <p>{title}</p>
+        <p>{text}</p>
+        {failed && <Chip onClick={() => void ensureDiscovery()}>Try again</Chip>}
+      </div>
+    </section>
   )
 }
-function Row({ t, n, current, playing, onPlay }: { t: PreviewInfo; n: number; current: boolean; playing: boolean; onPlay: () => void }) {
+
+/** A larger picture than the one in the lists, and the known one if there is none. */
+const large = (cover: string) => cover.replace(/\/\d+x\d+-/, '/1000x1000-')
+function Cover({ src }: { src: string }) {
+  const [url, setUrl] = useState(() => large(src))
+  return <img src={url} alt="" draggable={false} decoding="async" onError={() => url !== src && setUrl(src)} />
+}
+
+function Songs({ all, play, next }: { all: PreviewInfo[]; play: (only: string[], startId: string) => Promise<boolean>; next: string }) {
   const phone = useIsPhone()
   const toast = useToast()
-  const now = current && playing
-  const isNew = t.kind === 'new'
-  const wanted = isWanted(t)
-  const target = { kind: 'preview' as const, dz: t.dz }
-  const g = useTrackGesture({ enabled: isNew, exclude: '.pb', onHold: () => actions.menu(target) })
-  const wantText = `${wanted ? 'Remove from your wishlist, ' : 'Want it, '}${t.title}`
-  const wantIcon = wanted ? 'bookmark_added-fill' : 'bookmark_add'
-  const go = <button type="button" className="sgo" onClick={onPlay} aria-label={`Preview ${t.title}`} />
+  const theme = useTheme()
+  const p = usePlayer()
+  const [filter, setFilter] = useState<Filter>('all')
+  const [middle, setMiddle] = useState(0)
+  const [starting, setStarting] = useState('')
+  const gaps = all.filter((t) => t.kind === 'gap').length
+  const shown = filter === 'all' ? all : all.filter((t) => t.kind === filter)
+  const ids = shown.map((t) => previewId(t.dz))
+  const list = ids.join()
 
-  if (phone)
-    return (
-      <div className={cx('srow psr', current && 'cur')} onPointerDown={g.down} onPointerMove={g.move} onPointerUp={g.end} onPointerCancel={g.end} onClickCapture={g.clickCapture} onContextMenu={(e) => e.preventDefault()}>
-        {go}
-        {t.cover ? (
-          <span className="pcv">
-            <Thumb pic={{ src: t.cover }} />
-            {now && (
-              <i>
-                <Eq3 />
-              </i>
-            )}
-          </span>
-        ) : (
-          <span className="pcv ndot">{now ? <Eq3 /> : <Sym name="music_note" size={22} />}</span>
-        )}
-        <span className="ptx">
-          <span className="el st">{t.title}</span>
-          <span className="el ss">
-            {t.artist}
-            {`, ${isNew ? why(t).charAt(0).toLowerCase() + why(t).slice(1) : 'one of yours'}`}
-          </span>
-        </span>
-        <Pb label={wantText} icon={wantIcon} fx="pop" on={wanted} onClick={() => toggleWish(toast, t)} style={{ color: wanted ? 'var(--blue)' : 'inherit' }} />
-        {isNew ? <Pb label={`More for ${t.title}`} icon="more_vert" size={22} onClick={(e) => actions.menu(target, e.currentTarget)} /> : <span style={{ width: 40, flex: 'none' }} />}
-      </div>
-    )
-  const following = isFollowed(t.artistDz)
+  const current = p.index >= 0 && p.context?.kind === 'mix' && p.context.id === DISC_ID
+  const playing = current && (p.playing || p.buffering)
+  const nowId = current ? p.queue[p.index] : ''
+  const at = Math.min(middle, shown.length - 1)
+  const t: PreviewInfo | undefined = shown[at]
+
+  const start = async (id: string) => {
+    setStarting(id)
+    const ok = await play(ids, id)
+    setStarting('')
+    if (!ok) toast.show({ text: 'There’s nothing to play here right now' })
+  }
+  /** Moved to a song: the player goes along if Discovery is what it plays. */
+  const moved = (i: number) => {
+    const id = ids[i]
+    if (!id || !playing || id === nowId) return
+    const { queue } = playerStore.get()
+    const to = queue.indexOf(id)
+    // another filter: what plays is what is shown
+    if (to >= 0 && queue.every((x) => ids.includes(x))) playerStore.jump(to)
+    else void start(id)
+  }
+  const press = (id: string) => (id === nowId ? playerStore.toggle() : void start(id))
+
+  const root = useRef<HTMLElement>(null)
+  const row = useRef<Row | null>(null)
+  const live = useRef({ covers: [] as (string | null)[], playing, light: theme === 'light', moved, ids })
+  live.current = { covers: shown.map((x) => x.cover), playing, light: theme === 'light', moved, ids }
+  const some = shown.length > 0
+  useLayoutEffect(() => {
+    if (!some || !root.current) return
+    const r = installRow(root.current, {
+      covers: () => live.current.covers,
+      playing: () => live.current.playing,
+      light: () => live.current.light,
+      onMid: (i) => {
+        last = live.current.ids[i] ?? last
+        setMiddle(i)
+      },
+      onGo: (i) => live.current.moved(i),
+    })
+    row.current = r
+    return () => {
+      row.current = null
+      r.destroy()
+    }
+  }, [some])
+  // other songs (a filter, one that isn't for him): the one in the middle stays there
+  const opened = useRef(false)
+  useLayoutEffect(() => {
+    if (!row.current) return void (opened.current = false)
+    const want = [opened.current ? last : nowId, last, nowId].map((x) => (x ? ids.indexOf(x) : -1)).find((i) => i >= 0)
+    opened.current = true
+    row.current.put(want ?? Math.min(Math.max(0, middle), ids.length - 1))
+  }, [list, some]) // eslint-disable-line react-hooks/exhaustive-deps
+  // the player went on to another one
+  useEffect(() => {
+    const i = nowId ? live.current.ids.indexOf(nowId) : -1
+    if (i >= 0) row.current?.follow(i)
+  }, [nowId])
+  useEffect(() => row.current?.wake(), [playing, theme, some])
+  // the arrow keys, wherever the focus is, unless something else uses them
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+      if (!by || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || (e.target as Element).closest?.('input, textarea, select, [role=slider], [role=menu], [role=dialog]') || document.querySelector('.fp.on, .dscrim')) return
+      e.preventDefault()
+      row.current?.step(by)
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  }, [])
+
+  const want = () => {
+    if (!t) return
+    // the button says it, so no message, except when it is there with its album
+    if (isAlbumWished(t.albumDz)) toggleWish(toast, t)
+    else setWished(t, !isWished(t.dz))
+  }
+  /** It slides away first, and then its artist is gone. */
+  const no = () => {
+    if (!t) return
+    const n = shown.length
+    const by = Array.from({ length: n }, (_, i) => i).find((i) => i && shown[(at + i) % n].artistDz !== t.artistDz)
+    if (!by) return notForMe(toast, t)
+    row.current?.step(by)
+    window.setTimeout(() => notForMe(toast, t), still() ? 0 : 470 + 60 * Math.min(4, by))
+  }
+
+  const count = `${t ? `${at + 1} of ${shown.length}, ` : ''}${t ? next : next.charAt(0).toUpperCase() + next.slice(1)}`
+  const wanted = !!t && isWanted(t)
+  const following = !!t && isFollowed(t.artistDz)
+  const filters: [Filter, string, number][] = [
+    ['all', 'All', all.length],
+    ['gap', phone ? 'Your artists' : 'From your artists', gaps],
+    ['new', 'New artists', all.length - gaps],
+  ]
   return (
-    <div className={cx('srow mdr', current && 'cur')} onContextMenu={(e) => (e.preventDefault(), isNew && actions.menu(target, e))}>
-      {go}
-      <span className="sn">
-        {now ? (
-          <Eq3 />
-        ) : (
-          <>
-            <span className="num">{n}</span>
-            <span className="tri">
-              <Sym name="play_arrow-fill" size={22} />
-            </span>
-          </>
-        )}
-      </span>
-      {t.cover ? (
-        <Thumb pic={{ src: t.cover }} style={sx('width: 48px; height: 48px; border-radius: 12px; object-fit: cover')} />
+    <section className="dsp" ref={root} aria-label="Discovery">
+      <canvas className="dsg" width={72} height={48} aria-hidden="true" />
+      <header className="dsh">
+        <h1>Discovery</h1>
+        <p>{count}</p>
+        <div className="flt" role="group" aria-label="Filters">
+          {filters.map(([id, label, n]) => (
+            <Chip key={id} onClick={() => setFilter(id)} aria-pressed={filter === id}>
+              {label}
+              <span className="dsm">{n}</span>
+            </Chip>
+          ))}
+        </div>
+      </header>
+      {t ? (
+        <>
+          <div className="dss">
+            {shown.map((x, i) => {
+              const id = ids[i]
+              const mid = i === at
+              const on = playing && id === nowId
+              const far = Math.min(Math.abs(i - at), shown.length - Math.abs(i - at))
+              return (
+                <button
+                  key={x.dz}
+                  type="button"
+                  className={cx('dsc', mid && 'mid', id === nowId && !playing && 'pz', id === starting && 'bz')}
+                  tabIndex={far < 3 ? 0 : -1}
+                  aria-label={mid ? `${on ? 'Pause' : 'Play'} ${x.title} by ${x.artist}` : `Show ${x.title} by ${x.artist}`}
+                  onClick={() => {
+                    const r = row.current
+                    if (!r || r.dragged()) return
+                    const by = r.from(i)
+                    if (by) r.step(by)
+                    else press(id)
+                  }}
+                >
+                  {x.cover && far < 6 ? <Cover src={x.cover} /> : !x.cover && <Sym name="music_note" size={96} className="dso" />}
+                  <i>
+                    <Sym name={on ? 'pause-fill' : 'play_arrow-fill'} size={phone ? 64 : 88} />
+                  </i>
+                  <span className="dst2" aria-hidden="true">
+                    <span className="dsl">
+                      <b>{x.title}</b>
+                      <span>{x.artist}</span>
+                    </span>
+                    <em>{why(x)}</em>
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <div className="dsa">
+            {t.kind === 'new' && (
+              <Chip className="ico" onClick={no} aria-label={`Not for me, ${t.artist}`} title="Not for me">
+                <Sym name="close" />
+                <span>Not for me</span>
+              </Chip>
+            )}
+            <Chip className="dsb" onClick={want} aria-pressed={wanted} aria-label={`${wanted ? 'Remove from your wishlist' : 'Want it'}, ${t.title}`}>
+              <Sym name={wanted ? 'check' : 'bookmark'} />
+              {wanted ? 'On your wishlist' : 'Want it'}
+            </Chip>
+            {t.kind === 'new' && (
+              <Chip className="ico" onClick={() => toggleFollow(toast, t)} aria-pressed={following} aria-label={`${following ? 'Unfollow' : 'Follow'} ${t.artist}`} title={following ? 'Following' : 'Follow'}>
+                <Sym name={following ? 'person_check' : 'person_add'} />
+                <span>{following ? 'Following' : 'Follow'}</span>
+              </Chip>
+            )}
+          </div>
+          {phone && <p className="dsk">{count}</p>}
+        </>
       ) : (
-        <span className="ndot">
-          <Sym name="music_note" size={22} />
-        </span>
+        <div className="dsn">
+          <p>No songs like that this week</p>
+        </div>
       )}
-      <span style={sx('min-width: 0; line-height: 1.3')}>
-        <span className="mm-1 st" style={{ fontSize: 17 }}>
-          {t.title}
-        </span>
-        <span className="mm-1" style={sx('color: var(--q); font-size: 15px')}>
-          {t.libArtistId ? (
-            <a href={artistHref(t.libArtistId)} className="rlk" draggable={false}>
-              {t.artist}
-            </a>
-          ) : (
-            <button type="button" className="rlk" onClick={() => guest.open({ id: t.artistDz, name: t.artist })}>
-              {t.artist}
-            </button>
-          )}
-        </span>
-      </span>
-      <span className="mm-1 rq">{why(t)}</span>
-      <span className="mz">
-        <Chip className="mwt" data-fx="pop" onClick={() => toggleWish(toast, t)} aria-pressed={wanted} aria-label={wantText}>
-          <Sym name={wantIcon} size={22} />
-          {wanted ? 'Wanted' : 'Want it'}
-        </Chip>
-      </span>
-      <span className="mz">
-        {isNew && (
-          <Chip className="mwt" onClick={() => toggleFollow(toast, t)} aria-pressed={following} aria-label={`${following ? 'Unfollow' : 'Follow'} ${t.artist}`}>
-            {following ? 'Following' : 'Follow'}
-          </Chip>
-        )}
-      </span>
-      <span className="mz">{isNew && <Ib label={`Not for me, ${t.artist}`} title="Not for me" icon="thumb_down" size={22} fx={null} onClick={() => notForMe(toast, t)} />}</span>
-      <span className="rq" style={{ textAlign: 'right' }}>
-        0:30
-      </span>
-    </div>
+    </section>
   )
 }

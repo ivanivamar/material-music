@@ -294,19 +294,9 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 .ol:not(:has(legend)) { inset: 0; }
 .ecov { flex: none; }
 
-/* ── mixes and Discovery ── */
+/* ── mixes ── */
 .srow.lrw .rq { white-space: nowrap; }
 .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 28px; align-items: start; }
-.srow.mdr { grid-template-columns: 28px 48px minmax(0, 1.3fr) minmax(0, 1fr) 138px 128px 44px 52px; min-height: 68px; }
-.mz { position: relative; z-index: 1; display: grid; justify-items: start; }
-.mz .chip.mwt { min-height: 44px; padding: 0 18px; border-radius: 22px; white-space: nowrap; font-size: 16px; gap: 8px; }
-.mz .chip.mwt:has(svg) { padding: 0 16px 0 12px; }
-.mfl { display: flex; gap: 10px; margin: 40px 0 0; }
-.mfl .chip { gap: 8px; white-space: nowrap; }
-@media (max-width: 1275px) {
-  .srow.mdr { grid-template-columns: 28px 48px minmax(0, 1.2fr) minmax(0, .8fr) 138px 128px 44px; gap: 14px; }
-  .srow.mdr > .rq:last-child { display: none; }
-}
 
 /* ── Settings ── */
 .sav { overflow: hidden; }

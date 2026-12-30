@@ -56,10 +56,13 @@ export function PhoneTop({ main, title, solid, onSearch }: { main: boolean; titl
   )
 }
 
+/** Concerts is in the account sheet on the phone, so four fit. */
+const TABS = PLACES.filter((p) => p.key !== 'concerts')
+
 export function PhoneNav({ active, badges }: { active: RouteKey; badges: Partial<Record<RouteKey, number>> }) {
   return (
     <nav className="pnav" aria-label="Main">
-      {PLACES.map((t) => {
+      {TABS.map((t) => {
         const on = t.key === active
         const n = badges[t.key] ?? 0
         return (
@@ -293,7 +296,7 @@ export const Voice = ({ on }: { on: boolean }) => (
 
 /* ── Sheets ─────────────────────────────────────────── */
 
-export function PhoneSheets({ search, closeSearch }: { search: boolean; closeSearch: () => void }) {
+export function PhoneSheets({ search, closeSearch, concerts }: { search: boolean; closeSearch: () => void; /** new shows */ concerts: number }) {
   const { panel, account } = useNowPlayingUi()
   const [shown, setShown] = useState(search)
   useEffect(() => setShown(search), [search])
@@ -308,12 +311,12 @@ export function PhoneSheets({ search, closeSearch }: { search: boolean; closeSea
           <PlayerPanels />
         </>
       )}
-      {account && <AccountSheet />}
+      {account && <AccountSheet concerts={concerts} />}
     </>
   )
 }
 
-function AccountSheet() {
+function AccountSheet({ concerts }: { concerts: number }) {
   const { name, initial, songs } = useWho()
   const theme = useTheme()
   const dl = useDownloads()
@@ -331,6 +334,14 @@ function AccountSheet() {
           <span className="ss">{songCount(songs)}</span>
         </span>
       </div>
+      <MenuRow icon="confirmation_number" onClick={to('concerts')}>
+        Concerts
+        {concerts > 0 && (
+          <b className="agn" aria-label={`${concerts} new`}>
+            {concerts > 99 ? '99+' : concerts}
+          </b>
+        )}
+      </MenuRow>
       {dl.available && (
         <MenuRow icon="download" onClick={to('downloads')}>
           Downloads

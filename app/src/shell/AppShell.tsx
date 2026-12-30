@@ -485,23 +485,26 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const head = useHead()
   const aura = head && <div className="aura" style={{ color: head.col, opacity: scrolled ? 0 : theme === 'dark' ? 0.55 : 0.26 }} />
 
+  // Discovery takes the whole card, under the top bar and the player too
+  const whole = key === 'discovery'
+
   if (phone) {
-    const main = key === 'home' || key === 'search' || key === 'library' || key === 'new' || key === 'concerts'
-    const title = !scrolled ? '' : key === 'settings' ? 'Settings' : key === 'health' ? 'Library health' : key === 'downloads' ? 'Downloads' : undefined
+    const main = key === 'home' || key === 'search' || key === 'library' || key === 'discovery' || key === 'new'
+    const title = !scrolled ? '' : key === 'settings' ? 'Settings' : key === 'health' ? 'Library health' : key === 'downloads' ? 'Downloads' : key === 'concerts' ? 'Concerts' : undefined
     return (
       <div className={cx(theme, 'app phone')} ref={root}>
         <div className="glow" />
         {aura}
         <Voice on={now.intro} />
         <PhoneTop main={main} title={title} solid={scrolled} onSearch={() => setSearching(true)} />
-        <main className={cx('scr pscr', !now.track && !now.intro && 'mm-noplayer')} ref={mainRef} id="main" tabIndex={-1}>
+        <main className={cx('scr pscr', whole && 'mm-whole', !now.track && !now.intro && 'mm-noplayer')} ref={mainRef} id="main" tabIndex={-1}>
           {children}
         </main>
         <PhoneMini now={now} />
         <PhoneNav active={nav} badges={badges} />
         <PhoneFull now={now} />
         <UploadHost />
-        <PhoneSheets search={searching} closeSearch={closeSearch} />
+        <PhoneSheets search={searching} closeSearch={closeSearch} concerts={newConcerts} />
         <ActionHost />
         <ArtistPickerHost />
         <GuestHost />
@@ -519,7 +522,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
         <div className="tint" style={{ color: now.col }} />
         <Background dark={theme === 'dark'} col={now.track ? now.col : null} playing={now.on} />
         <TopBar deep={scrolled} />
-        <div className="scr fade" ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} style={{ position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 56px 190px' }}>
+        <div className={cx('scr', whole ? 'mm-whole' : 'fade')} ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} style={whole ? undefined : { position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 56px 190px' }}>
           <div className="page">{children}</div>
         </div>
         <Dock now={now} />

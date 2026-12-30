@@ -11,7 +11,6 @@ import type { Catalogue } from '../state/library'
 import type { MixPlan } from '../state/mixes'
 import { playerStore } from '../state/player'
 import { DAY_LOOK, DayDial, type FlatLook } from './DaySky'
-import { DISCOVERY_LOOK, DiscoveryDial } from './DiscoveryCover'
 import { still } from './fx'
 import { mixWho, playLabel, PlayIcon, useMix } from './homeParts'
 import { Chip, Picture, Sym, cx, type Pic } from './kit'
@@ -29,8 +28,8 @@ interface Look {
   flat?: FlatLook & { dial: ReactNode }
 }
 
-/** Day mix, what brings your own music back, the mixes by their genre, and last what you don't have. */
-const ORDER = ['day', 'redis', 'deep', 'daily', 'disc']
+/** Day mix, what brings your own music back, and the mixes by their genre. */
+const ORDER = ['day', 'redis', 'deep', 'daily']
 
 function looks(c: Catalogue, mixes: MixPlan[]): { m: MixPlan; look: Look }[] {
   const used = new Set<string>()
@@ -42,7 +41,6 @@ function looks(c: Catalogue, mixes: MixPlan[]): { m: MixPlan; look: Look }[] {
         const [name, until] = mixText(m)
         return { m, look: { short: 'Day mix', name, line: `${who.split('. ')[0].replace(/^.*?: (.)/, (_, x: string) => x.toUpperCase())}, ${until.replace(/^Day mix, /, '')}`, flat: { ...DAY_LOOK[part()], dial: <DayDial part={part()} /> } } }
       }
-      if (m.kind === 'disc') return { m, look: { short: 'Discovery', name: 'Discovery', line: who, flat: { ...DISCOVERY_LOOK, dial: <DiscoveryDial /> } } }
       // one whole cover each, and not the same one twice
       const covers = m.coverAlbums.map((id) => c.albums[id]?.cover).filter((x): x is string => !!x)
       const cover = covers.find((x) => !used.has(x)) ?? covers[0]

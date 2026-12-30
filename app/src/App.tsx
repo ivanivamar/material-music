@@ -50,6 +50,7 @@ const load = {
   ArtistPage: () => import('./mm/Artist'),
   PlaylistPage: () => import('./mm/Playlist'),
   MixPage: () => import('./mm/Mix'),
+  Discovery: () => import('./mm/Discovery'),
   NewReleases: () => import('./mm/Releases'),
   Concerts: () => import('./mm/Concerts'),
   Downloads: () => import('./mm/Downloads'),
@@ -61,6 +62,7 @@ const AlbumPage = lazy(() => load.AlbumPage().then((m) => ({ default: m.AlbumPag
 const ArtistPage = lazy(() => load.ArtistPage().then((m) => ({ default: m.ArtistPage })))
 const PlaylistPage = lazy(() => load.PlaylistPage().then((m) => ({ default: m.PlaylistPage })))
 const MixPage = lazy(() => load.MixPage().then((m) => ({ default: m.MixPage })))
+const Discovery = lazy(() => load.Discovery().then((m) => ({ default: m.DiscoveryPage })))
 const NewReleases = lazy(() => load.NewReleases().then((m) => ({ default: m.Releases })))
 const Concerts = lazy(() => load.Concerts().then((m) => ({ default: m.Concerts })))
 const Downloads = lazy(() => load.Downloads().then((m) => ({ default: m.Downloads })))
@@ -136,6 +138,8 @@ function Page({ route }: { route: Extract<Route, { kind: 'app' }> }) {
       return <PlaylistPage key={route.id} id={route.id} />
     case 'mix':
       return <MixPage key={route.id} id={route.id} />
+    case 'discovery':
+      return <Discovery />
     case 'new':
       return <NewReleases />
     case 'concerts':

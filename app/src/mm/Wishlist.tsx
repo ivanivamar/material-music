@@ -6,8 +6,8 @@ import { useEffect, useRef, useState } from 'react'
 import { formatTime, useToast } from '../components/ui'
 import { libraryArtistOf } from '../lib/deezer'
 import { openExternal } from '../pages/releases/parts'
-import { artistHref } from '../shell/routes'
-import { DISC_ID, isAlbumWished, isWished, setAlbumWished, setWished, useDiscovery, wishAlbums, wishList, type WishAlbum } from '../state/discovery'
+import { artistHref, href } from '../shell/routes'
+import { isAlbumWished, isWished, setAlbumWished, setWished, useDiscovery, wishAlbums, wishList, type WishAlbum } from '../state/discovery'
 import { albumOf, guest, songKey, type GuestArtist } from '../state/guest'
 import type { Catalogue } from '../state/library'
 import { nowPlayingStore } from '../state/nowPlaying'
@@ -117,7 +117,7 @@ export function Wishlist({ c, onClose }: { c: Catalogue; onClose: () => void }) 
           <Chip
             onClick={() => {
               onClose()
-              nowPlayingStore.closeAndGo(`#/mix/${DISC_ID}`)
+              nowPlayingStore.closeAndGo(href('discovery'))
             }}
           >
             Open Discovery

@@ -1,5 +1,5 @@
 /**
- * The desktop sidebar: the four places, your playlists (Liked songs first, making a new one beside the title) and you.
+ * The desktop sidebar: the five places, your playlists (Liked songs first, making a new one beside the title) and you.
  * It folds to a rail. A playlist takes songs dropped on it, can be dragged to a new place, and opens its
  * menu on right-click.
  */
@@ -24,6 +24,7 @@ const REORDER_MIME = 'application/x-material-music-playlist-order'
 export const PLACES: { key: RouteKey; label: string; icon: string }[] = [
   { key: 'home', label: 'Home', icon: 'home' },
   { key: 'library', label: 'Library', icon: 'library_music' },
+  { key: 'discovery', label: 'Discovery', icon: 'explore' },
   { key: 'new', label: 'Releases', icon: 'album' },
   { key: 'concerts', label: 'Concerts', icon: 'confirmation_number' },
 ]

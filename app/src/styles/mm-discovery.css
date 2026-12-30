@@ -1,0 +1,73 @@
+/* Discovery, a page of its own: the song in the middle fills the page with its light. mm/discoveryRow.ts places the covers and paints the light. */
+.app .mm-whole{position:absolute;inset:0;z-index:1;padding:0;overflow:hidden;-webkit-mask-image:none;mask-image:none}
+.mm-whole>.page{max-width:none}
+.dsp{position:absolute;inset:0;z-index:1;overflow:clip;background:var(--bg);container-type:size;--ds:clamp(200px,calc(100cqh - 184px),760px);display:flex;flex-direction:column;align-items:center;padding:76px 0 150px;box-sizing:border-box;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.dsg{position:absolute;left:-5%;top:-5%;width:110%;height:110%;opacity:.85}
+.light .dsg{opacity:.95}
+.dsh{position:relative;z-index:3;align-self:stretch;flex:none;height:56px;margin-top:4px;padding:0 40px;display:flex;align-items:center;gap:16px}
+.dsh h1{margin:0;font-size:32px;font-weight:400;letter-spacing:-.02em}
+.dsh p{margin:4px 0 0;flex:1;color:var(--q);font-size:17px}
+.dsh .chip{gap:8px;white-space:nowrap}
+.dsm{opacity:.7}
+.dss{position:relative;flex:1;min-height:var(--ds);align-self:stretch;cursor:grab}
+.dss:active{cursor:grabbing}
+.dsc{position:absolute;left:50%;top:50%;width:var(--ds);height:var(--ds);margin:calc(var(--ds)/-2);padding:0;border:0;background:#17181d;border-radius:40px;overflow:hidden;cursor:pointer;visibility:hidden}
+.dsc img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.dsc>i{position:absolute;inset:0;display:grid;place-items:center;color:#fff;background:rgba(0,0,0,.34);opacity:0;transition:opacity .2s}
+.mm-desk .dsc.mid:hover>i,.dsc.mid:focus-visible>i,.dsc.mid.pz>i{opacity:1}
+.dst2{position:absolute;left:0;right:0;bottom:0;padding:120px 32px 26px;box-sizing:border-box;text-align:left;color:#fff;line-height:1.2;background:linear-gradient(transparent,rgba(0,0,0,.42) 42%,rgba(0,0,0,.82));opacity:0;transition:opacity .25s;pointer-events:none}
+.dsc.mid .dst2{opacity:1}
+.dst2{display:flex;align-items:flex-end;gap:24px}
+.dst2 .dsl{flex:1 1 0;min-width:0;opacity:1}
+.dsl>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dst2 b{font-size:36px;font-weight:400;letter-spacing:-.02em;padding-bottom:.06em;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.12}
+.dsl span{font-size:20px;opacity:.86}
+.dst2 em{flex:0 1 auto;max-width:44%;font-style:normal;text-align:right;text-wrap:balance;font-size:17px;line-height:1.3;opacity:.86}
+.dsc:focus-visible{outline:3px solid var(--ink);outline-offset:4px}
+.dsa{position:relative;z-index:2;flex:none;display:flex;gap:10px;margin-top:24px}
+.dsa .chip{height:56px;padding:0 24px 0 18px;border-radius:28px;font-size:17px;gap:10px;white-space:nowrap;background:color-mix(in srgb,var(--ink) 11%,transparent);color:var(--ink)}
+.dsa .chip:hover{background:color-mix(in srgb,var(--ink) 18%,transparent)}
+.dsa .dsb{min-width:206px;justify-content:center}
+.dsa .dsb[aria-pressed=true],.dsa .dsb[aria-pressed=true]:hover{background:var(--circle);color:var(--on)}
+.dsa .chip[aria-pressed=true]:not(.dsb){color:var(--blue)}
+.dsn{margin:auto;text-align:center;font-size:24px;position:relative}
+.phone .dsp{--ds:clamp(170px,min(calc(100cqh - 182px),78cqw),370px);padding:64px 0 166px}
+.phone .dsh{height:52px;padding:0 20px;justify-content:center;gap:8px}
+.phone .dsh h1,.phone .dsh p{display:none}
+.phone .dsh .chip{height:40px;padding:0 15px;font-size:15px}
+.phone .dsm{display:none}
+.phone .dsc{border-radius:36px}
+.phone .dst2{padding:72px 22px 18px}
+.phone .dst2 b{font-size:25px}
+.phone .dst2{gap:14px}
+.phone .dsl span{font-size:16px}
+.phone .dst2 em{font-size:14px}
+@container (max-height:640px){.dst2{padding:64px 20px 16px}
+.dst2 b{font-size:22px}
+.dst2{gap:12px}
+.dsl span{font-size:15px}
+.dst2 em{font-size:14px}
+.phone .dst2 em{font-size:13px}
+.phone .dst2 b{font-size:21px}}
+.phone .dsc>i{background:rgba(0,0,0,.3)}
+.phone .dsa{margin-top:18px}
+.phone .dsa .ico{width:56px;padding:0;justify-content:center}
+.phone .dsa .ico span{display:none}
+@media (max-width:350px){.phone .dsa .dsb{min-width:172px;padding:0 14px 0 10px;font-size:16px}}
+.phone .dsk{margin:12px 0 0;font-size:14px;color:var(--q);position:relative}
+.agn{margin-left:auto;min-width:24px;height:24px;padding:0 7px;box-sizing:border-box;border-radius:12px;background:var(--blue);color:#0b1020;font-size:14px;font-weight:600;display:grid;place-items:center}
+.light .agn{color:#fff}
+.dsh>.flt{display:flex;gap:16px;flex:none}
+.phone .dsh>.flt{gap:8px}
+.dso{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;opacity:.3}
+.dsc.bz>i{opacity:1;animation:dsz 1s ease-in-out infinite alternate}
+@keyframes dsz{from{color:#fff}to{color:rgba(255,255,255,.35)}}
+.dsn p{margin:0}
+.dsn p+p{margin-top:10px;color:var(--q);font-size:18px}
+.dsn .chip{margin-top:24px}
+.phone .dsn{padding:0 28px}
+/* the DJ's light shows here too */
+.voice:has(~.mm-whole){z-index:2}
+/* a message would cover the three buttons: here it shows at the top */
+html:has(.mm-whole) .mm-toasts{top:84px;bottom:auto}
+html[data-phone]:has(.mm-whole):not(:has(.fp.on)) .mm-toasts{top:calc(66px + var(--sat));bottom:auto}

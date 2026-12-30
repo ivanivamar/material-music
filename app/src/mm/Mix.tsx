@@ -1,11 +1,10 @@
-/** A mix made for you: read only, made again every day. Discovery has its own page (Discovery.tsx). */
+/** A mix made for you: read only, made again every day. Discovery is a page of its own (Discovery.tsx). */
 import { useMemo, useState } from 'react'
 import { usePlayCounts } from '../components/list/listUtils'
 import { useToast } from '../components/ui'
 import { mixDay } from '../lib/mixing'
 import { go, playlistHref } from '../shell/routes'
 import { nextUpdateLabel, type DayMix } from '../state/daymix'
-import { DISC_ID, type DiscoveryMix } from '../state/discovery'
 import { useDownloads } from '../state/downloads'
 import { useHistory } from '../state/history'
 import { useLibrary, type Catalogue, type Track } from '../state/library'
@@ -15,7 +14,6 @@ import { playerStore, usePlayer } from '../state/player'
 import { playlistsStore, usePlaylists } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
 import { Carousel } from './Carousel'
-import { DiscoveryPage } from './Discovery'
 import { Chip, Pb, Sym, sx } from './kit'
 import { MixCard, mixText, useTodayMixes } from './mixCards'
 import { MixHead, useMixHead } from './MixHead'
@@ -26,7 +24,6 @@ export function MixPage({ id }: { id: string }) {
   const { data } = useLibrary()
   const { set } = useTodayMixes()
   if (!data) return null
-  if (id === DISC_ID) return <DiscoveryPage c={data} mix={(set?.items.find((m) => m.id === id) as DiscoveryMix | undefined) ?? null} />
   if (!set) return <Blank title="Making your mixes" text="This takes a moment." />
   const mix = set.items.find((m) => m.id === id)
   return mix ? <View c={data} m={mix} /> : <Gone c={data} set={set} />

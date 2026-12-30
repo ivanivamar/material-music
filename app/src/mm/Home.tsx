@@ -118,7 +118,9 @@ export function Home() {
   const genres = useGenres()
   const dj = useDj()
   const today = useMixSet([data, history.plays, genres.doc, dj.doc.songPenalties, mixDay(now).key])
-  const mixes = useMadeForYou(today, now).set
+  // Discovery is a page of its own
+  const made = useMadeForYou(today, now).set
+  const mixes = made && { ...made, items: made.items.filter((m) => m.kind !== 'disc') }
   const picks = usePicks(data, now)
 
   useEffect(() => {
