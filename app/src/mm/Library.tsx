@@ -15,16 +15,10 @@ import { LIKED_ID, usePlaylists } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
 import { RELEASE_LABEL, albumInfos, allAlbums, allTracks, artistsByName, byName, sortAlbums, sortTracks, type AlbumSort, type SongSort } from '../state/views'
 import { Card, Sym, sx, Chip } from './kit'
+import { LibraryTabs } from './LibraryTabs'
 import { artPic, coverPic, playlistPic } from './pics'
 import { AlbumName, ArtistNames, RowHead, SongRow, SortChip, albumsN, qualityWord, shortAgo, songsN } from './rows'
 
-const TABS: [LibraryTab, string][] = [
-  ['all', 'All'],
-  ['albums', 'Albums'],
-  ['artists', 'Artists'],
-  ['playlists', 'Playlists'],
-  ['songs', 'Songs'],
-]
 const ADDED = { value: 'added', label: 'Recently added' }
 const NAME = { value: 'name', label: 'A–Z' }
 const SORTS: Record<LibraryTab, { value: string; label: string }[]> = {
@@ -82,16 +76,7 @@ export function Library({ tab: routeTab }: { tab: LibraryTab | null }) {
     libraryPrefs.set({ tab: t })
     go(libraryHref(t))
   }
-  const tabs = (
-    <div className="ltp" role="tablist" aria-label="What to show">
-      {TABS.map(([k, l]) => (
-        <Chip key={k} className={k === tab ? 'on' : ''} role="tab" aria-selected={k === tab} onClick={() => setTab(k)}>
-          {l}
-          {!phone && counts[k] && <span>{counts[k]}</span>}
-        </Chip>
-      ))}
-    </div>
-  )
+  const tabs = <LibraryTabs c={data} tab={tab} counts={counts} onTab={setTab} />
   const sorter = (
     <SortChip
       label="Sort by"
