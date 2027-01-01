@@ -14,7 +14,6 @@ import { nowPlayingStore } from '../state/nowPlaying'
 import { isIntroId, playerStore, usePlayer } from '../state/player'
 import { albumOf, trackOf } from '../state/previews'
 import { useRecap } from '../state/recap'
-import { shape } from './DaySky'
 import { MIXED, toggleType } from './djPick'
 import { H2, Panel, close, useResize } from './Panel'
 import { DjLine } from './playing'
@@ -85,19 +84,10 @@ const Bars = () => (
   </span>
 )
 
-const SHAPE = shape(45, [12, 0.035])
-/** The shape of the year's picture (TopPics.tsx), behind the DJ's bars. */
-export const RecapShape = () => (
-  <svg className="rcsh" viewBox="-50 -50 100 100" fill="currentColor" aria-hidden="true">
-    <path d={SHAPE} />
-  </svg>
-)
-
 function RecapCard({ year, onClick }: { year: number; onClick: () => void }) {
   return (
     <button type="button" className="rccd" onClick={onClick}>
       <span className="rcm" aria-hidden="true">
-        <RecapShape />
         <b />
         <b />
         <b />

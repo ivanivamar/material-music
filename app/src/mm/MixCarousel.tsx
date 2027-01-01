@@ -4,22 +4,19 @@
  * Play. The arrows are part of the large card and travel with it; where they are pressed (.qha) stays still, so several
  * quick presses in a row work. Drag it, swipe it, or use a trackpad or the arrow keys.
  */
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { px } from '../design/scale'
-import { partOfHour } from '../lib/daymix'
 import { leadText } from '../lib/topLists'
 import type { Catalogue } from '../state/library'
 import type { MixPlan } from '../state/mixes'
 import { playerStore } from '../state/player'
-import { DAY_LOOK, DayDial, type FlatLook } from './DaySky'
 import { still } from './fx'
 import { mixWho, playLabel, PlayIcon, useMix } from './homeParts'
 import { Chip, Picture, Sym, cx, type Pic } from './kit'
+import { mixArt, mixArtVars, MixSymbol } from './MixArt'
 import { mixText } from './mixCards'
-import { coverPic } from './pics'
-import { TopDial, topLook } from './TopPics'
-
-const part = () => partOfHour(new Date().getHours())
+import type { MixArtId } from './mixSymbols'
+import { coverPic, homeCovers, homeOrder } from './pics'
 
 interface Look {
   /** the name on the small card, and the one on the large */
@@ -27,30 +24,23 @@ interface Look {
   name: string
   line: string
   pic?: Pic
-  flat?: FlatLook & { dial: ReactNode }
+  /** a drawn one, instead of a cover */
+  art?: MixArtId
 }
 
-/** Day mix, the month and the year, what brings your own music back, and the mixes by their genre. */
-const ORDER = ['day', 'month', 'year', 'redis', 'deep', 'daily']
-
 function looks(c: Catalogue, mixes: MixPlan[]): { m: MixPlan; look: Look }[] {
-  const used = new Set<string>()
-  return [...mixes]
-    .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
-    .map((m) => {
-      if (m.top) return { m, look: { short: m.title, name: m.title, line: leadText(m.top, c.tracks[m.trackIds[0]]?.title ?? ''), flat: { ...topLook(m.top), dial: <TopDial l={m.top} /> } } }
-      const who = mixWho(c, m)
-      if (m.kind === 'day') {
-        const [name, until] = mixText(m)
-        return { m, look: { short: 'Day mix', name, line: `${who.split('. ')[0].replace(/^.*?: (.)/, (_, x: string) => x.toUpperCase())}, ${until.replace(/^Day mix, /, '')}`, flat: { ...DAY_LOOK[part()], dial: <DayDial part={part()} /> } } }
-      }
-      // one whole cover each, and not the same one twice
-      const covers = m.coverAlbums.map((id) => c.albums[id]?.cover).filter((x): x is string => !!x)
-      const cover = covers.find((x) => !used.has(x)) ?? covers[0]
-      if (cover) used.add(cover)
-      const name = m.kind === 'daily' ? m.title.split(' · ')[0] : m.title
-      return { m, look: { short: name, name, line: who, pic: coverPic(cover) } }
-    })
+  const covers = homeCovers(c, mixes)
+  return homeOrder(mixes).map((m) => {
+    const art = mixArt(m) ?? undefined
+    if (m.top) return { m, look: { short: m.title, name: m.title, line: leadText(m.top, c.tracks[m.trackIds[0]]?.title ?? ''), art } }
+    const who = mixWho(c, m)
+    if (m.kind === 'day') {
+      const [name, until] = mixText(m)
+      return { m, look: { short: 'Day mix', name, line: `${who.split('. ')[0].replace(/^.*?: (.)/, (_, x: string) => x.toUpperCase())}, ${until.replace(/^Day mix, /, '')}`, art } }
+    }
+    const name = m.kind === 'daily' ? m.title.split(' · ')[0] : m.title
+    return { m, look: { short: name, name, line: who, art, pic: coverPic(covers.get(m.id)) } }
+  })
 }
 
 const Arrows = () => (
@@ -66,10 +56,10 @@ const Arrows = () => (
 
 function MixSlide({ m, look, on, onShow }: { m: MixPlan; look: Look; on: boolean; onShow: () => void }) {
   const { live, play, open, menu } = useMix(m)
-  const { flat } = look
+  const { art } = look
   return (
-    <div className={cx('qhv', on && 'on', flat && 'fl')} style={flat && { background: flat.bg, color: flat.dark }} onContextMenu={menu}>
-      {flat ? <span className="qhi">{flat.dial}</span> : <Picture pic={look.pic!} r="0" className="qhi" />}
+    <div className={cx('qhv', on && 'on', art && 'fl')} style={art && mixArtVars(art)} onContextMenu={menu}>
+      {art ? <span className="qhi"><MixSymbol id={art} /></span> : <Picture pic={look.pic!} r="0" className="qhi" />}
       <button type="button" className="qhk" aria-label={`Show ${look.short}`} inert={on} onClick={onShow} />
       <span className="qhn" aria-hidden="true">
         {look.short}
@@ -136,10 +126,12 @@ function draw(row: HTMLElement, at: number): number {
     s.setProperty('--op', words.toFixed(3))
     s.setProperty('--cl', (Math.max(0, 1 - words * 2) * Math.min(1, Math.max(0, (v - 80) / 36))).toFixed(3))
     s.setProperty('--tw', `${Math.round(large - 2 * edge)}px`)
+    // a narrow card has smaller letters, so that Hidden gems fits
+    s.setProperty('--nf', `${Math.min(w >= 1240 ? 21 : 18, Math.max(15, v * 0.125)).toFixed(1)}px`)
     if (!el.classList.contains('fl')) return
-    // the words keep clear of the shape
+    // the words keep clear of the symbol
     s.setProperty('--tf', `${Math.round(large - edge - (phone ? 22 : (Math.min(h * 0.46, large * 0.33) + 26 + 14)))}px`)
-    // a drawn one: its shape is in the middle of a small card and at the top right of the large one
+    // a drawn one: its symbol is in the middle of a small card and at the top right of the large one
     const g = el.querySelector<HTMLElement>('.qhi')!.style
     const big = phone ? 118 : Math.min(h * 0.46, large * 0.33)
     const small = Math.min(v * 0.82, 220, h * 0.56)

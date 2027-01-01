@@ -7,7 +7,7 @@
  *   mixDay()        the mix day: mixes refresh at 06:00 local time, and only see plays from before
  *                   that moment — so a mix doesn't change while you play it, and the PC and the
  *                   phone (same catalogue + synced history) get the same songs without syncing them
- *   buildMixSet()   Daily Mixes (genre clusters), Deep cuts, Rediscover — seeded by (day, mix id)
+ *   buildMixSet()   Daily Mixes (genre clusters), Hidden gems, Rediscover — seeded by (day, mix id)
  *   radioProfile()  what a radio is about (seed artist / song / album)
  *   radioBatch()    the next picks of a radio run
  *   flowOrder()     long-list ordering: drift between neighbours, never the same artist twice in a row
@@ -439,7 +439,7 @@ function deepCuts(input: MixInput): MixPlan | null {
   return {
     id: 'deepcuts',
     kind: 'deep',
-    title: 'Deep cuts',
+    title: 'Hidden gems',
     sub: `Never played, from ${artists.join(', ')}…`,
     why: top.byPlays ? "Songs you've never played, from the artists you play most" : "Songs you've never played, from the artists with the most albums",
     hue: DEEP_HUE,

@@ -1,13 +1,11 @@
 /** Pictures for the design's cards: covers, artist photos, playlist mosaics and the drawn mix covers. */
-import { partOfHour } from '../lib/daymix'
 import { playlistInfo } from '../state/playlistViews'
 import { LIKED_ID, type Playlist } from '../state/playlists'
 import type { Artist, Catalogue } from '../state/library'
 import type { MixPlan } from '../state/mixes'
-import { DaySky } from './DaySky'
 import { DiscoveryCover } from './DiscoveryCover'
 import { Sym, type Pic } from './kit'
-import { TopCover } from './TopPics'
+import { mixArt, MixPicture } from './MixArt'
 
 export const coverPic = (cover: string | null | undefined): Pic => ({ fileId: cover, icon: 'album' })
 
@@ -33,9 +31,27 @@ export function playlistPic(c: Catalogue, p: Playlist): Pic {
 }
 
 export function mixPic(c: Catalogue, m: MixPlan): Pic {
-  if (m.kind === 'day') return { node: <DaySky part={partOfHour(new Date().getHours())} /> }
-  if (m.top) return { node: <TopCover l={m.top} /> }
+  const art = mixArt(m)
+  if (art) return { node: <MixPicture id={art} /> }
   if (m.kind === 'disc') return { node: <span className="mm-drawn"><DiscoveryCover /></span> }
   const covers = m.coverAlbums.map((id) => c.albums[id]?.cover).filter((x): x is string => !!x)
   return { mosaic: covers, icon: 'wand_stars' }
+}
+
+/** The order of the mixes on Home: the Day mix, the month and the year, what brings your own music back, and the mixes by their genre. */
+const ORDER = ['day', 'month', 'year', 'redis', 'deep', 'daily']
+export const homeOrder = (mixes: MixPlan[]) => mixes.filter((m) => m.kind !== 'disc').sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
+
+/** The one whole cover each daily mix has on Home, never the same one twice. By mix id. */
+export function homeCovers(c: Catalogue, mixes: MixPlan[]): Map<string, string | undefined> {
+  const out = new Map<string, string | undefined>()
+  const used = new Set<string>()
+  for (const m of homeOrder(mixes)) {
+    if (mixArt(m)) continue
+    const covers = m.coverAlbums.map((id) => c.albums[id]?.cover).filter((x): x is string => !!x)
+    const cover = covers.find((x) => !used.has(x)) ?? covers[0]
+    if (cover) used.add(cover)
+    out.set(m.id, cover)
+  }
+  return out
 }

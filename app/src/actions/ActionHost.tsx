@@ -44,8 +44,9 @@ import { PSheet } from '../mm/PSheet'
 import { hint } from '../mm/hints'
 import { itemPic, itemSub, removeDownload } from '../mm/downloadParts'
 import { Picture, type Pic } from '../mm/kit'
+import { mixArt } from '../mm/MixArt'
 import { mixSaveName, mixText } from '../mm/mixCards'
-import { topLook } from '../mm/TopPics'
+import { coverPic, homeCovers, mixPic } from '../mm/pics'
 import { notForMe, toggleFollow } from '../mm/previewFeedback'
 import { withMadeForYou } from '../state/madeForYou'
 import { hideFromDayMix } from '../state/daymix'
@@ -294,12 +295,15 @@ function describe(
     }
   }
   if (t.kind === 'mix') {
-    const m = withMadeForYou(mixSet())?.items.find((x) => x.id === t.mixId)
+    const all = withMadeForYou(mixSet())?.items ?? []
+    const m = all.find((x) => x.id === t.mixId)
     if (!m) return null
+    // the same picture as where it was held: the daily mixes have one whole cover on Home and four on their page
+    const pic = t.page || mixArt(m) ? mixPic(c, m) : coverPic(homeCovers(c, all).get(m.id))
     const ids = () => m.trackIds.filter((id) => c.tracks[id])
     const [title, sub] = mixText(m)
     return {
-      head: { title, sub, art: { mix: { hue: m.top ? topLook(m.top).hue : m.hue, label: title } } },
+      head: { title, sub, art: {}, pic },
       trackIds: ids,
       quick: [
         { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },

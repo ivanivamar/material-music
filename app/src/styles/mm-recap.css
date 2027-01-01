@@ -3,19 +3,19 @@
 .app.light { --rt: color-mix(in srgb, var(--rc) 42%, #0a0a0a); }
 
 /* its card, on top of what the DJ can play; what was first there steps back */
-.djp .rccd { position: relative; margin: 4px 16px 14px; height: 128px; padding: 0 20px 0 16px; border: 0; border-radius: 30px; background: var(--rc); color: var(--rk); font: inherit; text-align: left; display: flex; align-items: center; gap: 16px; cursor: pointer; overflow: hidden; transition: border-radius .35s cubic-bezier(.34,1.45,.5,1); }
+.djp .rccd { position: relative; margin: 4px 16px 14px; height: 128px; padding: 0 20px 0 16px; border: 0; border-radius: 30px; background: var(--gl); box-shadow: inset 0 0 0 1px var(--ge); color: var(--ink); font: inherit; text-align: left; display: flex; align-items: center; gap: 16px; cursor: pointer; overflow: hidden; transition: border-radius .35s cubic-bezier(.34,1.45,.5,1); }
 .djp .rccd:active { border-radius: 22px; }
 .djp .rccd:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
 .rccd > span:nth-child(2) { flex: 1; min-width: 0; font-size: 33px; line-height: 1.05; letter-spacing: -.025em; font-weight: 500; }
 .rccd small { display: block; margin-top: 7px; font-size: 15px; line-height: 1.3; letter-spacing: 0; font-weight: 400; }
-.rcgo { width: 60px; height: 60px; border-radius: 30px; background: var(--rk); color: var(--rc); display: grid; place-items: center; flex: none; transition: border-radius .35s cubic-bezier(.34,1.45,.5,1); }
+.rcgo { width: 60px; height: 60px; border-radius: 30px; background: var(--rc); color: var(--rk); display: grid; place-items: center; flex: none; transition: border-radius .35s cubic-bezier(.34,1.45,.5,1); }
 @media (hover: hover) {
-  .djp .rccd:hover:not(:active) { border-radius: 42px; }
+  .djp .rccd:hover:not(:active) { border-radius: 42px; background: var(--gh); }
   .rccd:hover .rcgo { border-radius: 20px; }
 }
-.rcm { position: relative; width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--rc); }
-.rcsh { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--rk); }
-.rcm b { position: relative; width: 7px; height: var(--b); border-radius: 4px; background: currentColor; animation: djb 2.6s ease-in-out infinite alternate; }
+.rcm { position: relative; width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; color: var(--rc); }
+.light .rcm { color: #c9472b; }
+.rcm b { width: 8px; height: var(--b); border-radius: 4px; background: currentColor; animation: djb 2.6s ease-in-out infinite alternate; }
 .rcm b:nth-of-type(1) { --b: 15px; animation-delay: -.4s; }
 .rcm b:nth-of-type(2) { --b: 30px; animation-delay: -1.5s; }
 .rcm b:nth-of-type(3) { --b: 42px; animation-delay: -2.3s; }
@@ -41,11 +41,10 @@
 .app.light[data-recap] .djp .dsong:not(.cur):not(.dnx) { opacity: .82; }
 .app[data-recap] .djp .dj6 button.recap[aria-pressed=true] { background: var(--rc) !important; color: var(--rk) !important; }
 .app[data-recap] .djp .dj6 button.recap[aria-pressed=true] svg { color: var(--rk) !important; }
-.app[data-recap] :is(.djm.orb, .fpo.orb) { background: var(--rc); }
-.app[data-recap] .djm b { background: var(--rk); }
-.app[data-recap] .fpo .djm b { background: var(--rc); }
-.fpo .rcsh { inset: 9%; width: 82%; height: 82%; }
-.app[data-recap] .dnx .orb { background: var(--rc); color: var(--rk); }
+.app[data-recap] :is(.djm.orb, .fpo.orb, .dnx .orb) { background: radial-gradient(52% 52% at 54% 46%, rgba(255,104,70,.72), rgba(255,104,70,.28) 50%, transparent), radial-gradient(46% 46% at 32% 66%, rgba(190,36,112,.5), transparent), #0d0e13; }
+.app.light[data-recap] :is(.djm.orb, .fpo.orb, .dnx .orb) { background: radial-gradient(52% 52% at 54% 46%, rgba(255,162,138,.8), rgba(255,162,138,.34) 50%, transparent), radial-gradient(46% 46% at 32% 66%, rgba(255,178,212,.6), transparent), #f1f1f8; color: #a5300f; }
+.app[data-recap] .djm b { background: #ffe3db; }
+.app.light[data-recap] .djm b { background: #c9472b; }
 
 .phone .djp .rccd { height: 120px; padding: 0 16px 0 12px; gap: 12px; margin-bottom: 12px; }
 .phone .rccd > span:nth-child(2) { font-size: 29px; }

@@ -13,7 +13,6 @@ import { useFixedOrder } from '../nowplaying/parts'
 import { useProgress } from '../nowplaying/player'
 import { useSync } from '../sync/playerSync'
 import { PhoneSearch } from './Search'
-import { RecapShape } from './DjPopup'
 import { DjButton } from './Dock'
 import { MenuRow, Mark, Pb, Sym, cx, usePicUrl, useGlow, Chip } from './kit'
 import { PSheet } from './PSheet'
@@ -233,7 +232,6 @@ export function PhoneFull({ now }: { now: Now }) {
               </div>
               {intro && (
                 <div className="fpo orb" aria-hidden="true">
-                  {now.recap && <RecapShape />}
                   <span className="djm">
                     <b />
                     <b />

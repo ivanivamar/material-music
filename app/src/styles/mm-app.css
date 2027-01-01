@@ -60,6 +60,14 @@ html[data-motion='reduced'] .app *, html[data-motion='reduced'] .app *::before, 
 .mm-liked, .mm-drawn { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; }
 .mm-liked > svg { width: 38%; height: 38%; }
 .mm-drawn > svg { display: block; width: 100%; height: 100%; }
+/* drawn mixes (MixArt.tsx): a flat symbol in two tones, and a glow only around it */
+.mxs { display: block; width: 100%; height: 100%; fill: var(--pale); fill-opacity: .94; }
+.mxs .soft { fill: var(--tint); fill-opacity: .5; }
+.light .mxs { fill: var(--deep); fill-opacity: .92; }
+.light .mxs .soft { fill: var(--deep); fill-opacity: .42; }
+.mxa { background: radial-gradient(46% 46% at 53% 48%, color-mix(in srgb, var(--a1) 72%, transparent), color-mix(in srgb, var(--a1) 36%, transparent) 45%, transparent), radial-gradient(46% 46% at 38% 61%, color-mix(in srgb, var(--a2) 50%, transparent), color-mix(in srgb, var(--a2) 25%, transparent) 45%, transparent), #0d0e13; }
+.light .mxa { background: radial-gradient(46% 46% at 53% 48%, color-mix(in srgb, var(--b1) 72%, transparent), color-mix(in srgb, var(--b1) 36%, transparent) 45%, transparent), radial-gradient(46% 46% at 38% 61%, color-mix(in srgb, var(--b2) 50%, transparent), color-mix(in srgb, var(--b2) 25%, transparent) 45%, transparent), #f1f1f8; }
+.mm-drawn.mxa > svg { width: 60%; height: 60%; }
 
 /* a card while its shelf is being made */
 .mm-ghost { display: block; }

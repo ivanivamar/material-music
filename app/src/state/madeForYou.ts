@@ -1,6 +1,6 @@
 /**
  * Made for you = the Day mix, the playlists of the month and of the year (1 Jan 2027) and Discovery first, then today's
- * Daily Mixes, Deep cuts and Rediscover (state/mixes.ts).
+ * Daily Mixes, Hidden gems and Rediscover (state/mixes.ts).
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { MixSet } from '../lib/mixing'

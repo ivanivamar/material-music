@@ -3,7 +3,6 @@ import { actions } from '../actions/actions'
 import { PARTS, partOfHour } from '../lib/daymix'
 import { mixDay } from '../lib/mixing'
 import { go, mixHref } from '../shell/routes'
-import { PART_HUE } from '../state/daymix'
 import { playDiscovery, type DiscoveryMix } from '../state/discovery'
 import { useDj } from '../state/dj'
 import { useGenres } from '../state/genres'
@@ -14,15 +13,15 @@ import { playMix, useMixSet, type MixPlan } from '../state/mixes'
 import { playerStore, usePlayer } from '../state/player'
 import { DISCOVERY_TINT } from './DiscoveryCover'
 import { Card } from './kit'
+import { mixArt, mixArtHue } from './MixArt'
 import { mixPic } from './pics'
-import { topLook } from './TopPics'
 
 /** The Day mix goes by its phrase, the Daily Mixes by number with their genre under it. */
 export function mixText(m: MixPlan): [string, string] {
   if (m.kind === 'day') return [m.sub, `Day mix, until ${until()}`]
   if (m.kind === 'disc') return ['Discovery', `${m.trackIds.length} previews, new on Monday`]
   if (m.kind === 'daily') return [`Daily Mix ${m.n ?? 1}`, m.title]
-  if (m.kind === 'deep') return ['Deep cuts', `${m.trackIds.length} songs you never played`]
+  if (m.kind === 'deep') return ['Hidden gems', `${m.trackIds.length} songs you never played`]
   if (m.top) return [m.title, `Playlist of the ${m.kind}, ${m.trackIds.length} songs`]
   return [m.title, m.sub]
 }
@@ -35,8 +34,8 @@ function until(): string {
 
 /** The colour of the drawn covers; the others give off their first album's. */
 export function mixTint(m: MixPlan): string | undefined {
-  if (m.kind === 'day') return `oklch(.6 .12 ${PART_HUE[partOfHour(new Date().getHours())]})`
-  if (m.top) return `oklch(.6 .12 ${topLook(m.top).hue})`
+  const art = mixArt(m)
+  if (art) return `oklch(.6 .12 ${mixArtHue(art)})`
   return m.kind === 'disc' ? DISCOVERY_TINT : undefined
 }
 

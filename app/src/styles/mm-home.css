@@ -42,7 +42,7 @@
 .hn .qhk { position: absolute; inset: 0; width: 100%; height: 100%; background: none; border-radius: 40px; transition: background-color .2s; }
 .qhv:not(.on):hover .qhk { background: rgba(255, 255, 255, .08); }
 .qhk:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
-.qhn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: absolute; left: 20px; right: 12px; bottom: 24px; font-size: 21px; line-height: 1.3; pointer-events: none; opacity: var(--cl, 1); }
+.qhn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; position: absolute; left: 20px; right: 12px; bottom: 24px; font-size: var(--nf, 21px); line-height: 1.3; pointer-events: none; opacity: var(--cl, 1); }
 .qhd { position: absolute; left: 36px; bottom: 32px; width: var(--tw, 500px); pointer-events: none; opacity: var(--op, 0); }
 .qhd b { display: block; font-size: 50px; line-height: 1.06; font-weight: 400; letter-spacing: -.028em; text-wrap: balance; }
 .qhd p { margin: 12px 0 24px; font-size: 18px; line-height: 1.4; color: #e3e5ee; text-wrap: pretty; }
@@ -64,10 +64,16 @@
 .hn .qha button { width: 60px; height: 60px; padding: 0; border-radius: 30px; background: none !important; }
 .hn .qha button > * { opacity: 0 !important; }
 .qha button:focus-visible { outline: 3px solid #fff; }
-.qhv.fl::before, .qhv.fl::after { display: none; }
-.qhv.fl > .qhi { inset: auto; }
+.qhv.fl { --mb: #0d0e13; --m1: var(--a1); --m2: var(--a2); background: var(--mb); }
+.light .qhv.fl { --mb: #f1f1f8; --m1: var(--b1); --m2: var(--b2); color: #16171c; }
+.qhv.fl::before { --gx: calc(50% + 31% * var(--op, 0)); --gy: calc(41% - 11% * var(--op, 0)); --gr: calc(120px + 50px * var(--op, 0)); z-index: -2; background: radial-gradient(circle var(--gr) at calc(var(--gx) + 12px) calc(var(--gy) - 8px), color-mix(in srgb, var(--m1) 72%, transparent), color-mix(in srgb, var(--m1) 30%, transparent) 46%, transparent), radial-gradient(circle var(--gr) at calc(var(--gx) - 46px) calc(var(--gy) + 40px), color-mix(in srgb, var(--m2) 50%, transparent), color-mix(in srgb, var(--m2) 18%, transparent) 48%, transparent); animation: mxl 14s ease-in-out infinite alternate; }
+.qhv.fl::after { z-index: 0; opacity: 1; background: none; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); pointer-events: none; }
+.light .qhv.fl::after { box-shadow: inset 0 0 0 1px rgba(30, 34, 70, .07); }
+@keyframes mxl { to { transform: translate(-8px, 7px); } }
+@media (prefers-reduced-motion: reduce) { .qhv.fl::before { animation: none; } }
+.qhv.fl > .qhi { inset: auto; z-index: -1; }
 .fl > .qhi > svg { display: block; width: 100%; height: 100%; }
-.qhv.fl .qhd p { color: inherit; }
+.qhv.fl .qhd p { color: inherit; opacity: .84; }
 .qhv.fl .qhd b { font-size: 44px; max-width: var(--tf); }
 .qhd :is(b, p) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .08em; }
 .qhd p { -webkit-line-clamp: 2; }
@@ -198,7 +204,7 @@
 .hbx { container-type: inline-size; }
 @container (max-width: 1240px) {
   .qhx { height: 380px; }
-  .qhn { font-size: 18px; left: 16px; }
+  .qhn { left: 16px; }
   .qhd { left: 28px; bottom: 26px; }
   .qha { bottom: 26px; }
   .qhd b { font-size: 42px; }
@@ -262,6 +268,7 @@
 .phone .hn h2 { font-size: 23px; }
 .phone .qhx { height: 352px; }
 .phone .qhv, .phone .hn .qhk { border-radius: 36px; }
+.phone .qhv.fl::before { --gx: calc(50% + 23% * var(--op, 0)); --gy: calc(41% - 19% * var(--op, 0)); --gr: calc(92px + 24px * var(--op, 0)); }
 .phone .qha, .phone .qhf { display: none; }
 .phone .qhd { left: 22px; bottom: 22px; }
 .phone .qhd b { font-size: 35px; }
