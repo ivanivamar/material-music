@@ -2,6 +2,7 @@
  * The ring of the DJ button (Ivan, 1 Jan 2027, after Spotify's DJ). Off: a thin ring in the logo's colours. On: thicker,
  * and its top left loosens into two strands that wave, larger and quicker with the DJ's voice. The ring itself never
  * turns, and the wave fades away round it, so it has no start or end. Paused: a plain ring again, with its tint.
+ * Under the mouse the ring fills a little, and when it is still it starts to wave, smaller than when the DJ plays.
  */
 import { useEffect, useRef } from 'react'
 import { introLevel } from '../dj/live'
@@ -38,6 +39,9 @@ export function DjRing({ live, run, recap, theme }: { live: boolean; /** it wave
     let raf = 0
     let was = 0
     let amp = 0
+    /** the mouse is on the button, and how far the ring has answered to it */
+    let hot = false
+    let near = 0
     let lit = want.current.live ? 1 : 0
     let loud = 0
     let phase = 0
@@ -50,15 +54,18 @@ export function DjRing({ live, run, recap, theme }: { live: boolean; /** it wave
       const dt = Math.min(50, now - (was || now)) / 1000
       was = now
       const k = calm ? 1 : 1 - Math.exp(-dt * 5)
-      const to = w.run ? 1 : 0
+      const to = w.run ? 1 : hot && !calm ? 0.6 : 0
       const on = w.live ? 1 : 0
+      const by = hot ? 1 : 0
       amp += (to - amp) * k
       lit += (on - lit) * k
+      near += (by - near) * (calm ? 1 : 1 - Math.exp(-dt * 9))
+      if (Math.abs(by - near) < 0.004) near = by
       if (Math.abs(to - amp) < 0.004) amp = to
       if (Math.abs(on - lit) < 0.004) lit = on
       loud += ((w.run && !calm ? level() : 0) - loud) * 0.25
       phase += calm ? 0 : dt * (2.1 + loud * 4) * amp
-      raf = (w.run && !calm) || amp !== to || lit !== on ? requestAnimationFrame(draw) : 0
+      raf = ((w.run || hot) && !calm) || amp !== to || lit !== on || near !== by ? requestAnimationFrame(draw) : 0
 
       const c = (w.recap ? RECAP : LOGO)[w.theme]
       const tall = amp * (2.9 + loud * 1.9)
@@ -75,9 +82,9 @@ export function DjRing({ live, run, recap, theme }: { live: boolean; /** it wave
         }
         g.closePath()
       }
-      if (lit > 0) {
+      if (lit + near > 0) {
         line(0, 1)
-        g.globalAlpha = 0.14 * lit
+        g.globalAlpha = 0.14 * Math.min(1, lit + near) + 0.1 * near * lit
         g.fillStyle = c[0]
         g.fill()
       }
@@ -97,7 +104,7 @@ export function DjRing({ live, run, recap, theme }: { live: boolean; /** it wave
       q.addColorStop(1, c[0])
       line(0, 1)
       g.strokeStyle = q
-      g.lineWidth = 2.1 + 0.4 * lit
+      g.lineWidth = 2.1 + 0.4 * Math.max(lit, near)
       g.stroke()
     }
     wake.current = () => {
@@ -106,7 +113,17 @@ export function DjRing({ live, run, recap, theme }: { live: boolean; /** it wave
       raf = requestAnimationFrame(draw)
     }
     wake.current()
+    const box = el.parentElement!
+    const over = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      hot = e.type === 'pointerenter'
+      wake.current?.()
+    }
+    box.addEventListener('pointerenter', over)
+    box.addEventListener('pointerleave', over)
     return () => {
+      box.removeEventListener('pointerenter', over)
+      box.removeEventListener('pointerleave', over)
       cancelAnimationFrame(raf)
       wake.current = undefined
     }

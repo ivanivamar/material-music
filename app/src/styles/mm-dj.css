@@ -60,7 +60,7 @@
 .dja { position: relative; display: block; flex: none; width: 44px; height: 44px; }
 .djr { position: absolute; left: 50%; top: 50%; width: 136.4%; height: 136.4%; transform: translate(-50%, -50%); pointer-events: none; }
 .dja .djb { position: relative; }
-.dja.live .djb, .dja.live .djb:hover { background: none !important; color: var(--ink) !important; }
+.dja .djb:hover, .dja.live .djb { background: none !important; color: var(--ink) !important; }
 
 /* the DJ in Neural Expressive: light from the top, clear glass, large type, the voice's own bars */
 .djp{--gl:rgba(255,255,255,.1);--ge:rgba(255,255,255,.13);--gh:rgba(255,255,255,.18);background:#121317!important;isolation:isolate;overflow:hidden}
