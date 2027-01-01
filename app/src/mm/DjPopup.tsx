@@ -37,6 +37,12 @@ const TOP = 6
 
 const listed = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : (a[0] ?? ''))
 const songs = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'song' : 'songs'}`
+/** the DJ's Forgotten: how long ago is long enough ("Six weeks ago"), which grows with the history */
+const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight']
+const ago = (ms: number) => {
+  const days = ms / 86_400_000
+  return days < 61 ? `${WORDS[Math.floor(days / 7)]} weeks ago` : `${WORDS[Math.min(6, Math.floor(days / 30))]} months ago`
+}
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const namesOf = (keys: string[]) => {
   const lib = djLibrary()
@@ -152,7 +158,7 @@ export function DjPanel() {
   if (live) return <Session title={view.session?.title} year={recap?.year ?? null} picked={picked} set={() => setAt('set')} genres={() => setAt('genres')} talking={isIntroId(p.queue[p.index] ?? '')} />
 
   const counts = lib ? typeCounts(lib) : null
-  const subs: Record<DjPick, string> = { any: 'Close to what you play', recap: '', never: songs(counts?.never ?? 0), forgotten: 'Six months ago', new: songs(counts?.new ?? 0) }
+  const subs: Record<DjPick, string> = { any: 'Close to what you play', recap: '', never: songs(counts?.never ?? 0), forgotten: counts?.forgotten ? ago(lib!.forgottenMs) : 'None yet', new: songs(counts?.new ?? 0) }
   const all = lib?.genres ?? []
   const name = sel.length ? capital(namesOf(sel)) : 'Anything'
   return (

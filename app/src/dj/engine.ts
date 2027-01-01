@@ -29,8 +29,9 @@
  *
  * Themes. The four session types Ivan can choose (Genre, Never played, Forgotten, New additions);
  * Endless mode (all four on) also mixes in Favourites, Decade, Artist sets, Wildcards and Liked
- * songs. Forgotten = played before, not in the last six months. History only starts on Oct 15
- * 2026, so until spring 2027 Forgotten quietly fills its sessions with never-played songs.
+ * songs. Forgotten = played before, not for a good while: half of the time there is history for,
+ * from 45 days up to six months (see `forgottenAfter`; history only starts on Oct 15 2026, so it
+ * reaches six months in October 2027). With too few of those it borrows never-played songs.
  * Sub-themes (an era or a genre inside Never played etc.) and the DJ's own genre picks need a few
  * artists: a one-artist genre or decade once turned a whole session into that artist.
  *
@@ -55,6 +56,10 @@ export const DJ_TYPES: DjType[] = ['genre', 'never', 'forgotten', 'new']
 
 const DAY = 86_400_000
 export const FORGOTTEN_MS = 182 * DAY
+/** the shortest time not heard that counts as forgotten, while history is young */
+export const FORGOTTEN_LEAST = 45 * DAY
+/** How long a song must not have been played to be forgotten, by when the first play was (ms, 0 = none). */
+export const forgottenAfter = (firstPlay: number, now: number) => (firstPlay ? Math.max(FORGOTTEN_LEAST, Math.min(FORGOTTEN_MS, (now - firstPlay) / 2)) : FORGOTTEN_MS)
 export const NEW_DAYS = 30
 const RECENT_MS = 3 * DAY
 /** a liked song not heard for this long is a "forgotten heart" (Liked songs sessions dig these up first) */
@@ -170,6 +175,8 @@ export interface DjLibrary {
   /** genre key → keys that share albums with it, most shared first */
   neighbours: Map<string, string[]>
   now: number
+  /** not heard for this long = forgotten (ms, see forgottenAfter) */
+  forgottenMs: number
   /** songs with at least one genre */
   withGenre: number
   /** liked songs (in the allowed set) */
@@ -214,7 +221,9 @@ function yearOf(a: { year?: number; date?: string } | undefined): number | null 
 export function buildLibrary(input: LibraryInput): DjLibrary {
   const count = new Map<string, number>()
   const last = new Map<string, number>()
+  let firstPlay = 0
   for (const p of input.plays) {
+    if (p.at > 0 && (!firstPlay || p.at * 1000 < firstPlay)) firstPlay = p.at * 1000
     count.set(p.trackId, (count.get(p.trackId) ?? 0) + 1)
     const ms = p.at * 1000
     if (ms > (last.get(p.trackId) ?? 0)) last.set(p.trackId, ms)
@@ -308,13 +317,13 @@ export function buildLibrary(input: LibraryInput): DjLibrary {
   }
   const likedCount = tracks.reduce((n, t) => n + (t.liked ? 1 : 0), 0)
   const byId = new Map([...short, ...tracks].map((t) => [t.id, t]))
-  return { tracks, byId, genres, genreByKey: new Map(genres.map((g) => [g.key, g])), neighbours, now: input.now, withGenre, likedCount, shortCount: short.length }
+  return { tracks, byId, genres, genreByKey: new Map(genres.map((g) => [g.key, g])), neighbours, now: input.now, forgottenMs: forgottenAfter(firstPlay, input.now), withGenre, likedCount, shortCount: short.length }
 }
 
 /* ── Pools ──────────────────────────────────────────── */
 
 export const isNever = (t: DjTrack) => t.plays === 0
-export const isForgotten = (t: DjTrack, now: number) => t.plays > 0 && t.last < now - FORGOTTEN_MS
+export const isForgotten = (t: DjTrack, now: number, after = FORGOTTEN_MS) => t.plays > 0 && t.last < now - after
 export const isNew = (t: DjTrack, now: number, days = NEW_DAYS) => t.addedAt > now - days * DAY
 export const isLiked = (t: DjTrack) => t.liked > 0
 
@@ -331,7 +340,7 @@ export function typeCounts(lib: DjLibrary): TypeCounts {
   let fresh = 0
   for (const t of lib.tracks) {
     if (isNever(t)) never++
-    else if (isForgotten(t, lib.now)) forgotten++
+    else if (isForgotten(t, lib.now, lib.forgottenMs)) forgotten++
     if (isNew(t, lib.now)) fresh++
   }
   return { total: lib.tracks.length, never, forgotten, new: fresh }
@@ -667,15 +676,15 @@ export const KINDS: Record<ThemeKind, KindDef> = {
     usable: (p) => p.pool('never').length > 0,
     theme: (p) => narrowed(p, 'never'),
     // forgotten songs feel closest to unplayed ones, then anything played
-    fallback: (p) => [p.avail.filter((t) => isForgotten(t, p.lib.now)), played(p)],
+    fallback: (p) => [p.avail.filter((t) => isForgotten(t, p.lib.now, p.lib.forgottenMs)), played(p)],
   },
   forgotten: {
     label: 'Forgotten',
     upper: 'FORGOTTEN',
-    // while history is young it can only borrow never-played songs: rarer then
-    weight: (p) => (p.pool('forgotten').length ? 1.4 : 0.56),
+    // rarer when there are too few and it has to borrow never-played songs
+    weight: (p) => (p.pool('forgotten').length >= p.size ? 1.4 : 0.56),
     likedShare: 0.5,
-    pool: (lib, avail) => avail.filter((t) => isForgotten(t, lib.now)),
+    pool: (lib, avail) => avail.filter((t) => isForgotten(t, lib.now, lib.forgottenMs)),
     // Forgotten borrows never-played songs while history is young
     usable: (p) => p.pool('forgotten').length > 0 || p.pool('never').length > 0,
     theme: (p) => narrowed(p, 'forgotten'),
@@ -1132,6 +1141,7 @@ export function orderForFlow(songs: DjTrack[], rng: Rng): DjTrack[] {
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen']
 export const numWord = (n: number) => NUM[n] ?? String(n)
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const SEASON = ['winter', 'winter', 'spring', 'spring', 'spring', 'summer', 'summer', 'summer', 'autumn', 'autumn', 'autumn', 'winter']
 /** "2010s" in titles; the voice reads "twenty-tens"-style names poorly, so lines say "the 2010s" too */
 const decadeName = (d: number) => `${d}s`
@@ -1173,8 +1183,10 @@ function describe(theme: Theme, songs: DjTrack[], lib: DjLibrary, mode: Mode, ct
     case 'forgotten': {
       const lasts = songs.map((t) => t.last).filter(Boolean).sort((a, b) => a - b)
       if (lasts.length >= Math.ceil(songs.length / 2)) {
-        const d = new Date(lasts[Math.floor(lasts.length / 2)])
-        const when = `${SEASON[d.getMonth()]} ${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}`
+        const mid = lasts[Math.floor(lasts.length / 2)]
+        const d = new Date(mid)
+        // the month while that says enough ("back in November"), the season further back
+        const when = lib.now - mid < 150 * DAY ? MONTH[d.getMonth()] : `${SEASON[d.getMonth()]} ${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}`
         title = `Forgotten · ${when}`
         line = pick([`You played these back in ${when}, then stopped. ${start}`, `Songs you haven't heard since ${when}. ${start}`], rng)
       } else if (lasts.length) {

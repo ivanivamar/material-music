@@ -26,10 +26,13 @@ import {
   seeded,
   isNever,
   isForgotten,
+  forgottenAfter,
+  typeCounts,
   isNew,
   MIN_SIZE,
   MAX_SIZE,
   FORGOTTEN_MS,
+  FORGOTTEN_LEAST,
   type DjLibrary,
   type DjType,
   type Mode,
@@ -535,6 +538,54 @@ describe('songs that go together', () => {
     for (const { plan } of simulate(lib, mode(['never']), { runs: 60, sessions: 1 }).flat()) {
       const house = plan.songs.filter((id) => sceneOf(track(lib, id).artistId) === 'house').length
       assert.ok(house === 0 || house === plan.songs.length, `${house} of ${plan.songs.length}`)
+    }
+  })
+})
+
+/* ── Forgotten while history is young (Jan 2027) ────── */
+
+describe('forgotten grows with the history', () => {
+  test('45 days at first, half the history after that, six months at most', () => {
+    const after = (days: number) => forgottenAfter(NOW - days * DAY, NOW) / DAY
+    assert.equal(after(10), 45)
+    assert.equal(after(78), 45)
+    assert.equal(after(200), 100)
+    assert.equal(after(900), FORGOTTEN_MS / DAY)
+    assert.equal(forgottenAfter(0, NOW), FORGOTTEN_MS)
+  })
+
+  /** 24 artists; songs last played `days` ago, the first of them starting the history 78 days ago */
+  const young = (share: number) => {
+    const tracks = Array.from({ length: 480 }, (_, i) => ({ id: `y${i}`, title: `y${i}`, artist: `A${i % 24}`, artistId: `A${i % 24}`, albumId: `al${i % 48}`, track: i, duration: 200, addedAt: iso(NOW - 300 * DAY) }))
+    const albums = Object.fromEntries(Array.from({ length: 48 }, (_, i) => [`al${i}`, { id: `al${i}`, title: `al${i}`, year: 2000 }]))
+    const rng = seeded(4)
+    const plays = tracks.flatMap((t, i) => (i === 0 ? [78] : rng() < share ? [50 + rng() * 25] : rng() < 0.3 ? [rng() * 40] : []).map((d) => ({ trackId: t.id, at: (NOW - d * DAY) / 1000 })))
+    return buildLibrary({ tracks, albums, genreOf: () => ['Rock'], plays, now: NOW })
+  }
+
+  test('with eleven weeks of history it plays songs not heard for six weeks, and says the month', () => {
+    const lib = young(0.3)
+    assert.equal(lib.forgottenMs, FORGOTTEN_LEAST)
+    assert.ok(typeCounts(lib).forgotten > 50)
+    for (const { plan } of simulate(lib, mode(['forgotten']), { runs: 20, sessions: 3 }).flat()) {
+      for (const id of plan.songs) {
+        const t = track(lib, id)
+        assert.ok(t.plays > 0 && t.last < NOW - 45 * DAY)
+      }
+      assert.equal(plan.note, null)
+      assert.match(plan.title, /^Forgotten · (August|September)$/)
+      assert.match(plan.line, /August|September/)
+    }
+  })
+
+  test('only a few: they come first, the rest is never played, and it says so', () => {
+    const lib = young(0.01)
+    const few = typeCounts(lib).forgotten
+    assert.ok(few > 0 && few < MIN_SIZE)
+    for (const { plan } of simulate(lib, mode(['forgotten']), { runs: 20, sessions: 1 }).flat()) {
+      assert.ok(plan.songs.some((id) => track(lib, id).plays > 0))
+      assert.ok(plan.songs.every((id) => isNever(track(lib, id)) || isForgotten(track(lib, id), NOW, lib.forgottenMs)))
+      assert.ok(plan.note)
     }
   })
 })
