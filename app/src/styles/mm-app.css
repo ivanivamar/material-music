@@ -198,7 +198,7 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 .car { position: relative; min-width: 0; }
 .cara { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .cara { position: absolute; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0; border-radius: 22px; background: var(--pill); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); opacity: 0; pointer-events: none; transition: opacity .2s, background-color .2s; }
+  .cara { position: absolute; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0; border-radius: 22px; background: var(--pill); color: var(--ink); box-shadow: inset 0 0 0 2px var(--line); opacity: 0; pointer-events: none; transition: opacity .2s, background-color .2s, transform .35s cubic-bezier(.34,1.45,.5,1); }
   .cara:not(.on) { opacity: 0 !important; }
   .cara.on { opacity: 1; pointer-events: auto; }
   .cara.on:hover { background: var(--pillh); }
@@ -508,7 +508,7 @@ html[data-dragging-tracks] .nvh { opacity: .35; }
 .oth .ots{color:var(--q);font-size:16px}
 .oac{margin-top:18px;display:flex;gap:10px}
 .ohd{display:flex;align-items:center;min-height:44px;margin:26px 0 6px}
-.ohd h3{flex:1;margin:0;font-size:22px;font-weight:400}
+.ohd h3{flex:1;margin:0;font-size:22px;font-weight:400}.ohd h3 small{margin-left:6px;color:var(--q);font-size:16px}
 .txb{height:40px;padding:0 14px;margin-right:-14px;border-radius:20px;background:none;color:var(--blue);font-size:16px}
 .srow.orow{display:flex;gap:16px;min-height:62px;margin:0 -12px 2px;padding:0 14px 0 12px}
 .orow .sn{width:28px;flex:none}

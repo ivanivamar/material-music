@@ -26,3 +26,6 @@
 .djl{opacity:.8}
 .cara{background:rgba(52,54,65,.92)!important}
 .light .cara{background:rgba(255,255,255,.94)!important}
+/* stays solid under the mouse: the see-through hover of .ib let the covers show through the arrow */
+.cara.on:is(:hover,:active){background:rgba(78,81,95,.97)!important}
+.light .cara.on:is(:hover,:active){background:rgba(226,230,243,.98)!important}

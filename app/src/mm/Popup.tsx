@@ -28,7 +28,9 @@ export function Popup({ label, scrim, className, style, onClose, onBack, childre
     stack.push(me)
     const onTop = () => stack[stack.length - 1] === me
     const opener = document.activeElement as HTMLElement | null
-    (box.current?.querySelector<HTMLElement>('[data-first]') ?? box.current?.querySelector<HTMLElement>('.ib'))?.focus({ preventScroll: true })
+    // (one that shows: a popup with pages keeps the ones before, hidden)
+    const first = (q: string) => [...(box.current?.querySelectorAll<HTMLElement>(q) ?? [])].find((e) => e.getClientRects().length)
+    ;(first('[data-first]') ?? first('.ib'))?.focus({ preventScroll: true })
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented || !onTop()) return
       e.preventDefault()

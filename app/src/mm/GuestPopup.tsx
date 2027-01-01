@@ -3,9 +3,10 @@
  * previews. One popup with pages (state/guest.ts); a sheet on the phone. There is no player in it: the song's own row
  * shows its preview, and the lead button holds it.
  */
-import { useEffect, useRef, useState } from 'react'
+import { Activity, useEffect, useRef, useState } from 'react'
 import { formatTime, useToast } from '../components/ui'
 import { libraryArtistOf, type DzTopTrack } from '../lib/deezer'
+import { byType, kindWord } from '../lib/discography'
 import { deezerArtistSearch } from '../lib/songArtists'
 import { useFollowToggle } from '../pages/library/ArtistExtras'
 import { openExternal } from '../pages/releases/parts'
@@ -26,8 +27,6 @@ import { Popup } from './Popup'
 import { isWanted, toggleAlbumWish, toggleWish } from './previewFeedback'
 import { artPic } from './pics'
 
-const KIND = { album: 'Album', ep: 'EP', single: 'Single', compile: 'Compilation' } as const
-
 /** Deezer's picture, or the first letter. */
 export function Pic({ src, name, round }: { src?: string | null; name: string; round?: boolean }) {
   const [bad, setBad] = useState('')
@@ -47,7 +46,12 @@ export function GuestHost() {
   if (!page || !c) return null
   return (
     <Popup label={page.album?.t ?? page.artist.name} scrim className="dsheet outp" onClose={guest.close} onBack={pages.length > 1 ? guest.back : undefined} style={{ ...FORM_AT, width: 760, maxHeight: 'min(860px, calc(100% - 236px))' }}>
-      <Page key={`${pages.length}:${page.artist.id ?? page.artist.name}:${page.album?.id ?? ''}`} c={c} page={page} before={pages.at(-2)} />
+      {/* the pages before stay, hidden and with their effects off, so going back finds them as they were: scroll, rows, Show all */}
+      {pages.map((p, i) => (
+        <Activity key={`${i}:${p.artist.id ?? p.artist.name}:${p.album?.id ?? ''}`} mode={p === page ? 'visible' : 'hidden'}>
+          <Page c={c} page={p} before={pages[i - 1]} />
+        </Activity>
+      ))}
     </Popup>
   )
 }
@@ -102,7 +106,7 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
   const nobody = !!page.artist.name && !page.artist.id && who.state === 'none'
   const failed = !online || nobody || (!wait && !songs.length)
   const f = full.state === 'ok' ? full.value : null
-  const facts = f ? [KIND[f.type] ?? 'Album', f.date.slice(0, 4), `${f.tracks.length} ${f.tracks.length === 1 ? 'song' : 'songs'}`, `${Math.round(f.tracks.reduce((s, t) => s + (t.d ?? 0), 0) / 60)} min`].filter(Boolean).join(', ') : ''
+  const facts = f ? [kindWord(f), f.date.slice(0, 4), `${f.tracks.length} ${f.tracks.length === 1 ? 'song' : 'songs'}`, `${Math.round(f.tracks.reduce((s, t) => s + (t.d ?? 0), 0) / 60)} min`].filter(Boolean).join(', ') : ''
   // a release of one song is that song
   const only = f?.tracks.length === 1 ? infoOf(f.tracks[0]) : null
   const wanted = !!album && (isAlbumWished(album.id) || (!!only && isWished(only.dz)))
@@ -137,6 +141,7 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
   }
   const toPage = () => (before && !before.album && (before.artist.id === id || before.artist.name === name) ? guest.back() : guest.open({ id, name, picture }))
   const shown = album || all ? songs : songs.slice(0, 5)
+  const rows = !album && d ? byType(d.albums) : []
   const near = like.state === 'ok' ? like.value.slice(0, 12) : []
 
   return (
@@ -188,22 +193,24 @@ function Page({ c, page, before }: { c: Catalogue; page: GuestPage; before?: Gue
               ))}
               {wait && Array.from({ length: Math.max(0, 5 - shown.length) }, (_, i) => <div key={i} className="orow owt" aria-hidden="true" />)}
             </div>
-            {!album && !!d?.albums.length && (
-              <>
+            {rows.map((r) => (
+              <section key={r.title} aria-label={r.title}>
                 <div className="ohd">
-                  <h3>{d.albums.some((a) => a.type !== 'album') ? 'Albums and singles' : 'Albums'}</h3>
+                  <h3>
+                    {r.title} <small>{r.list.length}</small>
+                  </h3>
                 </div>
                 <Carousel className="oal">
-                  {d.albums.map((a) => (
+                  {r.list.map((a) => (
                     <button key={a.id} type="button" className="oa" onClick={() => guest.openAlbum({ id, name, picture }, a)}>
                       <Pic src={a.cover} name={a.t} />
                       <span className="oat">{a.t}</span>
-                      <span className="mm-1 ss">{[a.type === 'album' ? '' : KIND[a.type], a.date.slice(0, 4)].filter(Boolean).join(', ')}</span>
+                      <span className="mm-1 ss">{[r.live && a.type !== 'album' ? kindWord(a) : '', a.date.slice(0, 4)].filter(Boolean).join(', ')}</span>
                     </button>
                   ))}
                 </Carousel>
-              </>
-            )}
+              </section>
+            ))}
             {!album && near.length > 0 && (
               <>
                 <div className="ohd">
