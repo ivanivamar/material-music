@@ -296,6 +296,8 @@ html[data-dragging-tracks] .side .mm-take:is(.mm-drop, [aria-current]) > .mm-add
 
 /* ── mixes ── */
 .srow.lrw .rq { white-space: nowrap; }
+/* the playlist of the year: "64 plays, most in September" */
+.mtp .srow.lrw { grid-template-columns: 24px 28px 48px minmax(0, 1.4fr) minmax(0, 1fr) 214px 44px 60px 44px; }
 .mgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 28px; align-items: start; }
 
 /* ── Settings ── */

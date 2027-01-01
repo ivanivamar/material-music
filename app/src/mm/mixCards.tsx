@@ -15,6 +15,7 @@ import { playerStore, usePlayer } from '../state/player'
 import { DISCOVERY_TINT } from './DiscoveryCover'
 import { Card } from './kit'
 import { mixPic } from './pics'
+import { topLook } from './TopPics'
 
 /** The Day mix goes by its phrase, the Daily Mixes by number with their genre under it. */
 export function mixText(m: MixPlan): [string, string] {
@@ -22,8 +23,11 @@ export function mixText(m: MixPlan): [string, string] {
   if (m.kind === 'disc') return ['Discovery', `${m.trackIds.length} previews, new on Monday`]
   if (m.kind === 'daily') return [`Daily Mix ${m.n ?? 1}`, m.title]
   if (m.kind === 'deep') return ['Deep cuts', `${m.trackIds.length} songs you never played`]
+  if (m.top) return [m.title, `Playlist of the ${m.kind}, ${m.trackIds.length} songs`]
   return [m.title, m.sub]
 }
+/** What it is called as a playlist of yours, without a date. */
+export const mixSaveName = (m: MixPlan) => m.top?.saveAs ?? mixText(m)[0]
 function until(): string {
   const part = PARTS.find((p) => p.id === partOfHour(new Date().getHours()))!
   return `${String(part.to % 24).padStart(2, '0')}:00`
@@ -32,10 +36,11 @@ function until(): string {
 /** The colour of the drawn covers; the others give off their first album's. */
 export function mixTint(m: MixPlan): string | undefined {
   if (m.kind === 'day') return `oklch(.6 .12 ${PART_HUE[partOfHour(new Date().getHours())]})`
+  if (m.top) return `oklch(.6 .12 ${topLook(m.top).hue})`
   return m.kind === 'disc' ? DISCOVERY_TINT : undefined
 }
 
-/** Today's mixes, the Day mix and Discovery first. */
+/** Today's mixes, the Day mix, the month's, the year's and Discovery first. */
 export function useTodayMixes() {
   const { data } = useLibrary()
   const history = useHistory()

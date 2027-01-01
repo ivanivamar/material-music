@@ -1,5 +1,5 @@
 /**
- * Made for you = the Day mix + Discovery first (Ivan, Nov 2026: always the first two), then today's
+ * Made for you = the Day mix, the playlists of the month and of the year (1 Jan 2027) and Discovery first, then today's
  * Daily Mixes, Deep cuts and Rediscover (state/mixes.ts).
  */
 import { useEffect, useSyncExternalStore } from 'react'
@@ -7,14 +7,15 @@ import type { MixSet } from '../lib/mixing'
 import { dayMix, subscribeDayMix } from './daymix'
 import { discoveryMix, ensureDiscovery, useDiscovery } from './discovery'
 import { usePlaylists } from './playlists'
+import { topMixes } from './topMixes'
 
 let hiddenRev = 0
 subscribeDayMix(() => hiddenRev++)
 
-/** Today's set with the Day mix and Discovery in front (null while today's mixes compute). */
+/** Today's set with the Day mix, the month's, the year's and Discovery in front (null while today's mixes compute). */
 export function withMadeForYou(set: MixSet | null, nowMs = Date.now()): MixSet | null {
   if (!set) return null
-  const first = [dayMix(nowMs), discoveryMix(nowMs)].filter((m): m is NonNullable<typeof m> => !!m)
+  const first = [dayMix(nowMs), ...topMixes(nowMs), discoveryMix(nowMs)].filter((m): m is NonNullable<typeof m> => !!m)
   if (!first.length) return set
   return { ...set, items: [...first, ...set.items] }
 }

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { usePlayCounts } from '../components/list/listUtils'
 import { useToast } from '../components/ui'
 import { mixDay } from '../lib/mixing'
+import { playsText } from '../lib/topLists'
 import { go, playlistHref } from '../shell/routes'
 import { nextUpdateLabel, type DayMix } from '../state/daymix'
 import { useDownloads } from '../state/downloads'
@@ -15,7 +16,7 @@ import { playlistsStore, usePlaylists } from '../state/playlists'
 import { useIsPhone } from '../state/viewport'
 import { Carousel } from './Carousel'
 import { Chip, Pb, Sym, sx } from './kit'
-import { MixCard, mixText, useTodayMixes } from './mixCards'
+import { MixCard, mixSaveName, mixText, useTodayMixes } from './mixCards'
 import { MixHead, useMixHead } from './MixHead'
 import { Blank, MoreButton, PlayRound, ShuffleChip } from './pageParts'
 import { AlbumName, ArtistNames, RowHead, SongRow, atText, lengthText, midnight, songsN } from './rows'
@@ -29,7 +30,7 @@ export function MixPage({ id }: { id: string }) {
   return mix ? <View c={data} m={mix} /> : <Gone c={data} set={set} />
 }
 
-const KIND: Record<MixPlan['kind'], string> = { day: 'Day mix', disc: 'Discovery', daily: 'Daily mix', deep: 'Never played', redis: 'Loved, not lately' }
+const KIND: Record<MixPlan['kind'], string> = { day: 'Day mix', disc: 'Discovery', daily: 'Daily mix', deep: 'Never played', redis: 'Loved, not lately', month: 'Playlist of the month', year: 'Playlist of the year' }
 /** mix and the songs in it → the playlist it was saved as, while the app is open */
 const savedAs = new Map<string, string>()
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -56,15 +57,18 @@ function View({ c, m }: { c: Catalogue; m: MixPlan }) {
   const playing = current && p.playing
   const nowId = current ? p.queue[p.index] : null
   const day = m.kind === 'day' ? (m as DayMix).day : null
+  const top = m.top
   const title = mixText(m)[0]
   const play = () => (current ? playerStore.toggle() : playMix(m))
   useMixHead(c, m, title, playing, here ? play : undefined)
 
   const fresh = tracks.filter((t) => !last.has(t.id)).length
-  const next = day ? `next one at ${nextUpdateLabel(day.slot)}` : `new ${m.kind === 'daily' ? 'one' : 'ones'} ${atText(mixDay(Date.now()).next)}`
-  const facts = [KIND[m.kind], allowed ? `${here} of ${tracks.length} songs on this phone` : songsN(tracks.length), lengthText(tracks.reduce((s, t) => s + (t.duration ?? 0), 0)), fresh && m.kind !== 'deep' && m.kind !== 'redis' ? `${fresh} new to you` : '', next].filter(Boolean).join(', ')
+  const next = top ? (top.done ? `finished on ${top.lastDay}` : `changes every day until ${top.lastDay}`) : day ? `next one at ${nextUpdateLabel(day.slot)}` : `new ${m.kind === 'daily' ? 'one' : 'ones'} ${atText(mixDay(Date.now()).next)}`
+  const facts = [KIND[m.kind], allowed ? `${here} of ${tracks.length} songs on this phone` : songsN(tracks.length), lengthText(tracks.reduce((s, t) => s + (t.duration ?? 0), 0)), fresh && !top && m.kind !== 'deep' && m.kind !== 'redis' ? `${fresh} new to you` : '', next].filter(Boolean).join(', ')
 
   const why = (t: Track): [string, boolean] => {
+    // the phone has no room for the month
+    if (top) return [phone ? playsText(top, t.id).split(',')[0] : playsText(top, t.id), false]
     const at = last.get(t.id)
     if (m.kind === 'redis' && at) {
       const d = new Date(at)
@@ -81,7 +85,7 @@ function View({ c, m }: { c: Catalogue; m: MixPlan }) {
   const saved = lists.byId.has(savedAs.get(key) ?? '') ? savedAs.get(key)! : null
   const save = () => {
     if (saved) return go(playlistHref(saved))
-    const name = `${day ? `Day mix, ${cap(day.slot.weekday)} ${day.slot.label}` : title}, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
+    const name = top ? mixSaveName(m) : `${day ? `Day mix, ${cap(day.slot.weekday)} ${day.slot.label}` : title}, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`
     const pid = playlistsStore.create(name, tracks.map((t) => t.id))
     savedAs.set(key, pid)
     again((n) => n + 1)
@@ -121,8 +125,8 @@ function View({ c, m }: { c: Catalogue; m: MixPlan }) {
         </>
       }
     >
-      <div style={{ marginTop: phone ? 18 : 44 }}>
-        {!phone && <RowHead kind="lrw" cols={[[''], ['#'], [''], ['Title'], ['Album'], ['Why it’s here'], [''], ['Length', true], ['']]} />}
+      <div className={top?.kind === 'year' && !phone ? 'mtp' : undefined} style={{ marginTop: phone ? 18 : 44 }}>
+        {!phone && <RowHead kind="lrw" cols={[[''], ['#'], [''], ['Title'], ['Album'], [top ? `Plays in ${top.title}` : 'Why it’s here'], [''], ['Length', true], ['']]} />}
         {tracks.map((t, i) => {
           const off = !!allowed && !allowed.has(t.id)
           const [text, blue] = why(t)

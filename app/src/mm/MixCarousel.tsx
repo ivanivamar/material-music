@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { px } from '../design/scale'
 import { partOfHour } from '../lib/daymix'
+import { leadText } from '../lib/topLists'
 import type { Catalogue } from '../state/library'
 import type { MixPlan } from '../state/mixes'
 import { playerStore } from '../state/player'
@@ -16,6 +17,7 @@ import { mixWho, playLabel, PlayIcon, useMix } from './homeParts'
 import { Chip, Picture, Sym, cx, type Pic } from './kit'
 import { mixText } from './mixCards'
 import { coverPic } from './pics'
+import { TopDial, topLook } from './TopPics'
 
 const part = () => partOfHour(new Date().getHours())
 
@@ -28,14 +30,15 @@ interface Look {
   flat?: FlatLook & { dial: ReactNode }
 }
 
-/** Day mix, what brings your own music back, and the mixes by their genre. */
-const ORDER = ['day', 'redis', 'deep', 'daily']
+/** Day mix, the month and the year, what brings your own music back, and the mixes by their genre. */
+const ORDER = ['day', 'month', 'year', 'redis', 'deep', 'daily']
 
 function looks(c: Catalogue, mixes: MixPlan[]): { m: MixPlan; look: Look }[] {
   const used = new Set<string>()
   return [...mixes]
     .sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
     .map((m) => {
+      if (m.top) return { m, look: { short: m.title, name: m.title, line: leadText(m.top, c.tracks[m.trackIds[0]]?.title ?? ''), flat: { ...topLook(m.top), dial: <TopDial l={m.top} /> } } }
       const who = mixWho(c, m)
       if (m.kind === 'day') {
         const [name, until] = mixText(m)

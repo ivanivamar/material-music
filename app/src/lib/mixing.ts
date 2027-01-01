@@ -12,6 +12,7 @@
  *   radioBatch()    the next picks of a radio run
  *   flowOrder()     long-list ordering: drift between neighbours, never the same artist twice in a row
  */
+import type { TopList } from './topLists.ts'
 import { genreFit, genreTiers, seeded, STRONG_FIT, type DjLibrary, type DjTrack, type Rng } from '../dj/engine.ts'
 
 const DAY = 86_400_000
@@ -213,7 +214,7 @@ export function historyLevel(totalPlays: number, historyStart: number, now: numb
 /* ── Mixes ──────────────────────────────────────────── */
 
 /** day: the Day mix (lib/daymix.ts); disc: Discovery (previews, state/discovery.ts) */
-export type MixKind = 'daily' | 'deep' | 'redis' | 'day' | 'disc'
+export type MixKind = 'daily' | 'deep' | 'redis' | 'day' | 'disc' | 'month' | 'year'
 
 export interface MixPlan {
   /** `daily-<seed genre>`, `deepcuts`, `rediscover` */
@@ -233,6 +234,8 @@ export interface MixPlan {
   newCount: number
   /** genre keys (Daily) */
   genres?: string[]
+  /** the playlist of the month and of the year: what it counts */
+  top?: TopList
 }
 
 export interface MixSet {

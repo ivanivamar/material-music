@@ -44,7 +44,8 @@ import { PSheet } from '../mm/PSheet'
 import { hint } from '../mm/hints'
 import { itemPic, itemSub, removeDownload } from '../mm/downloadParts'
 import { Picture, type Pic } from '../mm/kit'
-import { mixText } from '../mm/mixCards'
+import { mixSaveName, mixText } from '../mm/mixCards'
+import { topLook } from '../mm/TopPics'
 import { notForMe, toggleFollow } from '../mm/previewFeedback'
 import { withMadeForYou } from '../state/madeForYou'
 import { hideFromDayMix } from '../state/daymix'
@@ -298,7 +299,7 @@ function describe(
     const ids = () => m.trackIds.filter((id) => c.tracks[id])
     const [title, sub] = mixText(m)
     return {
-      head: { title, sub, art: { mix: { hue: m.hue, label: title } } },
+      head: { title, sub, art: { mix: { hue: m.top ? topLook(m.top).hue : m.hue, label: title } } },
       trackIds: ids,
       quick: [
         { icon: 'playlist_play', label: 'Play next', run: () => queueTracks(toast, ids(), true) },
@@ -306,7 +307,7 @@ function describe(
         ...(t.page ? [] : [{ icon: 'shuffle' as const, label: 'Shuffle', run: () => playMix(m, { shuffle: true }) }]),
       ],
       items: [
-        ...(t.page ? [] : [{ icon: 'playlist_add' as const, label: 'Save as playlist', run: () => createPlaylist(toast, title, ids(), false) }, { icon: 'playlist_add' as const, label: 'Add to playlist', picker: true }]),
+        ...(t.page ? [] : [{ icon: 'playlist_add' as const, label: 'Save as playlist', run: () => createPlaylist(toast, mixSaveName(m), ids(), false) }, { icon: 'playlist_add' as const, label: 'Add to playlist', picker: true }]),
         { icon: 'file_export', label: 'Export as M3U', run: () => (downloadM3u(c, title, ids().map((id) => c.tracks[id])), toast.show({ text: `${title}.m3u8 exported` })) },
       ],
     }

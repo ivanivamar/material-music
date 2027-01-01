@@ -24,7 +24,7 @@ const n2 = (v: number) => String(Math.round(v * 100) / 100)
 const rad = (deg: number) => (deg * Math.PI) / 180
 
 /** A circle whose edge goes in and out `n` times. */
-function shape(r: number, [n, a]: [number, number]) {
+export function shape(r: number, [n, a]: [number, number]) {
   const p = Array.from({ length: n * 14 }, (_, i) => {
     const t = (2 * Math.PI * i) / (n * 14)
     // four points stand on the corners, not on the sides

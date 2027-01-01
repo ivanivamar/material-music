@@ -7,6 +7,7 @@ import type { MixPlan } from '../state/mixes'
 import { DaySky } from './DaySky'
 import { DiscoveryCover } from './DiscoveryCover'
 import { Sym, type Pic } from './kit'
+import { TopCover } from './TopPics'
 
 export const coverPic = (cover: string | null | undefined): Pic => ({ fileId: cover, icon: 'album' })
 
@@ -33,6 +34,7 @@ export function playlistPic(c: Catalogue, p: Playlist): Pic {
 
 export function mixPic(c: Catalogue, m: MixPlan): Pic {
   if (m.kind === 'day') return { node: <DaySky part={partOfHour(new Date().getHours())} /> }
+  if (m.top) return { node: <TopCover l={m.top} /> }
   if (m.kind === 'disc') return { node: <span className="mm-drawn"><DiscoveryCover /></span> }
   const covers = m.coverAlbums.map((id) => c.albums[id]?.cover).filter((x): x is string => !!x)
   return { mosaic: covers, icon: 'wand_stars' }
