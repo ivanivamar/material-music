@@ -15,7 +15,7 @@
 import { isNative, MaterialMusicWidget, type WidgetInfo, type WidgetPick } from './bridge'
 import { playList } from '../pages/library/playback'
 import { dayMix } from '../state/daymix'
-import { djStore, djViewOf } from '../state/dj'
+import { djDefault, djStore, djViewOf } from '../state/dj'
 import { libraryStore, libraryStats, type Catalogue } from '../state/library'
 import { isLiked, likedIndex } from '../state/likes'
 import { findMix, mixSet, playMix, radioSet } from '../state/mixes'
@@ -109,7 +109,7 @@ async function run(action: string) {
   const c = await whenLibrary()
   if (!c) return
   if (action === 'dj') {
-    void djStore.start()
+    void djStore.start(djDefault())
   } else if (action.startsWith('like:')) {
     const id = action.slice(5)
     if (!c.tracks[id]) return

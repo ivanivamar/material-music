@@ -523,16 +523,6 @@ to{clip-path:inset(-40px -40px -40px -40px round 12px)}}
 .djg2 button[aria-pressed=true] svg{color:inherit}
 .djlog{margin-top:8px;-webkit-mask-image:linear-gradient(transparent,#000 20px);mask-image:linear-gradient(transparent,#000 20px)}
 @keyframes djspin{to{--dg:360deg}}
-.dja{position:relative;display:block;flex:none;width:44px;height:44px}
-.dja.live{--dc:conic-gradient(from var(--dg),#5b8dff,#8f8bff 24%,#ff8fb8 46%,#8f8bff 68%,#3f6bff 84%,#5b8dff);animation:djspin 9s linear infinite}
-.dja.live::before,.dja.live::after{content:'';position:absolute;inset:0;border-radius:50%;background:var(--dc);pointer-events:none}
-.dja.live::before{opacity:.14}
-/* One circle draws both edges of the ring: two masked boxes round to whole pixels separately and leave one side thicker */
-.dja.live::after{border-radius:0;-webkit-mask:radial-gradient(circle closest-side,#0000 calc(100% - 3.4px),#000 calc(100% - 3px),#000 calc(100% - .4px),#0000);mask:radial-gradient(circle closest-side,#0000 calc(100% - 3.4px),#000 calc(100% - 3px),#000 calc(100% - .4px),#0000)}
-.dja.live .djb,.dja.live .djb:active{background:none!important;color:var(--ink)!important}
-.dja.live:active::before{opacity:.24}
-.dja.still{animation-play-state:paused}
-@media (prefers-reduced-motion:reduce){.dja.live{animation:none}}
 .app{--row:#1a1b1e;--rowh:#222327}
 .app.light{--row:#f2f1f8;--rowh:#eae9f3}
 .app.calm *,.app.calm *::before,.app.calm *::after{animation:none!important;transition:none!important}
@@ -952,11 +942,6 @@ to{transform:translateX(5%)}}
 .phone .fpr .fpb:active{border-radius:18px;background:rgba(255,255,255,.25)}
 .light.phone .fpr .fpb,.light .phone .fpr .fpb{background:rgba(30,50,110,.1)}
 .light.phone .fpr .fpb:active,.light .phone .fpr .fpb:active{background:rgba(30,50,110,.18)}
-.fpr .dja{width:auto;height:56px}
-.fpr .dja::before,.fpr .dja::after{border-radius:28px!important}
-/* The button is a pill here, so the ring can't use the circle mask */
-.fpr .dja.live::after{padding:3px;-webkit-mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.fpr .dja.live .djb{box-shadow:none}
 .pull .sheet{animation:none!important;transform:translateY(100%)}
 .pull .dscrim{animation:none!important;opacity:0}
 .phone .sheet:has(.qs),.phone .sheet:has(.ly){height:100%!important}

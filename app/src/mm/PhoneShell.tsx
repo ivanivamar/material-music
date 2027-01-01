@@ -13,6 +13,7 @@ import { useFixedOrder } from '../nowplaying/parts'
 import { useProgress } from '../nowplaying/player'
 import { useSync } from '../sync/playerSync'
 import { PhoneSearch } from './Search'
+import { RecapShape } from './DjPopup'
 import { DjButton } from './Dock'
 import { MenuRow, Mark, Pb, Sym, cx, usePicUrl, useGlow, Chip } from './kit'
 import { PSheet } from './PSheet'
@@ -196,6 +197,9 @@ export function PhoneFull({ now }: { now: Now }) {
 
   if (!track && !intro) return null
   const live = now.dj.on
+  // the recap of the year says why a song is in it
+  const said = now.recap && track ? now.dj.session?.why?.[track.id] : undefined
+  const why = said && said.charAt(0).toUpperCase() + said.slice(1)
   const rep = REPEAT[p.repeat]
   const remote = p.remote ? sync.devices.find((d) => d.id === p.remote!.id) : null
   const slides: number[] = []
@@ -213,8 +217,8 @@ export function PhoneFull({ now }: { now: Now }) {
             <header className="fpv">
               <Pb label="Close the player" icon="keyboard_arrow_down" size={28} onClick={() => nowPlayingStore.close()} />
               <div className="fpf">
-                <span className="ss">{p.remote ? 'Playing on' : 'Playing from'}</span>
-                <span className="el">{p.remote ? p.remote.name : now.from}</span>
+                <span className="ss">{p.remote ? 'Playing on' : why ? now.dj.session!.title : 'Playing from'}</span>
+                <span className="el">{p.remote ? p.remote.name : (why ?? now.from)}</span>
               </div>
               {sync.status !== 'off' && (
                 <Pb label={p.remote ? `Playing on ${p.remote.name}, change device` : 'Play on another device'} icon={remote ? deviceIcon(remote) : 'devices'} fx={undefined} onClick={() => nowPlayingStore.setPanel('devices')} style={{ color: p.remote || panel === 'devices' ? 'var(--blue)' : 'var(--ink)' }} />
@@ -229,6 +233,7 @@ export function PhoneFull({ now }: { now: Now }) {
               </div>
               {intro && (
                 <div className="fpo orb" aria-hidden="true">
+                  {now.recap && <RecapShape />}
                   <span className="djm">
                     <b />
                     <b />
@@ -241,7 +246,7 @@ export function PhoneFull({ now }: { now: Now }) {
             </div>
             <div className="fpv fpm">
               {intro && id ? (
-                <DjWords id={id} name={now.dj.session?.title ?? ''} />
+                <DjWords id={id} name={now.dj.session?.title ?? ''} recap={now.recap} />
               ) : (
                 <>
                   <div style={{ flex: 1, minWidth: 0 }}>

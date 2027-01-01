@@ -7,7 +7,7 @@ import { useToast, formatTime } from '../components/ui'
 import { artistTrackIds, albumTrackIds, playList } from '../pages/library/playback'
 import { playPlaylist } from '../actions/ops'
 import { albumHref, artistHref, go, href, playlistHref } from '../shell/routes'
-import { djStore } from '../state/dj'
+import { djDefault, djStore } from '../state/dj'
 import { useLibrary, type Album, type Artist, type Track } from '../state/library'
 import { playerStore } from '../state/player'
 import { playlistInfo } from '../state/playlistViews'
@@ -110,7 +110,7 @@ export function useSearchBox(focus: () => void, blur: () => void) {
     const jumps: [string, string, () => void][] = [
       ['Liked songs', 'favorite', () => go(playlistHref(LIKED_ID))],
       ['New releases', 'album', () => go(href('new'))],
-      ['Start your DJ', 'graphic_eq', () => (djStore.active() ? !playerStore.get().playing && playerStore.toggle() : void startDj('any', toast))],
+      ['Start your DJ', 'graphic_eq', () => (djStore.active() ? !playerStore.get().playing && playerStore.toggle() : void startDj(djDefault().type === 'recap' ? 'recap' : 'any', toast))],
       ['Choose genres for your DJ', 'genres', openDjGenres],
     ]
     const line = (label: string, icon: string, act: () => void, forget?: () => void) => {

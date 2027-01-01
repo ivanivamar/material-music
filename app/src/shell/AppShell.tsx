@@ -17,7 +17,7 @@ import { updateMessage, useNativeUpdates } from '../native/updates'
 import { ActionHost } from '../actions/ActionHost'
 import { ArtistPickerHost } from '../components/ArtistPicker'
 import { GuestHost } from '../mm/GuestPopup'
-import { djStore } from '../state/dj'
+import { djDefault, djStore } from '../state/dj'
 import { albumHref, go, href, navKeyOf, playlistHref, releaseHref, replace, type Route } from './routes'
 import { downloadsStore } from '../state/downloads'
 import { playlistsStore } from '../state/playlists'
@@ -344,7 +344,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           toast.show({
             icon: 'auto_awesome',
             text: n.label ? `DJ stopped. Back to ${n.label}, where you left off.` : 'DJ stopped.',
-            action: { label: 'Start again', onClick: () => void djStore.start() },
+            action: { label: 'Start again', onClick: () => void djStore.start(djDefault()) },
           })
         else if (n.reason === 'replaced')
           toast.show({
@@ -495,7 +495,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     const main = key === 'home' || key === 'search' || key === 'library' || key === 'discovery' || key === 'new'
     const title = !scrolled ? '' : key === 'settings' ? 'Settings' : key === 'health' ? 'Library health' : key === 'downloads' ? 'Downloads' : key === 'concerts' ? 'Concerts' : undefined
     return (
-      <div className={cx(theme, 'app phone')} ref={root}>
+      <div className={cx(theme, 'app phone')} ref={root} data-recap={now.recap || undefined}>
         <div className="glow" />
         {aura}
         <Voice on={now.intro} />
@@ -517,7 +517,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
 
   const menu = { active: nav, activePlaylist: route.kind === 'app' && route.key === 'playlist' ? route.id : null, badges }
   return (
-    <div className={cx(theme, 'app mm-desk', top && 'mm-top')} ref={root}>
+    <div className={cx(theme, 'app mm-desk', top && 'mm-top')} ref={root} data-recap={now.recap || undefined}>
       {top ? <TopMenu {...menu} deep={scrolled} /> : <Sidebar {...menu} />}
       <main className="pane" style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'clip' }}>
         <div className="glow" />

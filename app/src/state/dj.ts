@@ -43,6 +43,7 @@ import {
   type Theme,
   type ThemeKind,
 } from '../dj/engine'
+import { buildRecap, type RecapPlan } from '../dj/recap'
 import { djVoice, setVoiceHost } from '../dj/voice'
 import { downloadsStore, offlineIndex } from './downloads'
 import { genreResolver, genresStore } from './genres'
@@ -50,6 +51,7 @@ import { DEVICE, historyStore } from './history'
 import { libraryStore } from './library'
 import { likedIndex } from './likes'
 import { isIntroId, playerStore, type PlayerSnapshot, type PlayerState } from './player'
+import { recapList } from './recap'
 import { onAccountReset, sessionStore } from './session'
 
 export const DJ_NAME = 'dj.json'
@@ -77,6 +79,8 @@ export interface DjSession {
   songs: string[]
   added: string[]
   features: string[]
+  /** the recap of the year: why each song is there */
+  why?: Record<string, string>
 }
 
 export interface DjRun {
@@ -337,22 +341,32 @@ function recordOutcome(run: DjRun, session: DjSession, sessionSkip: number | nul
 
 /* ── Building sessions ──────────────────────────────── */
 
+/** What the DJ plays when nothing is chosen: the recap of the year in its season, else anything. */
+export const djDefault = (): { type?: DjType } => (recapList() ? { type: 'recap' } : {})
+
 const rid = () => Math.random().toString(36).slice(2, 9)
 
 function plan(run: Pick<DjRun, 'mode' | 'used' | 'skippedEarly' | 'count'>, last: DjSession | null, lastSkipped: boolean): DjSession | null {
   const lib = djLibrary()
   if (!lib) return null
-  const p = buildSession(lib, run.mode, {
-    used: new Set(run.used),
+  const used = new Set(run.used)
+  const n = run.count + 1
+  const recap = run.mode.types[0] === 'recap'
+  const top = recap ? recapList() : null
+  const r: RecapPlan | null = top && buildRecap(lib, top, { used, lastSongs: last?.songs, n })
+  // its season ended, or too little of it is on this phone: anything
+  const mode: Mode = recap ? { types: [...state.doc.prefs.types], genres: [], endless: true } : run.mode
+  const p = r ?? buildSession(lib, mode, {
+    used,
     skipped: new Set(run.skippedEarly),
     last: last?.theme ?? null,
     lastSongs: last?.songs,
     lastSkipped,
     scores: djScores(),
-    n: run.count + 1,
+    n,
   })
   if (!p) return null
-  return { id: rid(), n: run.count + 1, kind: p.theme.kind, theme: p.theme, title: p.title, line: p.line, note: p.note, songs: p.songs, added: [], features: p.features }
+  return { id: rid(), n, kind: p.theme.kind, theme: p.theme, title: p.title, line: p.line, note: p.note, songs: p.songs, added: [], features: p.features, ...(r ? { why: r.why } : {}) }
 }
 
 const rows = (s: DjSession) => [introId(s.id), ...s.songs]

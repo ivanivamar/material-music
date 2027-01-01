@@ -169,6 +169,8 @@ Handoff: `design_handoff_dj/`. An endless chain of **sessions** (6–9 songs aro
 |---|---|
 | `src/dj/engine.ts` | Pure: themes (Genre, Never played, Forgotten, New additions; Endless also Favourites, Decade, Artist sets, Wildcards), pools, picking (max 1 per album / 2 per artist, fresh first), flow order, titles + spoken lines, learning scores (session level, 60-day half-life) |
 | `src/state/dj.ts` | The run: sessions as queue rows (`dj:intro:<id>` + songs), next session built one ahead, skip / stop / Play next / Add to queue, outcomes + penalties + voice usage in Drive `Pelagic/dj.json` (IndexedDB `kv.dj`) |
+| `src/dj/recap.ts`, `src/state/recap.ts` | The recap of the year, 18 Dec to 31 Jan, and what the DJ plays by default then: the 24 most played first, then further down the year's list, with songs added lately in third and sixth place, and why each is there. Its coral: `src/styles/mm-recap.css` (`data-recap` on the app) |
+| `src/mm/DjRing.tsx` | The DJ button's ring (canvas): thin when off, waving at its top left while the DJ plays |
 | `src/dj/voice.ts`, `src/dj/live.ts` | Intro audio: `/api/voice` (Google Cloud TTS) → loudness envelope + word times; PC system-voice fallback (male English allow-list); 5 s text intro otherwise. One live clock drives ripple, level bars, subtitle |
 | `src/dj/DjMark.tsx`, `DjButton.tsx`, `DjStart.tsx`, `DjIntro.tsx`, `DjPanel.tsx`, `dj.css` | Mark / icon / button / start view / intro / panel + sheet |
 | `../firebase/functions/src/api/voice.ts` | TTS proxy: `GET status`, `POST speak` (600-char lines, daily cap per function instance) |

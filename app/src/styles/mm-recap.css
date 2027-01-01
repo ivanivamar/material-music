@@ -1,0 +1,55 @@
+/* The DJ's recap of the year (1 Jan 2027, mm/DjPopup.tsx): the coral of the year's card, for the DJ and the player while it runs (data-recap on the app). */
+.app { --rc: #ff937d; --rk: #4b120a; --rt: var(--rc); }
+.app.light { --rt: color-mix(in srgb, var(--rc) 42%, #0a0a0a); }
+
+/* its card, on top of what the DJ can play; what was first there steps back */
+.djp .rccd { position: relative; margin: 4px 16px 14px; height: 128px; padding: 0 20px 0 16px; border: 0; border-radius: 30px; background: var(--rc); color: var(--rk); font: inherit; text-align: left; display: flex; align-items: center; gap: 16px; cursor: pointer; overflow: hidden; transition: border-radius .35s cubic-bezier(.34,1.45,.5,1); }
+.djp .rccd:active { border-radius: 22px; }
+.djp .rccd:focus-visible { outline: 3px solid var(--ink); outline-offset: -6px; }
+.rccd > span:nth-child(2) { flex: 1; min-width: 0; font-size: 33px; line-height: 1.05; letter-spacing: -.025em; font-weight: 500; }
+.rccd small { display: block; margin-top: 7px; font-size: 15px; line-height: 1.3; letter-spacing: 0; font-weight: 400; }
+.rcgo { width: 60px; height: 60px; border-radius: 30px; background: var(--rk); color: var(--rc); display: grid; place-items: center; flex: none; transition: border-radius .35s cubic-bezier(.34,1.45,.5,1); }
+@media (hover: hover) {
+  .djp .rccd:hover:not(:active) { border-radius: 42px; }
+  .rccd:hover .rcgo { border-radius: 20px; }
+}
+.rcm { position: relative; width: 96px; height: 96px; flex: none; display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--rc); }
+.rcsh { position: absolute; inset: 0; width: 100%; height: 100%; color: var(--rk); }
+.rcm b { position: relative; width: 7px; height: var(--b); border-radius: 4px; background: currentColor; animation: djb 2.6s ease-in-out infinite alternate; }
+.rcm b:nth-of-type(1) { --b: 15px; animation-delay: -.4s; }
+.rcm b:nth-of-type(2) { --b: 30px; animation-delay: -1.5s; }
+.rcm b:nth-of-type(3) { --b: 42px; animation-delay: -2.3s; }
+.rcm b:nth-of-type(4) { --b: 30px; animation-delay: -.9s; }
+.rcm b:nth-of-type(5) { --b: 15px; animation-delay: -1.9s; }
+.djp.ssn .djhero { align-items: center; margin-bottom: 16px; }
+.djp.ssn .djhero .djb5 { display: none; }
+.djp.ssn .djhero > span:not(.djhp):not(.djb5) { font-size: 34px; }
+.djp.ssn .djhero.long > span:not(.djhp):not(.djb5) { font-size: 25px; }
+.djp.ssn .djhp { width: 60px; height: 60px; border-radius: 30px; }
+.djp.ssn .djhp svg { width: 30px; height: 30px; }
+.djp.ssn .djhero:not(.gn) .djhp { background: var(--gl); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ge); }
+.djc.dj6 button:nth-child(6) { grid-column: auto; }
+
+/* while it runs */
+.app[data-recap] { --vo: rgba(255,80,44,.36); }
+.app.light[data-recap] { --vo: color-mix(in srgb, var(--rc) 80%, transparent); }
+.app[data-recap] .glow { --g1: #8a2a16; --g2: #340f06; }
+.app.light[data-recap] .glow { --g1: var(--rc); --g2: color-mix(in srgb, var(--rc) 40%, #fff); }
+.app[data-recap] :is(.dock, .fp, .djp) { --blue: var(--rt); --circle: var(--rc); --on: var(--rk); }
+.app[data-recap] .djl { background: radial-gradient(62% 74% at 12% 0, rgba(255,92,58,.7), transparent), radial-gradient(50% 50% at 88% -6%, rgba(255,92,58,.32), transparent); }
+.app.light[data-recap] .djl { background: radial-gradient(62% 62% at 12% 0, color-mix(in srgb, var(--rc) 66%, transparent), transparent), radial-gradient(50% 54% at 88% -6%, color-mix(in srgb, var(--rc) 42%, transparent), transparent); }
+.app.light[data-recap] .djp .dsong:not(.cur):not(.dnx) { opacity: .82; }
+.app[data-recap] .djp .dj6 button.recap[aria-pressed=true] { background: var(--rc) !important; color: var(--rk) !important; }
+.app[data-recap] .djp .dj6 button.recap[aria-pressed=true] svg { color: var(--rk) !important; }
+.app[data-recap] :is(.djm.orb, .fpo.orb) { background: var(--rc); }
+.app[data-recap] .djm b { background: var(--rk); }
+.app[data-recap] .fpo .djm b { background: var(--rc); }
+.fpo .rcsh { inset: 9%; width: 82%; height: 82%; }
+.app[data-recap] .dnx .orb { background: var(--rc); color: var(--rk); }
+
+.phone .djp .rccd { height: 120px; padding: 0 16px 0 12px; gap: 12px; margin-bottom: 12px; }
+.phone .rccd > span:nth-child(2) { font-size: 29px; }
+.phone .rcm { width: 88px; height: 88px; }
+.phone .rcgo { width: 56px; height: 56px; }
+@media (max-width: 359px) { .phone .rcm { display: none; } }
+@media (prefers-reduced-motion: reduce) { .rcm b { animation: none; } }

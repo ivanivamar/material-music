@@ -1,5 +1,6 @@
 /**
- * Your DJ: the popup over the player (a sheet on the phone). Off: what it will play, large, with Play beside it.
+ * Your DJ: the popup over the player (a sheet on the phone). Off: what it will play, large, with Play beside it, and in
+ * its season the recap of the year on top.
  * On: the songs of the session (press one to go back to it) and, always at the bottom, what it plays and Stop.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -12,6 +13,8 @@ import { useLibrary } from '../state/library'
 import { nowPlayingStore } from '../state/nowPlaying'
 import { isIntroId, playerStore, usePlayer } from '../state/player'
 import { albumOf, trackOf } from '../state/previews'
+import { useRecap } from '../state/recap'
+import { shape } from './DaySky'
 import { MIXED, toggleType } from './djPick'
 import { H2, Panel, close, useResize } from './Panel'
 import { DjLine } from './playing'
@@ -27,6 +30,7 @@ const PICKS: [DjPick, string, string][] = [
   ['forgotten', 'Forgotten', 'history'],
   ['new', 'New', 'library_add'],
 ]
+const RECAP_ICON = 'celebration'
 const ICON = Object.fromEntries(PICKS.map(([k, , icon]) => [k, icon])) as Record<DjPick, string>
 /** genres offered on the first page */
 const TOP = 6
@@ -75,9 +79,40 @@ const Bars = () => (
   </span>
 )
 
+const SHAPE = shape(45, [12, 0.035])
+/** The shape of the year's picture (TopPics.tsx), behind the DJ's bars. */
+export const RecapShape = () => (
+  <svg className="rcsh" viewBox="-50 -50 100 100" fill="currentColor" aria-hidden="true">
+    <path d={SHAPE} />
+  </svg>
+)
+
+function RecapCard({ year, onClick }: { year: number; onClick: () => void }) {
+  return (
+    <button type="button" className="rccd" onClick={onClick}>
+      <span className="rcm" aria-hidden="true">
+        <RecapShape />
+        <b />
+        <b />
+        <b />
+        <b />
+        <b />
+      </span>
+      <span>
+        Your {year}
+        <small>The songs you played most, and a few new ones</small>
+      </span>
+      <span className="rcgo">
+        <Sym name="play_arrow-fill" size={30} />
+      </span>
+    </button>
+  )
+}
+
 export function DjPanel() {
   const { run } = useDj()
   const view = useDjView()
+  const recap = useRecap()
   const p = usePlayer()
   const toast = useToast()
   const { data } = useLibrary()
@@ -114,16 +149,17 @@ export function DjPanel() {
 
   if (at === 'set') return <Settings back={() => setAt('main')} />
   if (at === 'genres') return <Genres lib={lib} sel={sel} count={count} live={live} pick={pick} clear={() => setSel([])} play={() => void playGenres()} back={() => setAt('main')} />
-  if (live) return <Session title={view.session?.title} picked={picked} set={() => setAt('set')} genres={() => setAt('genres')} talking={isIntroId(p.queue[p.index] ?? '')} />
+  if (live) return <Session title={view.session?.title} year={recap?.year ?? null} picked={picked} set={() => setAt('set')} genres={() => setAt('genres')} talking={isIntroId(p.queue[p.index] ?? '')} />
 
   const counts = lib ? typeCounts(lib) : null
-  const subs: Record<DjPick, string> = { any: 'Close to what you play', never: songs(counts?.never ?? 0), forgotten: 'Six months ago', new: songs(counts?.new ?? 0) }
+  const subs: Record<DjPick, string> = { any: 'Close to what you play', recap: '', never: songs(counts?.never ?? 0), forgotten: 'Six months ago', new: songs(counts?.new ?? 0) }
   const all = lib?.genres ?? []
   const name = sel.length ? capital(namesOf(sel)) : 'Anything'
   return (
-    <Panel label="Your DJ" origin="82%" className="djp" before={LIGHT} head={<Ib label="DJ settings" icon="tune" onClick={() => setAt('set')} />}>
+    <Panel label="Your DJ" origin="82%" className={cx('djp', recap && 'ssn')} before={LIGHT} head={<Ib label="DJ settings" icon="tune" onClick={() => setAt('set')} />}>
       <div className="djoff">
-        <button type="button" className={cx('djhero', name.length > 34 ? 'long' : name.length > 14 && 'mid')} disabled={sel.length > 0 && !count} onClick={() => void (sel.length ? playGenres() : startDj('any', toast))}>
+        {recap && <RecapCard year={recap.year} onClick={() => void startDj('recap', toast)} />}
+        <button type="button" className={cx('djhero', sel.length > 0 && 'gn', name.length > 34 ? 'long' : name.length > 14 && 'mid')} disabled={sel.length > 0 && !count} onClick={() => void (sel.length ? playGenres() : startDj('any', toast))}>
           <Bars />
           <span>
             {name}
@@ -174,7 +210,7 @@ export function DjPanel() {
 const LIGHT = <span className="djl" aria-hidden="true" />
 const BACK = { margin: '0 6px 0 -14px' }
 
-function Session({ title, picked, set, genres, talking }: { title?: string; picked: string[]; set: () => void; genres: () => void; talking: boolean }) {
+function Session({ title, year, picked, set, genres, talking }: { title?: string; /** the recap of the year, while there is one */ year: number | null; picked: string[]; set: () => void; genres: () => void; talking: boolean }) {
   const { run, doc } = useDj()
   const p = usePlayer()
   const { data } = useLibrary()
@@ -202,6 +238,8 @@ function Session({ title, picked, set, genres, talking }: { title?: string; pick
   const { mode, startedAt } = run!
   const now: DjPick | 'genres' = picked.length ? 'genres' : mode.endless || mode.types.length !== 1 || mode.types[0] === 'genre' ? 'any' : mode.types[0]
   const min = Math.floor((Date.now() - startedAt) / 60_000)
+  const picks: typeof PICKS = year || now === 'recap' ? [['recap', year ? `Your ${year}` : 'Recap', RECAP_ICON], ...PICKS] : PICKS
+  const why: Record<string, string> = Object.assign({}, ...run!.sessions.map((s) => s.why))
   return (
     <Panel
       label="Your DJ"
@@ -236,7 +274,7 @@ function Session({ title, picked, set, genres, talking }: { title?: string; pick
               </span>
               <span style={{ minWidth: 0 }}>
                 <span className="el">{t!.title}</span>
-                <span className="el ss">{t!.artist}</span>
+                <span className="el ss">{why[id] ? `${t!.artist}, ${why[id]}` : t!.artist}</span>
               </span>
             </button>
           )
@@ -252,10 +290,11 @@ function Session({ title, picked, set, genres, talking }: { title?: string; pick
         </div>
       </div>
       <div className="djc dj6" role="group" aria-label="Play">
-        {PICKS.map(([k, label, icon]) => (
+        {picks.map(([k, label, icon]) => (
           <button
             key={k}
             type="button"
+            className={k}
             aria-pressed={now === k}
             onClick={() => {
               if (k !== now) djStore.setMode(k === 'any' ? { types: [...doc.prefs.types], genres: [], endless: true } : { types: [k], genres: [], endless: false })

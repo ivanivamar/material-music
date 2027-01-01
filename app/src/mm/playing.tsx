@@ -23,7 +23,8 @@ export function useNow() {
   const intro = dj.on && isIntroId(cur.id)
   const [ref, url] = usePicUrl({ fileId: cur.album?.cover })
   const col = useGlow(url)
-  return { ...cur, dj, intro, url, coverRef: ref, col, from: dj.on ? 'Your DJ' : cur.p.context ? contextLine(cur.p.context).label : 'Your library', title: intro ? (dj.session?.title ?? 'Your DJ') : (cur.track?.title ?? ''), on: cur.p.playing || cur.p.buffering }
+  const recap = dj.on && dj.session?.kind === 'recap'
+  return { ...cur, dj, intro, recap, url, coverRef: ref, col, from: dj.on ? 'Your DJ' : cur.p.context ? contextLine(cur.p.context).label : 'Your library', title: intro ? (dj.session?.title ?? 'Your DJ') : (cur.track?.title ?? ''), on: cur.p.playing || cur.p.buffering }
 }
 export type Now = ReturnType<typeof useNow>
 
@@ -83,10 +84,10 @@ export function DjLine({ id }: { id: string }) {
   )
 }
 
-export function DjWords({ id, name }: { id: string; name?: string | null }) {
+export function DjWords({ id, name, recap }: { id: string; name?: string | null; recap?: boolean }) {
   return (
     <div className="djw" aria-live="polite">
-      {name != null && <small>Your DJ{name ? `, ${name}` : ''}</small>}
+      {name != null && <small>{recap ? name : `Your DJ${name ? `, ${name}` : ''}`}</small>}
       <DjLine id={id} />
     </div>
   )

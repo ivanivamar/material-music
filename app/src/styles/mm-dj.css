@@ -56,6 +56,12 @@
 .djv svg{flex:none;width:26px}
 .djn>svg{width:26px;height:26px}
 
+/* the DJ button: DjRing.tsx draws its ring on a canvas a little larger than the button, so that the wave has room */
+.dja { position: relative; display: block; flex: none; width: 44px; height: 44px; }
+.djr { position: absolute; left: 50%; top: 50%; width: 136.4%; height: 136.4%; transform: translate(-50%, -50%); pointer-events: none; }
+.dja .djb { position: relative; }
+.dja.live .djb, .dja.live .djb:hover { background: none !important; color: var(--ink) !important; }
+
 /* the DJ in Neural Expressive: light from the top, clear glass, large type, the voice's own bars */
 .djp{--gl:rgba(255,255,255,.1);--ge:rgba(255,255,255,.13);--gh:rgba(255,255,255,.18);background:#121317!important;isolation:isolate;overflow:hidden}
 .djl{position:absolute;z-index:-1;left:-12%;right:-12%;top:-40px;height:420px;pointer-events:none;background:radial-gradient(62% 78% at 12% 0,rgba(48,100,255,.85),transparent),radial-gradient(46% 52% at 84% -4%,rgba(222,78,120,.6),transparent),radial-gradient(56% 62% at 52% 22%,rgba(104,78,232,.42),transparent);animation:djdrift 16s ease-in-out infinite alternate;transition:opacity .6s}
@@ -179,9 +185,7 @@ button.dsong:hover .dcv i{opacity:1}}
 .phone .sheet[data-half]{max-height:65%!important}
 @keyframes fpin{from{opacity:0;transform:scale(.8)}}
 .phone .fpm .dja,.phone .fpm .fph{animation:fpin .3s cubic-bezier(.34,1.45,.5,1)}
-.phone .fpm .dja.live{animation:fpin .3s cubic-bezier(.34,1.45,.5,1),djspin 9s linear infinite}
-@media (prefers-reduced-motion:reduce){.phone .fpm .dja,.phone .fpm .fph,.phone .fpm .dja.live{animation:none}}
-.phone .fpm .dja.live.still{animation-play-state:running,paused}
+@media (prefers-reduced-motion:reduce){.phone .fpm .dja,.phone .fpm .fph{animation:none}}
 /* the DJ is a round button like the pills below; the heart is a text button, just its icon */
 .phone .fpm{gap:4px}
 .phone .fpm .fph{margin-right:-11px}

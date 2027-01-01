@@ -44,7 +44,8 @@
  * counts as keeping it (learning +0.3, like saving it to a playlist).
  */
 
-export type DjType = 'genre' | 'never' | 'forgotten' | 'new'
+/** `recap`: the recap of the year, built by dj/recap.ts, never by this file */
+export type DjType = 'genre' | 'never' | 'forgotten' | 'new' | 'recap'
 export type ThemeKind = DjType | 'favourites' | 'decade' | 'artist' | 'wild' | 'liked'
 export const DJ_TYPES: DjType[] = ['genre', 'never', 'forgotten', 'new']
 
@@ -776,6 +777,16 @@ export const KINDS: Record<ThemeKind, KindDef> = {
     fit: (t, _, now) => (t.last < now - LIKED_STALE_MS ? 2.2 : 1),
     // favourites by plays, then anything
     fallback: (p) => [mostPlayed(p), p.avail],
+  },
+  // only its name: dj/recap.ts makes these
+  recap: {
+    label: 'Recap',
+    upper: 'RECAP',
+    endless: true,
+    weight: () => 0,
+    usable: () => false,
+    theme: () => null,
+    fallback: whole,
   },
 }
 

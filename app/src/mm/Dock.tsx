@@ -3,12 +3,14 @@ import { actions } from '../actions/actions'
 import { formatTime, useToast } from '../components/ui'
 import { useFixedOrder } from '../nowplaying/parts'
 import { useDuration } from '../nowplaying/player'
-import { djStore } from '../state/dj'
+import { djDefault, djStore } from '../state/dj'
 import { nowPlayingStore, useNowPlayingUi } from '../state/nowPlaying'
 import { playerStore, usePlayerPosition } from '../state/player'
 import { isPreviewId } from '../state/previews'
 import { Ib, Sym, cx, sx } from './kit'
 import { startDj } from './DjPopup'
+import { DjRing } from './DjRing'
+import { useTheme } from './theme'
 import { PlayerPanels, deviceIcon } from './panels'
 import { hint, learned } from './hints'
 import { DjBars, DjWords, Heart, NowLinks, PlayBig, REPEAT, Seek, useHold, type Now } from './playing'
@@ -24,9 +26,10 @@ const Time = () => {
   )
 }
 
-/** The DJ button: starts it at once, skips to the next session while it plays; right-click or hold for its options. */
+/** The DJ button: starts it at once (the recap of the year in its season), skips to the next session while it plays; right-click or hold for its options. */
 export function DjButton({ now, phone }: { now: Now; phone?: boolean }) {
-  const { panel } = useNowPlayingUi()
+  const { open } = useNowPlayingUi()
+  const theme = useTheme()
   const toast = useToast()
   const live = now.dj.on
   const hold = useHold(() => {
@@ -34,15 +37,16 @@ export function DjButton({ now, phone }: { now: Now; phone?: boolean }) {
     nowPlayingStore.togglePanel('dj')
   })
   const label = live ? 'Your DJ, skip this session' : 'Your DJ'
-  const press = () => (live ? djStore.skip() : void startDj('any', toast).then((ok) => ok && hint(toast, phone ? 'dj-hold' : 'dj-right')))
+  const press = () => (live ? djStore.skip() : void startDj(djDefault().type === 'recap' ? 'recap' : 'any', toast).then((ok) => ok && hint(toast, phone ? 'dj-hold' : 'dj-right')))
   return (
-    <span className={cx('dja', live && 'live', live && !now.on && 'still')}>
+    <span className={cx('dja', live && 'live')}>
+      <DjRing live={live} run={live && now.on && (!phone || open)} recap={now.recap} theme={theme} />
       {phone ? (
         <button type="button" className="ib pb djb" data-fx="pop" aria-label={`${label}, hold for options`} aria-pressed={live} onClick={press} {...hold}>
           <Sym name="graphic_eq" size={26} />
         </button>
       ) : (
-        <Ib className="djb" label={label} icon="graphic_eq" data-fx={undefined} title={`${live ? 'Skip this session' : 'Start your DJ'}. Right-click for options`} on={live} aria-haspopup="dialog" onClick={press} {...hold} style={{ color: live || panel === 'dj' ? 'var(--blue)' : 'var(--ink)' }} />
+        <Ib className="djb" label={label} icon="graphic_eq" data-fx={undefined} title={`${live ? 'Skip this session' : djDefault().type === 'recap' ? 'Play your year' : 'Start your DJ'}. Right-click for options`} on={live} aria-haspopup="dialog" onClick={press} {...hold} style={{ color: 'var(--ink)' }} />
       )}
     </span>
   )
@@ -67,7 +71,7 @@ export function Dock({ now }: { now: Now }) {
         {intro && id ? (
           <>
             <DjBars />
-            <DjWords id={id} name={now.dj.session?.title ?? ''} />
+            <DjWords id={id} name={now.dj.session?.title ?? ''} recap={now.recap} />
           </>
         ) : track ? (
           <>

@@ -32,5 +32,7 @@
 @import './mm-top.css';
 /* the glass: changes the shared colours, so it goes after the rest */
 @import './mm-glass.css';
+/* the DJ's recap of the year: its colour over all of that */
+@import './mm-recap.css';
 /* sign in and first run */
 @import './mm-start.css';
