@@ -19,10 +19,14 @@ export type ThemeSetting = 'system' | 'dark' | 'light'
 /** Behind the desktop's pages: the dot grid, or the soft light, in blue or in the colour of the cover that plays */
 export type BackgroundSetting = 'dots' | 'flow' | 'cover'
 
+/** Where the desktop's menu is: the sidebar, or one bar along the top */
+export type MenuSetting = 'side' | 'top'
+
 export interface Settings {
   /** Appearance */
   theme: ThemeSetting
   background: BackgroundSetting
+  menu: MenuSetting
   /** the desktop sidebar is folded to a rail */
   rail: boolean
   /** Atmosphere */
@@ -49,6 +53,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   background: 'dots',
+  menu: 'side',
   rail: false,
   motion: 'system',
   particles: 'default',

@@ -31,6 +31,7 @@ import { syncStore, useSync } from '../sync/playerSync'
 import { MIXED, toggleType } from './djPick'
 import { PillField } from './Field'
 import { BackgroundRow } from './Background'
+import { MenuChoice } from './LookChoice'
 import { Chip, Group, Ib, Range, Sw, Sym, cx, sx } from './kit'
 import { albumsN, and, atText, songsN } from './rows'
 import { StorageBar } from './StorageBar'
@@ -681,6 +682,7 @@ function useSections(openCity: () => void): Section[] {
             />
           ),
         },
+        !narrow && { id: 'menu', title: 'Menu', find: 'sidebar top bar navigation layout playlists', wide: true, control: <MenuChoice /> },
         !narrow && { id: 'background', title: 'Background', find: 'dots flow light cover colour atmosphere', wide: true, control: <BackgroundRow /> },
         {
           id: 'motion',

@@ -1,0 +1,83 @@
+/*
+ * The desktop's menu as a top bar (mm/TopMenu.tsx, Settings › Appearance › Menu). It is the sidebar laid flat: it keeps
+ * the class .side, so the glass of the open page, the light under the mouse and the dragging are the same rules.
+ * Widths in @media are of the real window; the layout is wider by 1 / --z.
+ */
+.app.mm-top { flex-direction: column; }
+.mm-top > .pane { margin: 0 12px 12px; min-height: 0; }
+/* the card is as much wider as the sidebar was */
+.mm-top .page { max-width: 2176px; }
+/* the sidebar's light, along the bar; the page's card covers the rest of it */
+.app.mm-top::before { content: ''; position: absolute; inset: 0 0 auto; height: 360px; pointer-events: none; background: radial-gradient(560px 250px at 2% -30px, rgba(52,104,255,.62), transparent), radial-gradient(460px 130px at 27% -46px, rgba(214,70,110,.4), transparent), radial-gradient(420px 170px at 17% 10px, rgba(96,74,220,.24), transparent); }
+.app.mm-top.light::before { background: radial-gradient(600px 270px at 2% -30px, rgba(110,175,255,.75), transparent), radial-gradient(480px 140px at 27% -46px, rgba(255,170,190,.6), transparent), radial-gradient(440px 180px at 17% 10px, rgba(180,165,255,.38), transparent); }
+
+.side.tbn { z-index: 5; flex: none; width: auto; height: 76px; padding: 0 20px 0 26px; overflow: visible; display: flex; align-items: center; gap: 4px; }
+.side.tbn::before { display: none; }
+.tbm { display: flex; align-items: center; gap: 14px; flex: none; margin-right: 10px; }
+.tbw { font-size: 20px; font-weight: 500; white-space: nowrap; }
+.tba { display: flex; flex: none; margin-right: 10px; }
+.tbs { flex: 1; }
+.side.tbn nav { flex: none; flex-direction: row; align-items: center; }
+.side.tbn nav .nv, .tbp > .nv { width: auto; height: 48px; padding: 0 18px 0 14px; border-radius: 24px; display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 17px; letter-spacing: -.005em; white-space: nowrap; }
+.tbp > .nv:is(:hover, :focus-visible, [aria-current], [aria-expanded=true]) { color: var(--ink); }
+.tbp > .nv[aria-expanded=true]:not([aria-current]) { background: var(--so) !important; }
+.tbn .nvl { flex: none; max-width: 110px; overflow: hidden; transition: max-width .35s cubic-bezier(.2,.9,.25,1), opacity .2s; }
+.tbp { position: relative; flex: none; }
+.tbc { flex: none; transition: transform .25s; }
+.tbp > .nv[aria-expanded=true] .tbc { transform: rotate(180deg); }
+.tbn .sbox { position: relative; left: auto; top: auto; transform: none; flex: 0 1 440px; width: auto; min-width: 200px; margin: 0 8px 0 16px; }
+.tbn > [data-account] { margin-left: 8px; }
+.tbn > .in { min-width: 0; }
+.tbn .dkt { max-width: 340px; min-width: 0; }
+
+/* an inner page after scrolling: icons only, the page's name beside them */
+.side.tbn.dp nav .nv, .tbn.dp .tbp > .nv { padding: 0 12px; gap: 0; }
+.tbn.dp .nvl { max-width: 0; opacity: 0; }
+.tbn.dp .tbc { display: none; }
+.tbn.dp .nvn { position: absolute; right: 5px; top: 5px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 12px; line-height: 18px; }
+
+/* playlists: the sidebar's rows, two beside each other */
+.pop.tpl { position: absolute; z-index: 6; left: 0; top: calc(100% + 10px); width: 640px; padding: 10px 12px 14px; border-radius: 32px; transform-origin: 80px 0; }
+.tpl .nvh { margin: 0; padding: 4px 2px 8px 12px; }
+.tpl .nvh h2 { font-size: 20px; color: var(--ink); }
+.side .tpl .list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; max-height: min(560px, calc((100vh / var(--z)) - 300px)); scrollbar-width: thin; }
+.tpl .npc > i { background: #2c2e37; }
+.light .tpl .npc > i { background: #fff; }
+
+/* what hangs from the buttons at the right */
+.mm-top > .pane > .sheet[aria-label=Upload] { top: 10px !important; right: 12px !important; max-height: calc(100% - 148px) !important; }
+.mm-top > .pop[aria-label=Account] { left: auto !important; right: 16px; top: 74px; bottom: auto !important; transform-origin: calc(100% - 24px) 0 !important; }
+:root:has(.app.mm-top) .mm-toasts.toasts-shell { left: 0; }
+/* Discovery's own padding was the height of the page's top row */
+.mm-top .dsp { padding-top: 28px; }
+
+/* narrower windows: first the app's name goes, then only the open page keeps its name */
+@media (max-width: 1540px) { .tbw { display: none; } }
+@media (max-width: 1340px) {
+  .side.tbn nav .nv:not([aria-current]), .tbp > .nv:not([aria-current]) { padding: 0 12px; gap: 0; }
+  .tbn .nv:not([aria-current]) > .nvl { max-width: 0; opacity: 0; }
+  .tbp > .nv:not([aria-current]) > .tbc { display: none; }
+  .tbn .nv:not([aria-current]) > .nvn { position: absolute; right: 5px; top: 5px; min-width: 18px; height: 18px; padding: 0 4px; font-size: 12px; line-height: 18px; }
+}
+@media (max-width: 1000px) {
+  .pop.tpl { width: 400px; }
+  .side .tpl .list { grid-template-columns: minmax(0, 1fr); }
+}
+@media (min-width: 1001px) {
+  /* where a dragged playlist would go: beside, not under */
+  .app .side .tpl .nv:is(.mm-mark-before, .mm-mark-after)::before { inset: 8px auto; width: 3px; height: auto; }
+  .app .side .tpl .nv.mm-mark-before::before { left: -5px; top: 8px; }
+  .app .side .tpl .nv.mm-mark-after::before { right: -5px; bottom: 8px; }
+}
+@media (max-width: 880px) { .tbt, .tbn .dkt, .tbn .sfld kbd { display: none; } }
+
+/* the choice in Settings and on the first run: a small window with its menu */
+.bgp:is(.tnside, .tntop) { background: var(--sel); }
+.bgp:is(.tnside, .tntop)::before { content: ''; position: absolute; border-radius: 9px; background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.bgp.tnside::before { inset: 5px 5px 5px 34%; }
+.bgp.tntop::before { inset: 24% 5px 5px; }
+.bgp:is(.tnside, .tntop)::after { content: ''; position: absolute; height: 5px; border-radius: 3px; background: var(--blue); }
+.bgp.tnside::after { left: 7px; top: 12px; width: 22%; box-shadow: 0 10px 0 var(--ol), 0 20px 0 var(--ol), 0 30px 0 var(--ol); }
+.bgp.tntop::after { left: 10px; top: 8px; width: 15%; box-shadow: 26px 0 0 var(--ol), 52px 0 0 var(--ol), 78px 0 0 var(--ol); }
+.bgp.tnside i { left: calc(34% + 8px); right: 13px; bottom: 11px; height: 9px; }
+.bgp.tntop i { left: 18px; right: 18px; bottom: 11px; height: 9px; }

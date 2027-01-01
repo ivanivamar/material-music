@@ -37,9 +37,8 @@ export function useWho() {
 }
 export const songCount = (n: number) => `${n.toLocaleString('en-US')} ${n === 1 ? 'song' : 'songs'}`
 
-export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; activePlaylist: string | null; badges: Partial<Record<RouteKey, number>> }) {
+export function Sidebar({ active, activePlaylist, badges }: MenuProps) {
   const { rail } = useSettings()
-  const at = activePlaylist ? -1 : PLACES.findIndex((p) => p.key === active)
   return (
     <aside aria-label="Navigation" className={cx('side', rail && 'rail')} style={sx('flex: none; padding: 16px 14px 12px; background: var(--side); display: flex; flex-direction: column')}>
       <div className="shead" style={sx('height: 48px; padding: 0 4px 0 16px; margin-bottom: 20px; display: flex; align-items: center')}>
@@ -49,31 +48,46 @@ export function Sidebar({ active, activePlaylist, badges }: { active: RouteKey; 
         </span>
         <Ib label={rail ? 'Show menu' : 'Hide menu'} icon={rail ? 'left_panel_open' : 'left_panel_close'} onClick={() => settingsStore.set('rail', !rail)} />
       </div>
-      <nav aria-label="Main">
-        {PLACES.map((p, i) => (
-          <button
-            key={p.key}
-            type="button"
-            className="nv"
-            data-fx="pop"
-            title={rail ? p.label : undefined}
-            aria-label={badges[p.key] ? `${p.label}, ${badges[p.key]} new` : p.label}
-            aria-current={i === at ? 'page' : undefined}
-            onClick={() => (window.location.hash === href(p.key) ? document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' }) : go(href(p.key)))}
-          >
-            <Sym name={i === at ? `${p.icon}-fill` : p.icon} />
-            <span className="nvl">{p.label}</span>
-            {badges[p.key] ? <b className="nvn">{badges[p.key]}</b> : null}
-          </button>
-        ))}
-      </nav>
+      <Places active={active} activePlaylist={activePlaylist} badges={badges} tips={rail} />
       <Playlists active={activePlaylist} />
       <Who />
     </aside>
   )
 }
 
-function Playlists({ active }: { active: string | null }) {
+export interface MenuProps {
+  active: RouteKey
+  activePlaylist: string | null
+  badges: Partial<Record<RouteKey, number>>
+}
+
+/** The five places, in the sidebar and in the top bar (TopMenu.tsx). `tips`: their names may not show. */
+export function Places({ active, activePlaylist, badges, tips }: MenuProps & { tips?: boolean }) {
+  const at = activePlaylist ? -1 : PLACES.findIndex((p) => p.key === active)
+  return (
+    <nav aria-label="Main">
+      {PLACES.map((p, i) => (
+        <button
+          key={p.key}
+          type="button"
+          className="nv"
+          data-fx="pop"
+          title={tips ? p.label : undefined}
+          aria-label={badges[p.key] ? `${p.label}, ${badges[p.key]} new` : p.label}
+          aria-current={i === at ? 'page' : undefined}
+          onClick={() => (window.location.hash === href(p.key) ? document.getElementById('main')?.scrollTo({ top: 0, behavior: 'smooth' }) : go(href(p.key)))}
+        >
+          <Sym name={i === at ? `${p.icon}-fill` : p.icon} />
+          <span className="nvl">{p.label}</span>
+          {badges[p.key] ? <b className="nvn">{badges[p.key]}</b> : null}
+        </button>
+      ))}
+    </nav>
+  )
+}
+
+/** Your playlists under their title. `onPick`: one was opened, or a new one started (the top bar closes its popup). */
+export function Playlists({ active, onPick }: { active: string | null; onPick?: () => void }) {
   const { list } = usePlaylists()
   const ordered = sidebarOrder(list)
   const [drag, setDrag] = useState<string | null>(null)
@@ -86,8 +100,8 @@ function Playlists({ active }: { active: string | null }) {
     <>
       <div className="nvh">
         <h2>Playlists</h2>
-        <Ib label="New playlist" icon="add" size={22} fx="turn" style={SMALL} onClick={() => actions.newPlaylist([], '', true)} />
-        <Ib label="New smart playlist" icon="wand_stars" size={22} style={SMALL} onClick={() => actions.smartPlaylist()} />
+        <Ib label="New playlist" icon="add" size={22} fx="turn" style={SMALL} onClick={() => (onPick?.(), actions.newPlaylist([], '', true))} />
+        <Ib label="New smart playlist" icon="wand_stars" size={22} style={SMALL} onClick={() => (onPick?.(), actions.smartPlaylist())} />
       </div>
       <div className="list" style={sx('flex: 1; min-height: 0; overflow-y: auto')}>
       {ordered.map((p, i) => (
@@ -96,6 +110,7 @@ function Playlists({ active }: { active: string | null }) {
           p={p}
           on={p.id === active}
           held={drag === p.id}
+          onPick={onPick}
           mark={drag && drop === i ? 'before' : drag && drop === i + 1 && i === ordered.length - 1 ? 'after' : null}
           onStart={() => setDrag(p.id)}
           onOver={(before) => {
@@ -142,7 +157,7 @@ function useSongDrop(p: Playlist) {
   }
 }
 
-function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p: Playlist; on: boolean; held: boolean; mark: 'before' | 'after' | null; onStart: () => void; onOver: (before: boolean) => void; onDrop: () => void; onEnd: () => void }) {
+function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd, onPick }: { p: Playlist; on: boolean; held: boolean; onPick?: () => void; mark: 'before' | 'after' | null; onStart: () => void; onOver: (before: boolean) => void; onDrop: () => void; onEnd: () => void }) {
   const { data } = useLibrary()
   const d = useSongDrop(p)
   const liked = p.id === LIKED_ID
@@ -153,7 +168,7 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
       className={cx('nv', liked && 'nv-liked', !p.smart && 'mm-take', d.over && 'mm-drop', mark && `mm-mark-${mark}`)}
       aria-label={`${p.name}, ${p.smart ? 'smart playlist' : 'playlist'}`}
       aria-current={on ? 'page' : undefined}
-      onClick={() => go(playlistHref(p.id))}
+      onClick={() => (onPick?.(), go(playlistHref(p.id)))}
       onContextMenu={(e) => actions.menu({ kind: 'playlist', playlistId: p.id }, e)}
       draggable={!liked}
       onDragStart={(e) => {
@@ -169,7 +184,9 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
         e.preventDefault()
         e.dataTransfer.dropEffect = 'move'
         const r = e.currentTarget.getBoundingClientRect()
-        onOver(e.clientY < r.top + r.height / 2)
+        // side by side in the top bar's popup, one under the other in the sidebar
+        const across = getComputedStyle(e.currentTarget.parentElement!).gridTemplateColumns.includes(' ')
+        onOver(across ? e.clientX < r.left + r.width / 2 : e.clientY < r.top + r.height / 2)
       }}
       onDragLeave={d.leave}
       onDrop={(e) => {
@@ -194,36 +211,46 @@ function PlaylistRow({ p, on, held, mark, onStart, onOver, onDrop, onEnd }: { p:
   )
 }
 
-function Who() {
-  const { name, initial, songs } = useWho()
-  const theme = useTheme()
+/** You: opens the account popup. */
+export function AccountButton() {
+  const { initial } = useWho()
   const { account } = useNowPlayingUi()
   return (
+    <Chip
+      data-account
+      onClick={() => nowPlayingStore.setAccount(!account)}
+      aria-expanded={account}
+      aria-label="Account"
+      style={sx('min-height: 0; padding: 0; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--circle); color: var(--on); font-size: 17px')}
+    >
+      {initial}
+    </Chip>
+  )
+}
+
+export function ThemeButton() {
+  const theme = useTheme()
+  return <Ib label="Switch light and dark" icon="contrast" data-fx="half" onClick={() => flipTheme(theme)} />
+}
+
+function Who() {
+  const { name, songs } = useWho()
+  return (
     <div style={sx('margin-top: 8px; padding: 0 4px 0 8px; height: 56px; display: flex; align-items: center; gap: 14px')}>
-      <Chip
-        
-        
-        data-account
-        onClick={() => nowPlayingStore.setAccount(!account)}
-        aria-expanded={account}
-        aria-label="Account"
-        style={sx('min-height: 0; padding: 0; justify-content: center; flex: none; width: 40px; height: 40px; border-radius: 20px; background: var(--circle); color: var(--on); font-size: 17px')}
-      >
-        {initial}
-      </Chip>
+      <AccountButton />
       <span className="x" style={sx('flex: 1; line-height: 1.25; white-space: nowrap')}>
         {name}
         <br />
         <span style={sx('color: var(--q); font-size: 14px')}>{songCount(songs)}</span>
       </span>
       <span className="x">
-        <Ib label="Switch light and dark" icon="contrast" data-fx="half" onClick={() => flipTheme(theme)} />
+        <ThemeButton />
       </span>
     </div>
   )
 }
 
-/** The account popup over the sidebar's foot. */
+/** The account popup: over the sidebar's foot, or under the button in the top bar. */
 export function AccountPop() {
   const { account } = useNowPlayingUi()
   useOutside(account, (el) => !!el.closest('[data-account]'), () => nowPlayingStore.setAccount(false))

@@ -7,7 +7,8 @@ import { settingsStore, useSettings, type BackgroundSetting } from '../state/set
 import { Dots } from './Dots'
 import { Flow } from './Flow'
 import { coloursOf } from './flowColours'
-import { cx, useGlow } from './kit'
+import { useGlow } from './kit'
+import { LookChoice } from './LookChoice'
 import { useTheme } from './theme'
 
 /** `col`: the colour of the cover that plays */
@@ -34,16 +35,12 @@ export function BackgroundChoice({ col }: { col: string | null }) {
   const { background } = useSettings()
   const dark = useTheme() === 'dark'
   return (
-    <div className="bgo" role="group" aria-label="Background">
-      {OPTIONS.map((o) => (
-        <button key={o.value} type="button" aria-pressed={background === o.value} onClick={() => settingsStore.set('background', o.value)}>
-          <span className={cx('bgp', o.value === 'dots' ? 'bgd' : 'bgf')} style={o.value === 'dots' ? undefined : lights(o.value === 'cover' ? col : null, dark)} aria-hidden="true">
-            <i />
-          </span>
-          {o.label}
-        </button>
-      ))}
-    </div>
+    <LookChoice
+      label="Background"
+      value={background}
+      options={OPTIONS.map((o) => ({ ...o, look: o.value === 'dots' ? 'bgd' : 'bgf', style: o.value === 'dots' ? undefined : lights(o.value === 'cover' ? col : null, dark) }))}
+      onChange={(v) => settingsStore.set('background', v)}
+    />
   )
 }
 

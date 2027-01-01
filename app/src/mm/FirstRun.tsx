@@ -16,6 +16,7 @@ import { albumInfos } from '../state/views'
 import { Background, BackgroundChoice } from './Background'
 import { still } from './fx'
 import { Sw, Sym, cx, useGlow, Chip } from './kit'
+import { MenuChoice } from './LookChoice'
 import { useOutside } from './outside'
 import { Avatar } from './Sidebar'
 import { Logo, StartPage } from './Start'
@@ -275,6 +276,17 @@ function Setup({ data, onDone }: { data: Catalogue; onDone: () => void }) {
           </div>
           <SwitchLine title="New releases" text="Follow every artist in your library, so their new music shows up." on={following} onClick={() => releasesStore.setFollowingAll(ids, !following)} />
           <SwitchLine title="Missing lyrics" text="Look them up online for songs that come without them." on={s.fetchLyrics} onClick={() => settingsStore.set('fetchLyrics', !s.fetchLyrics)} />
+          {!phone && (
+            <div className="sro">
+              <div className="srb cv">
+                <span className="stx">
+                  <span>Menu</span>
+                  <small>Your pages and playlists, at the side or along the top.</small>
+                </span>
+                <MenuChoice />
+              </div>
+            </div>
+          )}
           {!phone && (
             <div className="sro">
               <div className="srb cv">

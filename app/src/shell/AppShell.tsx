@@ -1,5 +1,5 @@
 /**
- * The app around a page. Desktop: the sidebar, and beside it the page's own card with the top bar, the glow
+ * The app around a page. Desktop: the sidebar (or the menu as a top bar, as chosen in Settings), and beside it the page's own card with the top bar, the glow
  * and the floating player. Phone: the page under its top bar, the mini player over the four tabs, the full
  * player and the sheets. Also keeps the library in sync and turns the app's events into messages.
  */
@@ -10,6 +10,7 @@ import { nowPlayingStore } from '../state/nowPlaying'
 import { onPlayerNotice, playerStore } from '../state/player'
 import { focusLibrarySearch } from '../state/search'
 import { sessionStore, useSession } from '../state/session'
+import { useSettings } from '../state/settings'
 import { useIsPhone } from '../state/viewport'
 import { appUpdate, usePwa } from '../lib/pwa'
 import { updateMessage, useNativeUpdates } from '../native/updates'
@@ -33,6 +34,7 @@ import { Dock } from '../mm/Dock'
 import { PhoneFull, PhoneMini, PhoneNav, PhoneSheets, PhoneTop, Voice } from '../mm/PhoneShell'
 import { AccountPop, Sidebar } from '../mm/Sidebar'
 import { TopBar } from '../mm/TopBar'
+import { TopMenu } from '../mm/TopMenu'
 import { useNow, type Now } from '../mm/playing'
 import { installSheets } from '../mm/sheets'
 import { useVoice } from '../mm/useVoice'
@@ -52,6 +54,7 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
   const lib = useLibrary()
   const mainRef = useRef<HTMLElement>(null)
   const phone = useIsPhone()
+  const top = useSettings().menu === 'top'
 
   // phone layout flag for CSS that lives outside the shell (toasts)
   useEffect(() => {
@@ -512,17 +515,18 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
     )
   }
 
+  const menu = { active: nav, activePlaylist: route.kind === 'app' && route.key === 'playlist' ? route.id : null, badges }
   return (
-    <div className={cx(theme, 'app mm-desk')} ref={root}>
-      <Sidebar active={nav} activePlaylist={route.kind === 'app' && route.key === 'playlist' ? route.id : null} badges={badges} />
+    <div className={cx(theme, 'app mm-desk', top && 'mm-top')} ref={root}>
+      {top ? <TopMenu {...menu} deep={scrolled} /> : <Sidebar {...menu} />}
       <main className="pane" style={{ position: 'relative', flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'clip' }}>
         <div className="glow" />
         <Voice on={now.intro} />
         {aura}
         <div className="tint" style={{ color: now.col }} />
         <Background dark={theme === 'dark'} col={now.track ? now.col : null} playing={now.on} />
-        <TopBar deep={scrolled} />
-        <div className={cx('scr', whole ? 'mm-whole' : 'fade')} ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} style={whole ? undefined : { position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 56px 190px' }}>
+        {!top && <TopBar deep={scrolled} />}
+        <div className={cx('scr', whole ? 'mm-whole' : 'fade')} ref={mainRef as React.RefObject<HTMLDivElement>} id="main" tabIndex={-1} style={whole ? undefined : { position: 'relative', zIndex: 1, flex: 1, minHeight: 0, overflowY: 'auto', padding: `${top ? 16 : 0}px 56px 190px` }}>
           <div className="page">{children}</div>
         </div>
         <Dock now={now} />

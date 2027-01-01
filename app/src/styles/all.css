@@ -29,6 +29,7 @@
 @import './mm-discovery.css';
 @import './mm-dj.css';
 @import './mm-switch.css';
+@import './mm-top.css';
 /* the glass: changes the shared colours, so it goes after the rest */
 @import './mm-glass.css';
 /* sign in and first run */
