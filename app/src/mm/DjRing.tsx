@@ -97,7 +97,7 @@ export function DjRing({ live, run, recap, theme }: { live: boolean; /** it wave
       q.addColorStop(1, c[0])
       line(0, 1)
       g.strokeStyle = q
-      g.lineWidth = 1.6 + 0.9 * lit
+      g.lineWidth = 2.1 + 0.4 * lit
       g.stroke()
     }
     wake.current = () => {
