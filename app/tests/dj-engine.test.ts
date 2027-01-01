@@ -18,6 +18,9 @@ import assert from 'node:assert/strict'
 import {
   buildLibrary,
   buildSession,
+  closeness,
+  CLOSE,
+  NEAR,
   featureScores,
   outcomeValue,
   seeded,
@@ -406,9 +409,40 @@ describe('learning', () => {
     assert.ok(Math.abs(outcomeValue(o({ saved: 2 })) - 1.6) < 1e-9)
   })
 
-  test('scores halve every 60 days', () => {
-    const s = featureScores([o({ at: NOW - 60 * DAY })], NOW)
-    assert.ok(Math.abs(s.get('type:never')! - 0.5) < 1e-9)
+  test('reaching the end of a session by skipping its songs is not a yes', () => {
+    assert.equal(outcomeValue(o({ played: 0, skipped: 7 })), -1)
+    assert.equal(outcomeValue(o({ played: 4, skipped: 4 })), 0)
+    assert.ok(outcomeValue(o({ played: 6, skipped: 1 })) > 0.5)
+  })
+
+  test('stopping the DJ early is a mild no, later on it is not', () => {
+    const early = outcomeValue(o({ played: 1, skipped: 0, sessionSkip: 1, stopped: true }))
+    assert.ok(early < 0 && early > -0.5)
+    assert.ok(outcomeValue(o({ played: 0, skipped: 2, sessionSkip: 2, stopped: true })) < early)
+    assert.ok(outcomeValue(o({ played: 5, skipped: 0, sessionSkip: 5, stopped: true })) > 0)
+  })
+
+  test('scores are an average: one good session is 1, and what is often skipped stays behind', () => {
+    const many = (good: number, bad: number) => featureScores([...Array.from({ length: good }, () => o({})), ...Array.from({ length: bad }, () => o({ sessionSkip: 0 }))], NOW).get('type:never')!
+    assert.ok(Math.abs(many(1, 0) - 1) < 1e-9)
+    assert.ok(many(20, 0) <= 2.5)
+    assert.ok(many(20, 0) > many(14, 6) + 1)
+    assert.ok(Math.abs(many(10, 10)) < 1e-9)
+  })
+
+  test('old sessions count less', () => {
+    const then = (days: number, over: Partial<Outcome> = {}) => o({ at: NOW - days * DAY, ...over })
+    assert.ok(featureScores([then(60)], NOW).get('type:never')! < featureScores([then(0)], NOW).get('type:never')!)
+    assert.ok(featureScores([then(120), then(0, { sessionSkip: 0 })], NOW).get('type:never')! < 0)
+  })
+
+  test('learning about unplayed songs changes what is picked', () => {
+    const share = (fresh: number) => {
+      const rng = seeded(8)
+      const ids = Array.from({ length: 150 }, () => buildSession(REALISTIC, mode(['genre']), { used: new Set(), scores: new Map([['fresh:never', fresh]]), rng })!.songs).flat()
+      return ids.filter((id) => isNever(track(REALISTIC, id))).length / ids.length
+    }
+    assert.ok(share(2) > share(-2) + 0.1)
   })
 
   test('a liked type comes up more often', () => {
@@ -420,5 +454,87 @@ describe('learning', () => {
     }
     const loved = featureScores(Array.from({ length: 5 }, () => o({})), NOW)
     assert.ok(count(loved) > count(new Map()) * 1.3)
+  })
+})
+
+/* ── Songs that go together (Jan 2027) ──────────────── */
+
+/** Scenes that share the vague tag "Rock", plus a few artists without any tag. */
+const SCENES: [string, string[], number][] = [
+  ['gaze', ['Shoegaze', 'Dream Pop', 'Rock'], 1992],
+  ['core', ['Metalcore', 'Post-Hardcore', 'Rock'], 2012],
+  ['city', ['City Pop', 'Funk'], 1982],
+  ['black', ['Black Metal', 'Atmospheric Black Metal'], 1998],
+  ['dance', ['House', 'Electronic'], 2018],
+  ['folk', ['Folk', 'Singer-Songwriter', 'Rock'], 1972],
+]
+const sceneOf = (artist: string) => artist.split(' ')[0]
+const MIXED_LIBRARY = makeLibrary({
+  artists: SCENES.flatMap(([name, genres, year]) => Array.from({ length: 12 }, (_, i) => ({ name: `${name} ${i}`, albums: 2, perAlbum: 9, genres, year: year + (i % 5), addedAt: i % 4 === 0 ? NOW - 10 * DAY : undefined }))),
+  playedShare: 0.3,
+  forgottenShare: 0.2,
+  likedShare: 0.15,
+})
+
+describe('songs that go together', () => {
+  for (const [name, m] of ALL_MODES)
+    test(`${name}: a session stays in one scene (Wildcards don't)`, () => {
+      const all = simulate(MIXED_LIBRARY, m, { runs: 20, sessions: 4 }).flat()
+      let mixed = 0
+      for (const { plan } of all) {
+        if (plan.theme.kind === 'wild') continue
+        const scenes = countBy(plan.songs.map((id) => sceneOf(track(MIXED_LIBRARY, id).artistId)))
+        if (maxOf(scenes) < plan.songs.length) mixed++
+      }
+      assert.ok(mixed / all.length < 0.05, `${mixed} of ${all.length} sessions mix scenes`)
+    })
+
+  test('sessions of one type still visit every scene', () => {
+    const seen = new Set(simulate(MIXED_LIBRARY, mode(['never']), { runs: 15, sessions: 4 }).flat().map(({ plan }) => sceneOf(track(MIXED_LIBRARY, plan.songs[0]).artistId)))
+    assert.equal(seen.size, SCENES.length)
+  })
+
+  test('two genres you picked both get songs', () => {
+    for (const { plan } of simulate(MIXED_LIBRARY, mode(['genre'], { genres: ['shoegaze', 'house'] }), { runs: 20, sessions: 2 }).flat())
+      assert.deepEqual([...new Set(plan.songs.map((id) => sceneOf(track(MIXED_LIBRARY, id).artistId)))].sort(), ['dance', 'gaze'])
+  })
+
+  test('a shared vague tag is not enough, a related artist is', () => {
+    const song = (artist: string) => MIXED_LIBRARY.tracks.find((t) => t.artistId === artist)!
+    const [gaze, core, city] = [song('gaze 1'), song('core 1'), song('city 1')]
+    assert.ok(closeness(MIXED_LIBRARY, gaze, song('gaze 2')) >= CLOSE)
+    assert.ok(closeness(MIXED_LIBRARY, gaze, core) < NEAR)
+    assert.ok(closeness(MIXED_LIBRARY, gaze, city) < NEAR)
+    const related = (id: string) => (id === 'gaze 1' ? ['city 1'] : null)
+    assert.ok(closeness(MIXED_LIBRARY, gaze, city, related) >= NEAR)
+    assert.equal(closeness(MIXED_LIBRARY, gaze, city, related), closeness(MIXED_LIBRARY, city, gaze, related), 'either way round')
+    assert.equal(closeness(MIXED_LIBRARY, gaze, core, related), closeness(MIXED_LIBRARY, gaze, core), 'not being related never counts against a song')
+  })
+
+  test('a genre an album only lists last does not make it that genre', () => {
+    const lib = makeLibrary({
+      artists: [
+        ...Array.from({ length: 10 }, (_, i) => ({ name: `real ${i}`, albums: 2, perAlbum: 8, genres: ['Shoegaze'] })),
+        ...Array.from({ length: 10 }, (_, i) => ({ name: `hardly ${i}`, albums: 2, perAlbum: 8, genres: ['Pop Punk', 'Emo', 'Shoegaze'] })),
+      ],
+      playedShare: 0,
+    })
+    const all = simulate(lib, mode(['never']), { runs: 60, sessions: 1 }).flat().filter(({ plan }) => plan.theme.genres?.[0] === 'shoegaze')
+    assert.ok(all.length > 0)
+    for (const { plan } of all) for (const id of plan.songs) assert.match(track(lib, id).artistId, /^real/)
+  })
+
+  test('few songs that fit: a short session, not strangers', () => {
+    const lib = makeLibrary({
+      artists: [
+        ...Array.from({ length: 3 }, (_, i) => ({ name: `house ${i}`, albums: 2, perAlbum: 8, genres: ['House'], year: 2015 })),
+        ...Array.from({ length: 20 }, (_, i) => ({ name: `metal ${i}`, albums: 2, perAlbum: 8, genres: ['Metal'], year: 1990 })),
+      ],
+      playedShare: 0,
+    })
+    for (const { plan } of simulate(lib, mode(['never']), { runs: 60, sessions: 1 }).flat()) {
+      const house = plan.songs.filter((id) => sceneOf(track(lib, id).artistId) === 'house').length
+      assert.ok(house === 0 || house === plan.songs.length, `${house} of ${plan.songs.length}`)
+    }
   })
 })

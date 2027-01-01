@@ -18,8 +18,12 @@
  *                   usable, its theme (and optional era / genre narrowing), fit, ranked fallbacks
  *   pickSongs()     every variety rule: max 1 per album / 2 per artist (then 2 / 3), big
  *                   discographies weighted ~1/√songs, the last session's artists step back, and
- *                   the pool ladder: theme → theme without its narrowing → fallbacks, best first;
- *                   the caps are only lifted once every pool is used up
+ *                   the ladder: the theme's songs close to the anchor, and only when those don't
+ *                   even make a short session, the theme's other songs → the theme without its
+ *                   narrowing → close songs from the fallbacks → the fallbacks. The caps are only
+ *                   lifted once every pool is used up
+ *   closeness()     how well two songs go together (genres, related artists, era, tempo)
+ *   pickAnchors()   the song a session is built around; the rest have to be close to it
  *   orderForFlow()  the arc, then spreadArtists(): never the same artist twice in a row
  *   describe()      the words
  *
@@ -440,9 +444,11 @@ export interface BuildContext {
   n?: number
   /** songs of the session before this one (its artists step back a little, so sessions differ) */
   lastSongs?: string[]
+  /** Deezer's related artists that are in the library, most related first; null = not known (yet) */
+  related?: (artistId: string) => readonly string[] | null
 }
 
-const score = (scores: Map<string, number> | undefined, f: string) => Math.max(-2.5, Math.min(2.5, scores?.get(f) ?? 0))
+const score = (scores: Map<string, number> | undefined, f: string) => scores?.get(f) ?? 0
 const boost = (scores: Map<string, number> | undefined, f: string) => Math.exp(0.6 * score(scores, f))
 
 const EXPLORE = 0.15
@@ -472,7 +478,10 @@ function countBy<T>(xs: T[]): Map<T, number> {
  * A (sub-)theme needs enough artists to fill a session within the per-artist cap (2), else a niche
  * genre or decade owned by one artist turned a whole Never played session into that artist.
  */
-const minArtists = (size: number) => Math.max(3, Math.ceil(size / 2))
+const minArtists = (size: number) => Math.max(4, Math.ceil(size / 2))
+
+/** Is the song mostly one of these genres: its first one, or most of what it is tagged with? */
+const isMostly = (t: DjTrack, keys: readonly string[]) => keys.includes(t.gkeys[0]) || genreFit(t, keys) >= STRONG_FIT
 
 /** Genre keys for a genre session: the start view's picks, else a seed + 0–2 neighbours. */
 function pickGenres(lib: DjLibrary, mode: Mode, avail: DjTrack[], ctx: BuildContext, rng: Rng): string[] | null {
@@ -536,16 +545,15 @@ function subTheme(pool: DjTrack[], size: number, rng: Rng): { decade?: number; g
     })
     return d ? { decade: d } : {}
   }
-  const g = tally((t) => t.gkeys)
+  const g = tally((t) => t.gkeys.filter((k) => isMostly(t, [k])))
   return g ? { genres: [g] } : {}
 }
 
 function inTheme(t: DjTrack, th: Theme): boolean {
   if (th.decade && decadeOf(t.year) !== th.decade) return false
-  if (th.genres?.length && !t.gkeys.some((k) => th.genres!.includes(k))) return false
+  if (th.genres?.length && !isMostly(t, th.genres)) return false
   return true
 }
-
 
 /* ── Session types ──────────────────────────────────── */
 
@@ -628,8 +636,9 @@ export const KINDS: Record<ThemeKind, KindDef> = {
       const { strong, weak } = genreTiers(p.avail, fam)
       const all = [...strong, ...weak]
       const base = strong.length >= p.size ? strong : all
-      // a big pool may narrow to one era so sessions of the same genres differ
-      const sub = base.length > p.size * 4 && p.rng() < 0.35 ? subTheme(base, p.size, p.rng) : {}
+      // a big pool may narrow to one era so sessions of the same genres differ (not when you picked
+      // several: an era that only one of them has would leave the others out)
+      const sub = !(p.mode.genres.length && genres.length > 1) && base.length > p.size * 4 && p.rng() < 0.35 ? subTheme(base, p.size, p.rng) : {}
       if (!sub.decade) return { theme: { kind: 'genre', genres }, pool: base, ...(base === all ? {} : { wide: { theme: { kind: 'genre', genres }, pool: all } }) }
       const theme: Theme = { kind: 'genre', genres, decade: sub.decade }
       return { theme, pool: base.filter((t) => inTheme(t, theme)), wide: { theme: { kind: 'genre', genres }, pool: all } }
@@ -741,17 +750,20 @@ export const KINDS: Record<ThemeKind, KindDef> = {
     usable: (p) => p.avail.length >= p.size,
     theme: (p) => {
       const m = countBy(p.avail.map((t) => t.artistId))
-      const artistId = weighted(
-        [...m].filter(([, n]) => n >= 4).map(([k]) => k),
-        (k) => Math.sqrt(m.get(k)!),
-        p.rng,
-      )
-      if (!artistId) return null
-      // the artist, plus "friends": songs that share a genre with them
-      const own = p.avail.filter((t) => t.artistId === artistId)
-      const keys = new Set(own.flatMap((t) => t.gkeys))
-      const friends = p.avail.filter((t) => t.artistId !== artistId && t.gkeys.some((k) => keys.has(k)))
-      return { theme: { kind: 'artist', artistId }, pool: [...own, ...friends] }
+      const left = new Set([...m].filter(([, n]) => n >= 4).map(([k]) => k))
+      for (let i = 0; i < ANCHOR_TRIES && left.size; i++) {
+        const artistId = weighted([...left], (k) => Math.sqrt(m.get(k)!), p.rng)!
+        left.delete(artistId)
+        // the artist, plus "friends": artists Deezer relates to them, or songs that are mostly the
+        // genres this artist is mostly about (sharing a third tag like "Rock" isn't enough)
+        const own = p.avail.filter((t) => t.artistId === artistId)
+        const main = countBy(own.flatMap((t) => t.gkeys.slice(0, 1)))
+        const keys = [...main].filter(([, n]) => n >= own.length * 0.25).map(([k]) => k)
+        const friends = p.avail.filter((t) => t.artistId !== artistId && (relatedness(p.ctx, artistId, t.artistId) > 0 || isMostly(t, keys)))
+        // without a few friends there's no set to build around them
+        if (countBy(friends.map((t) => t.artistId)).size >= ARTIST_SET_OWN) return { theme: { kind: 'artist', artistId }, pool: [...own, ...friends] }
+      }
+      return null
     },
     fit: (t, theme) => (t.artistId === theme.artistId ? 2.2 : 1),
     fallback: whole,
@@ -814,10 +826,15 @@ function pickTheme(p: Plan): Picked {
 /* ── Picking songs (every variety rule lives here) ──── */
 
 type Limits = [perAlbum: number, perArtist: number][]
-/** max 1 per album / 2 per artist, then 2 / 3: what a session normally allows */
+/** max 1 per album / 2 per artist, then 2 / 3: when there isn't enough to choose from */
 const STRICT: Limits = [
   [1, 2],
   [2, 3],
+]
+/** two songs an artist at most, from two albums first: a third is half of a short session */
+const PAIRS: Limits = [
+  [1, 2],
+  [2, 2],
 ]
 /** last resort, once every pool is used up */
 const LOOSE: Limits = [[99, 99]]
@@ -826,52 +843,202 @@ const ARTIST_SET_OWN = 4
 /** artists from the session before step back this much */
 const PREV_ARTIST = 0.35
 
-/**
- * Songs for a session from `tiers`, best tier first: hearts first (the type's liked share, from
- * the first tier), then each tier in turn within the caps, and only when every tier is used up
- * the caps are lifted. A lower tier is only reached when the ones above can't fill the session.
- */
-function pickSongs(tiers: DjTrack[][], size: number, theme: Theme, lib: DjLibrary, ctx: BuildContext, rng: Rng): DjTrack[] {
-  let out: DjTrack[] = []
-  const share = KINDS[theme.kind].likedShare
-  if (share) {
-    // learned: heart-heavy sessions that landed ask for more
-    const want = Math.round(size * Math.min(0.75, share * boost(ctx.scores, 'liked:yes')) * (0.75 + rng() * 0.5))
-    if (want > 0) out = fillSongs(tiers[0].filter(isLiked), Math.min(want, size), theme, lib, ctx, rng, out, STRICT)
+/* How well songs go together */
+
+/** sounds like the anchor / still goes with it (see closeness) */
+export const CLOSE = 0.6
+export const NEAR = 0.4
+
+/** 0 … 1: how related two artists are by Deezer, either way round (1 = the same artist, 0 = not, or not known). */
+function relatedness(ctx: Pick<BuildContext, 'related'>, a: string, b: string): number {
+  if (a === b) return 1
+  const one = (x: string, y: string) => {
+    const list = ctx.related?.(x)
+    const i = list ? list.indexOf(y) : -1
+    return i < 0 ? 0 : 1 - (i / list!.length) * 0.6
   }
-  for (const tier of tiers) {
-    if (out.length >= size) break
-    out = fillSongs(tier, size, theme, lib, ctx, rng, out, STRICT)
-  }
-  if (out.length < size) out = fillSongs(tiers.flat(), size, theme, lib, ctx, rng, out, LOOSE)
-  return out
+  return Math.max(one(a, b), one(b, a))
 }
 
-function fillSongs(pool: DjTrack[], size: number, theme: Theme, lib: DjLibrary, ctx: BuildContext, rng: Rng, taken: DjTrack[], limits: Limits): DjTrack[] {
-  const out = [...taken]
-  const have = new Set(out.map((t) => t.id))
+/** 0 … 1: how much two albums' genres say the same. Ranked; a genre half the library has says little. */
+function genreCloseness(lib: DjLibrary, a: readonly string[], b: readonly string[]): number {
+  if (!a.length || !b.length) return 0.3 // not tagged: no idea
+  const w = (i: number) => RANK_WEIGHT[Math.min(i, RANK_WEIGHT.length - 1)]
+  let dot = 0
+  let aa = 0
+  let bb = 0
+  let telling = 0
+  a.forEach((k, i) => {
+    aa += w(i) ** 2
+    const j = b.indexOf(k)
+    if (j >= 0) {
+      dot += w(i) * w(j)
+      // up to 5 % of the library: says a lot; 40 % or more: hardly anything
+      const share = (lib.genreByKey.get(k)?.count ?? 0) / Math.max(1, lib.withGenre)
+      telling = Math.max(telling, 1 - Math.max(0, Math.min(1, (share - 0.05) / 0.35)))
+    } else if (lib.neighbours.get(k)?.some((x) => b.includes(x))) dot += w(i) * 0.3
+  })
+  b.forEach((_, j) => (bb += w(j) ** 2))
+  const same = Math.min(1, dot / Math.sqrt(aa * bb))
+  return telling ? same * (0.7 + 0.3 * telling) : same
+}
+
+/**
+ * How well two songs go together, 0 … 1: mostly their genres, then their years and tempo. Artists
+ * that Deezer relates to each other come closer, whatever their tags say; not being related (or not
+ * known yet) never counts against a song.
+ */
+export function closeness(lib: DjLibrary, a: DjTrack, b: DjTrack, related?: BuildContext['related']): number {
+  const era = a.year && b.year ? Math.max(0, 1 - Math.abs(a.year - b.year) / 15) : 0.4
+  const tempo = a.bpm && b.bpm ? Math.max(0, 1 - Math.abs(a.bpm - b.bpm) / 50) : 0.5
+  const base = 0.77 * genreCloseness(lib, a.gkeys, b.gkeys) + 0.16 * era + 0.07 * tempo
+  return 1 - (1 - base) * (1 - 0.55 * relatedness({ related }, a.artistId, b.artistId))
+}
+
+/** closeness() to the nearest of `anchors`, remembered per song. */
+function nearTo(lib: DjLibrary, anchors: DjTrack[], ctx: BuildContext): (t: DjTrack) => number {
+  const memo = new Map<string, number>()
+  return (t) => {
+    let c = memo.get(t.id)
+    if (c === undefined) memo.set(t.id, (c = Math.max(...anchors.map((a) => closeness(lib, a, t, ctx.related)))))
+    return c
+  }
+}
+
+/** What has been learned about songs like this: unplayed / new / familiar. */
+const freshOf = (t: DjTrack, now: number) => (t.plays === 0 ? 'never' : isNew(t, now) ? 'new' : 'familiar')
+
+/** How much the DJ wants each song of `pool`, before chance and before how close it is to the anchor. */
+function songWeight(pool: DjTrack[], theme: Theme, lib: DjLibrary, ctx: BuildContext): (t: DjTrack) => number {
   const now = lib.now
   const kindFit = KINDS[theme.kind].fit
-  const ownArtist = (t: DjTrack) => theme.kind === 'artist' && t.artistId === theme.artistId
   // variety: an artist with a big discography shouldn't win most picks just by having more songs
   // (weight ~ 1/√ songs in the pool), and the last session's artists step back a little
   const perArtist = countBy(pool.map((t) => t.artistId))
   const prevArtists = new Set((ctx.lastSongs ?? []).map((id) => lib.byId.get(id)?.artistId).filter((a): a is string => !!a))
-  const weight = (t: DjTrack) => {
+  return (t) => {
     let w = kindFit ? kindFit(t, theme, now) : 1
-    if (!ownArtist(t)) {
+    if (!(theme.kind === 'artist' && t.artistId === theme.artistId)) {
       w /= Math.sqrt(perArtist.get(t.artistId) ?? 1)
       if (prevArtists.has(t.artistId)) w *= PREV_ARTIST
     }
     if (t.last > now - RECENT_MS) w *= 0.25 // played in the last 3 days
     if (t.penalty) w *= 0.3
     if (ctx.skipped?.has(t.id)) w *= 0.2
-    return w * (0.35 + rng())
+    return w * boost(ctx.scores, `fresh:${freshOf(t, now)}`)
   }
+}
+
+/** songs tried as the anchor before settling for the best of them */
+const ANCHOR_TRIES = 12
+
+/**
+ * The song a session is built around: drawn from the theme's songs (learned genres and eras more
+ * often, the last session's genre less), as long as enough of the theme goes with it. Genres you
+ * picked get a song each, so none of them is left out. `pool` is the theme's songs, or where it
+ * borrows from when it has none (Forgotten, while history is young). None for a Wildcard: that one has no thread
+ * on purpose.
+ */
+function pickAnchors(p: Plan, theme: Theme, pool: DjTrack[]): DjTrack[] {
+  const { lib, ctx, rng, size } = p
+  if (theme.kind === 'wild' || theme.kind === 'recap' || !pool.length) return []
+  const base = songWeight(pool, theme, lib, ctx)
+  const before = dominant((ctx.lastSongs ?? []).flatMap((id) => lib.byId.get(id)?.gkeys.slice(0, 1) ?? []), 0.5)
+  const weight = (t: DjTrack) => {
+    let w = base(t)
+    if (!t.gkeys.length) w *= 0.2 // nothing to go on
+    if (t.gkeys[0] && t.gkeys[0] === before && !p.mode.genres.length) w *= 0.35
+    return w * boost(ctx.scores, `genre:${t.gkeys[0]}`) * boost(ctx.scores, `decade:${decadeOf(t.year)}`)
+  }
+  const one = (from: DjTrack[], want: number): DjTrack | null => {
+    // a weighted draw of a few songs, in order
+    const tries = from
+      .map((t) => ({ t, key: Math.log(Math.max(1e-9, rng())) / Math.max(1e-6, weight(t)) }))
+      .sort((a, b) => b.key - a.key)
+      .slice(0, ANCHOR_TRIES)
+    let best: DjTrack | null = null
+    let most = -1
+    for (const { t } of tries) {
+      const near = countBy(from.filter((x) => closeness(lib, t, x, ctx.related) >= NEAR).map((x) => x.artistId))
+      // what the normal caps would let in: two songs an artist
+      let n = 0
+      for (const k of near.values()) n += Math.min(2, k)
+      if (n >= want) return t
+      if (n > most) {
+        most = n
+        best = t
+      }
+    }
+    return best
+  }
+  if (theme.kind === 'artist') {
+    const a = one(pool.filter((t) => t.artistId === theme.artistId), 1)
+    return a ? [a] : []
+  }
+  if (theme.kind === 'genre' && p.mode.genres.length && (theme.genres?.length ?? 0) > 1) {
+    const out: DjTrack[] = []
+    for (const g of theme.genres!) {
+      const fam = genreFamily(lib, [g])
+      const a = one(pool.filter((t) => isMostly(t, fam) && !out.some((x) => x.artistId === t.artistId)), Math.ceil(size / theme.genres!.length))
+      if (a) out.push(a)
+    }
+    if (out.length) return out
+  }
+  const a = one(pool, size)
+  return a ? [a] : []
+}
+
+/**
+ * Songs for a session from `tiers` (the theme, the theme without its narrowing, the fallbacks), best
+ * tier first, around `anchors`. Hearts first (the type's liked share), then the theme's songs that
+ * go with the anchor. If that makes at least a short session it's done: shorter beats songs that
+ * don't belong. Otherwise it is filled up to a short one: the theme's other songs, then close songs
+ * from the other tiers, then anything in them, and last of all without the caps.
+ */
+function pickSongs(tiers: DjTrack[][], own: number, size: number, theme: Theme, lib: DjLibrary, ctx: BuildContext, rng: Rng, anchors: DjTrack[]): DjTrack[] {
+  const near = anchors.length ? nearTo(lib, anchors, ctx) : () => 1
+  const close = (pool: DjTrack[]) => pool.filter((t) => near(t) >= CLOSE)
+  const related = (pool: DjTrack[]) => pool.filter((t) => near(t) >= NEAR)
+  let out: DjTrack[] = anchors.slice(0, size)
+  const fill = (pool: DjTrack[], to: number, limits: Limits) => {
+    if (out.length < to) out = fillSongs(pool, to, theme, lib, ctx, rng, out, limits, near)
+  }
+  const [main, ...rest] = tiers
+  const good = related(main)
+  const share = KINDS[theme.kind].likedShare
+  if (share) {
+    // learned: heart-heavy sessions that landed ask for more
+    const want = Math.round(size * Math.min(0.75, share * boost(ctx.scores, 'liked:yes')) * (0.75 + rng() * 0.5))
+    const extra = want - out.filter(isLiked).length
+    if (extra > 0) fill(good.filter(isLiked), Math.min(out.length + extra, size), PAIRS)
+  }
+  fill(close(good), size, PAIRS.slice(0, 1))
+  fill(good, size, PAIRS)
+  // (long enough to keep an Artist set's own songs apart)
+  const least = Math.max(MIN_SIZE, theme.kind === 'artist' ? 2 * out.filter((t) => t.artistId === theme.artistId).length - 1 : 0)
+  if (out.length >= least) return out
+  // the theme itself (with and without its era / genre) before anything from outside it
+  const mine = [main, ...rest.slice(0, own - 1)]
+  for (const t of mine) {
+    fill(related(t), least, PAIRS)
+    fill(t, least, PAIRS)
+  }
+  for (const t of mine) fill(t, least, STRICT)
+  for (const t of rest.slice(own - 1)) fill(related(t), least, STRICT)
+  for (const t of rest.slice(own - 1)) fill(t, least, STRICT)
+  fill(tiers.flat(), least, LOOSE)
+  return out
+}
+
+function fillSongs(pool: DjTrack[], size: number, theme: Theme, lib: DjLibrary, ctx: BuildContext, rng: Rng, taken: DjTrack[], limits: Limits, near: (t: DjTrack) => number): DjTrack[] {
+  const out = [...taken]
+  const have = new Set(out.map((t) => t.id))
+  const ownArtist = (t: DjTrack) => theme.kind === 'artist' && t.artistId === theme.artistId
+  const weight = songWeight(pool, theme, lib, ctx)
   // pools can overlap (a fallback tier often holds the tiers above): each song once
   const fresh = new Map<string, DjTrack>()
   for (const t of pool) if (!ctx.used.has(t.id) && !have.has(t.id)) fresh.set(t.id, t)
-  const scored = [...fresh.values()].map((t) => ({ t, w: weight(t) })).sort((a, b) => b.w - a.w)
+  const scored = [...fresh.values()].map((t) => ({ t, w: weight(t) * near(t) ** 2 * (0.35 + rng()) })).sort((a, b) => b.w - a.w)
   for (const [perAlbum, artistCap] of limits) {
     if (out.length >= size) break
     const albums = countBy(out.map((t) => t.albumId))
@@ -1106,7 +1273,7 @@ function featuresOf(theme: Theme, songs: DjTrack[], now: number): string[] {
   const d = theme.decade ?? dominant(songs.map((t) => decadeOf(t.year)).filter((x): x is number => !!x), 0.5)
   if (d) f.push(`decade:${d}`)
   const fresh = dominant(
-    songs.map((t) => (t.plays === 0 ? 'never' : isNew(t, now) ? 'new' : 'familiar')),
+    songs.map((t) => freshOf(t, now)),
     0.5,
   )
   if (fresh) f.push(`fresh:${fresh}`)
@@ -1159,7 +1326,7 @@ export function buildSession(lib: DjLibrary, mode: Mode, ctx: BuildContext): Ses
   let theme = picked.theme
   // the pool ladder: the theme → the theme without its era / genre narrowing → the type's fallbacks
   const tiers = [picked.pool, ...(picked.wide ? [picked.wide.pool] : []), ...KINDS[theme.kind].fallback(p, theme)]
-  const songs = pickSongs(tiers, size, theme, lib, ctx, rng)
+  const songs = pickSongs(tiers, picked.wide ? 2 : 1, size, theme, lib, ctx, rng, pickAnchors(p, theme, tiers.find((t) => t.length) ?? []))
   if (!songs.length) return null
   const inPool = (pool: DjTrack[]) => {
     const ids = new Set(pool.map((t) => t.id))
@@ -1192,24 +1359,47 @@ export interface Outcome {
   sessionSkip: number | null
   /** songs saved to a playlist during the session */
   saved: number
+  /** the DJ was stopped, or something else was played, in the middle of it (`sessionSkip` = where) */
+  stopped?: boolean
 }
 
 const HALF_LIFE = 60 * DAY
 
+/**
+ * How well a session landed, about -1 … 1 (more with songs saved). Reaching its end only counts as
+ * far as its songs were heard: skipping them one by one is a no too. Stopping the DJ is a mild one,
+ * since there are other reasons to stop, and not one at all after a good part of a session.
+ */
 export function outcomeValue(o: Outcome): number {
-  let v = o.sessionSkip === null ? 1 : o.sessionSkip <= 1 ? -1 : -0.3
-  v += 0.3 * o.saved
-  return v
+  const n = o.played + o.skipped
+  const heard = n ? (2 * o.played) / n - 1 : 0
+  let v: number
+  if (o.stopped) v = o.played >= 4 ? 0.5 * heard : -0.2 - (n ? (0.6 * o.skipped) / n : 0)
+  else if (o.sessionSkip === null) v = heard
+  else v = o.sessionSkip <= 1 ? -1 : Math.min(-0.3, heard)
+  return v + 0.3 * o.saved
 }
 
+const TOP_SCORE = 2.5
+/** how many sessions' worth of doubt there is before the first one */
+const DOUBT = 1.5
+
+/**
+ * Session outcomes → a score per feature, -2.5 … 2.5: the average outcome (recent ones count more),
+ * held back while there are few. One good session gives 1. It used to be a sum, which put anything
+ * heard three times at the top, however often it was skipped later.
+ */
 export function featureScores(outcomes: readonly Outcome[], now: number): Map<string, number> {
-  const m = new Map<string, number>()
+  const m = new Map<string, { sum: number; n: number }>()
   for (const o of outcomes) {
     const decay = Math.pow(0.5, Math.max(0, now - o.at) / HALF_LIFE)
     const v = outcomeValue(o) * decay
-    for (const f of o.features) m.set(f, (m.get(f) ?? 0) + v)
+    for (const f of o.features) {
+      const e = m.get(f) ?? { sum: 0, n: 0 }
+      m.set(f, { sum: e.sum + v, n: e.n + decay })
+    }
   }
-  return m
+  return new Map([...m].map(([f, e]) => [f, Math.max(-TOP_SCORE, Math.min(TOP_SCORE, (TOP_SCORE * e.sum) / (e.n + DOUBT)))]))
 }
 
 const FRESH_LABEL: Record<string, string> = { never: 'Unplayed songs', new: 'New songs', familiar: 'Familiar songs' }

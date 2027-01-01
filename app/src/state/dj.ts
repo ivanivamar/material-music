@@ -23,6 +23,7 @@
  * so the PC and the phone agree.
  */
 import { useSyncExternalStore } from 'react'
+import { relatedLoaded, relatedOf, requestRelated } from '../lib/deezer'
 import { AuthError } from '../lib/drive'
 import { cloudFailed, migrateOnce, onCloud, stable, whenCloud, withTimeout } from '../sync/cloud'
 import type { SyncBackend } from '../sync/firebase'
@@ -330,13 +331,45 @@ export function djLearned(): { more: string[]; less: string[] } {
   return learnedChips(djScores(), (k) => lib?.genreByKey.get(k)?.name)
 }
 
-function recordOutcome(run: DjRun, session: DjSession, sessionSkip: number | null): DjRun {
+function recordOutcome(run: DjRun, session: DjSession, sessionSkip: number | null, stopped = false): DjRun {
   if (run.recorded.includes(session.id)) return run
   const t = run.tally[session.id] ?? { played: 0, skipped: 0, saved: 0 }
-  const o: Outcome = { id: `${run.id}.${session.id}`, at: Date.now(), kind: session.kind, features: session.features, played: t.played, skipped: t.skipped, sessionSkip, saved: t.saved }
+  const o: Outcome = { id: `${run.id}.${session.id}`, at: Date.now(), kind: session.kind, features: session.features, played: t.played, skipped: t.skipped, sessionSkip, saved: t.saved, ...(stopped ? { stopped } : {}) }
   const outcomes = [...state.doc.outcomes, o].slice(-MAX_OUTCOMES)
   setDoc({ ...state.doc, outcomes })
   return { ...run, recorded: [...run.recorded, session.id].slice(-50) }
+}
+
+/** The DJ was stopped, or something else was played, in the middle of a session: that says something too. */
+function recordStopped(run: DjRun) {
+  const sess = run.sessions.find((s) => s.id === run.current)
+  if (!sess) return
+  const t = { ...(run.tally[sess.id] ?? { played: 0, skipped: 0, saved: 0 }) }
+  // the song it was on counts once it got going; leaving it early isn't a skip
+  const at = lastId ? sess.songs.indexOf(lastId) : -1
+  if (at >= 0 && lastPos >= EARLY_SKIP) t.played++
+  recordOutcome({ ...run, tally: { ...run.tally, [sess.id]: t } }, sess, at, true)
+}
+
+/* ── Related artists ────────────────────────────────── */
+
+/** artists looked up per run, one after another: a radio started meanwhile waits for one at most */
+const LOOK_UPS = 60
+
+/** Deezer's related artists for the library's artists, the most played first (kept 30 days). */
+async function learnRelated(runId: string) {
+  const c = libraryStore.get().data
+  const lib = djLibrary()
+  if (!c || !lib) return
+  await relatedLoaded()
+  const weight = new Map<string, number>()
+  for (const t of lib.tracks) weight.set(t.artistId, (weight.get(t.artistId) ?? 0) + 0.1 + t.plays)
+  const todo = [...weight].filter(([id]) => relatedOf(c, id) === null).sort((a, b) => b[1] - a[1])
+  let failed = 0
+  for (const [id] of todo.slice(0, LOOK_UPS)) {
+    if (state.run?.id !== runId || downloadedOnly() || failed >= 3) return
+    failed = (await requestRelated(c, id)) ? 0 : failed + 1
+  }
 }
 
 /* ── Building sessions ──────────────────────────────── */
@@ -348,7 +381,9 @@ const rid = () => Math.random().toString(36).slice(2, 9)
 
 function plan(run: Pick<DjRun, 'mode' | 'used' | 'skippedEarly' | 'count'>, last: DjSession | null, lastSkipped: boolean): DjSession | null {
   const lib = djLibrary()
-  if (!lib) return null
+  const c = libraryStore.get().data
+  if (!lib || !c) return null
+  const related = new Map<string, string[] | null>()
   const used = new Set(run.used)
   const n = run.count + 1
   const recap = run.mode.types[0] === 'recap'
@@ -363,6 +398,11 @@ function plan(run: Pick<DjRun, 'mode' | 'used' | 'skippedEarly' | 'count'>, last
     lastSongs: last?.songs,
     lastSkipped,
     scores: djScores(),
+    related: (id) => {
+      let r = related.get(id)
+      if (r === undefined) related.set(id, (r = relatedOf(c, id)))
+      return r
+    },
     n,
   })
   if (!p) return null
@@ -543,7 +583,8 @@ function stripIntros() {
 function endRun(reason: DjStopReason, label: string | null) {
   const run = state.run
   if (!run) return
-  // the session playing counts as played as far as it got (no skip)
+  // playing something else instead; not when another device took over or the queue was cleared
+  if (reason === 'replaced') recordStopped(run)
   setRun(null)
   djVoice.forget(run.sessions.map((s) => s.id))
   lastId = null
@@ -698,6 +739,7 @@ export const djStore = {
       set({ starting: false })
     }
     onPlayer()
+    void learnRelated(run.id)
     return true
   },
 
@@ -724,6 +766,7 @@ export const djStore = {
     const run = state.run
     if (!run) return
     const before = run.before
+    recordStopped(run)
     setRun(null)
     djVoice.forget(run.sessions.map((s) => s.id))
     lastId = null
@@ -922,6 +965,7 @@ export const djStore = {
   init() {
     setVoiceHost({ voiceOn: () => state.doc.prefs.voice, allowed: (n) => djStore.voiceAllowed(n), spend: (n) => djStore.addVoiceUsage(n) })
     void djStore.load()
+    void relatedLoaded()
     onCloud((b) => {
       const off = listen(b)
       if (dirty || !synced) scheduleSync(4_000)
